@@ -73,6 +73,29 @@ type AuditEvent struct {
 	AggregationKey sql.NullString
 }
 
+type BlockRule struct {
+	ID            int64
+	UserID        int64
+	Level         string
+	SourceID      sql.NullInt64
+	TypeID        sql.NullInt64
+	FromAt        sql.NullInt64
+	ToAt          sql.NullInt64
+	Origin        string
+	Blocked       int64
+	CreatedAt     int64
+	NaturalKey    []byte
+	RecordKind    sql.NullString
+	Activity      sql.NullString
+	StartAt       sql.NullInt64
+	EndAt         sql.NullInt64
+	Value         sql.NullFloat64
+	Category      sql.NullString
+	Uuid          sql.NullString
+	RecordOrigin  sql.NullString
+	PreAggregated sql.NullInt64
+}
+
 type Import struct {
 	ID           int64
 	UserID       int64
