@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"iter"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -687,16 +688,28 @@ func TestRun_ValidAndInvalidRecordsInOneBatch(t *testing.T) {
 	require.Empty(t, env.workouts(t))
 }
 
-// blockFake is a block rule set that records the candidates it sees and blocks those of a uuid.
+// blockFake is a block rule set that records the keys of each batch that reads it and the counts
+// that it is given, and returns the rules that rulesOf returns for the keys, none when it is nil.
 type blockFake struct {
-	uuid       string
-	candidates []ingest.BlockCandidate
+	rulesOf func(keys [][]byte) []store.BlockRule
+	reads   [][][]byte
+	counts  []map[int64]int64
 }
 
-func (b *blockFake) Blocks(_ context.Context, _ store.Repositories, _ int64, c ingest.BlockCandidate) (bool, error) {
-	b.candidates = append(b.candidates, c)
+func (b *blockFake) Read(_ context.Context, _ store.Repositories, _ int64, keys [][]byte) ([]store.BlockRule, error) {
+	b.reads = append(b.reads, keys)
 
-	return c.UUID == b.uuid, nil
+	if b.rulesOf == nil {
+		return nil, nil
+	}
+
+	return b.rulesOf(keys), nil
+}
+
+func (b *blockFake) AddBlocked(_ context.Context, _ store.Repositories, _ int64, counts map[int64]int64) error {
+	b.counts = append(b.counts, maps.Clone(counts))
+
+	return nil
 }
 
 // dirtyFake is a dirty range recorder that keeps the ranges it is given.
@@ -710,9 +723,10 @@ func (d *dirtyFake) Record(_ context.Context, _ store.Repositories, _ int64, ran
 	return nil
 }
 
-// Given a block rule interface and a dirty range interface, then the pipeline calls both: block
-// rules see each valid record with its type and source and drop those they block, and the dirty
-// ranges of the samples stored or changed, merged per type, are recorded in the batch.
+// Given a block rule interface and a dirty range interface, then the pipeline calls both: each batch
+// reads the block rules once, with the natural key of each valid record, drops the records they
+// block and counts them under their rules, and the dirty ranges of the samples stored or changed,
+// merged per type, are recorded in the batch.
 func TestRun_CallsBlockRulesAndDirtyRanges(t *testing.T) {
 	t.Parallel()
 
@@ -732,7 +746,9 @@ func TestRun_CallsBlockRulesAndDirtyRanges(t *testing.T) {
 		category(categorySample()), workoutRecord(workout()),
 	}
 
-	blocks := &blockFake{uuid: blocked.UUID}
+	blocks := &blockFake{rulesOf: func(keys [][]byte) []store.BlockRule {
+		return []store.BlockRule{{ID: 7, Level: store.BlockRecord, Record: &store.BlockedRecord{NaturalKey: keys[1]}}}
+	}}
 	dirty := &dirtyFake{}
 	imp := env.running(t, store.OriginNative)
 	pipeline := env.pipeline(func(cfg *ingest.Config) { cfg.BlockRules, cfg.DirtyRanges = blocks, dirty })
@@ -741,21 +757,17 @@ func TestRun_CallsBlockRulesAndDirtyRanges(t *testing.T) {
 	hr := env.metricType(t, "HKQuantityTypeIdentifierHeartRate")
 	sleep := env.metricType(t, "HKCategoryTypeIdentifierSleepAnalysis")
 
-	sources, err := env.store.Sources().List(t.Context(), env.user.ID)
-	require.NoError(t, err)
-	require.Len(t, sources, 1)
+	require.Len(t, blocks.reads, 1, "one read for the batch")
 
-	require.Len(t, blocks.candidates, 6)
-	require.Equal(t, ingest.BlockCandidate{
-		TypeID:     hr.ID,
-		SourceID:   sources[0].ID,
-		Start:      time.Date(2026, 11, 10, 7, 0, 0, 0, time.UTC),
-		UUID:       blocked.UUID,
-		NaturalKey: blocks.candidates[1].NaturalKey,
-	}, blocks.candidates[1])
-	require.NotEmpty(t, blocks.candidates[1].NaturalKey)
-	require.Zero(t, blocks.candidates[5].TypeID, "a workout has no metric type")
-	require.Equal(t, workout().UUID, blocks.candidates[5].UUID)
+	distinct := make(map[string]bool)
+	for _, key := range blocks.reads[0] {
+		require.NotEmpty(t, key)
+
+		distinct[string(key)] = true
+	}
+
+	require.Len(t, distinct, 6, "the key of each record")
+	require.Equal(t, []map[int64]int64{{7: 1}}, blocks.counts)
 
 	got := env.importOf(t, imp.ID)
 	require.Equal(t, store.ImportCounters{Received: 4, Inserted: 3, Blocked: 1}, got.Report.Types["heart_rate"])
@@ -771,18 +783,15 @@ func TestRun_CallsBlockRulesAndDirtyRanges(t *testing.T) {
 	again := env.running(t, store.OriginNative)
 	require.NoError(t, pipeline.Run(t.Context(), env.user.ID, again.ID, recordsOf(records...)))
 	require.Empty(t, dirty.ranges, "duplicates change no aggregate")
+	require.Len(t, blocks.reads, 2, "the next batch reads the rules again")
 }
 
-// Given the block rules and dirty ranges of this story, then they let every record through and
-// record nothing.
-func TestNoBlockRulesAndNoDirtyRanges_LetEverythingThrough(t *testing.T) {
+// Given the dirty ranges of a pipeline whose aggregates nobody reads, and a user without block
+// rules, then nothing is recorded and every record is stored.
+func TestNoDirtyRanges_RecordNothing(t *testing.T) {
 	t.Parallel()
 
 	env := newPipelineEnv(t)
-
-	blocked, err := ingest.NoBlockRules{}.Blocks(t.Context(), env.store, env.user.ID, ingest.BlockCandidate{TypeID: 1, SourceID: 1})
-	require.NoError(t, err)
-	require.False(t, blocked)
 
 	require.NoError(t, ingest.NoDirtyRanges{}.Record(t.Context(), env.store, env.user.ID, []ingest.DirtyRange{{TypeID: 1}}))
 
@@ -984,7 +993,7 @@ func TestRun_DeletionsRemoveTheRecordsOfTheirUUID(t *testing.T) {
 
 // Given uuids that match no record, a uuid deleted twice included, when a native payload deletes
 // them, then each counts as notFound in the total only, nothing is removed, and no block rule
-// sees them, so that none can be created.
+// is read for them, as a batch of deletions holds no record to block.
 func TestRun_DeletionOfAnUnknownUUIDCountsNotFound(t *testing.T) {
 	t.Parallel()
 
@@ -1007,7 +1016,7 @@ func TestRun_DeletionOfAnUnknownUUIDCountsNotFound(t *testing.T) {
 		Total: store.ImportCounters{Deleted: 1, NotFound: 2},
 		Types: map[string]store.ImportCounters{"heart_rate": {Deleted: 1}},
 	}, env.importOf(t, imp.ID).Report)
-	require.Empty(t, blocks.candidates)
+	require.Empty(t, blocks.reads)
 	require.Len(t, dirty.ranges, 1, "only the removal records a dirty range")
 }
 
@@ -1683,8 +1692,8 @@ func TestRun_ARecordRuleBlocksItsRecordWhenItIsImportedAgain(t *testing.T) {
 	require.Empty(t, env.samples(t, stepsType))
 	require.Empty(t, env.workouts(t))
 
-	// The heart rates come by start, the raw one first, and the workouts most recent first.
-	require.Equal(t, []int64{1, 2, 2, 1, 1}, env.blocked(t, env.user.ID, rules...))
+	// The heart rates come by start, the one of the uuid first, then the point and the workouts.
+	require.Equal(t, []int64{2, 1, 2, 1, 1}, env.blocked(t, env.user.ID, rules...))
 }
 
 // errProgressFailed is the error of a store that fails to save the progress of an import.

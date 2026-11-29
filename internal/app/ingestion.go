@@ -65,6 +65,7 @@ func newIngestion(st store.Store, shipped *catalog.Catalog, inboxDir, uploadsDir
 			Catalog:     shipped,
 			Activities:  activities,
 			Codec:       route.NewCodec(enc, dec),
+			BlockRules:  ingest.StoreBlockRules{},
 			DirtyRanges: recorder,
 			Duplicates:  detector,
 			BatchSize:   batchSize,

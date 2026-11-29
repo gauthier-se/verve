@@ -31,7 +31,7 @@ type Config struct {
 	Activities *catalog.Activities
 	// Codec encodes the routes of workouts.
 	Codec *route.Codec
-	// BlockRules drops the records that a block rule matches, NoBlockRules when nil.
+	// BlockRules reads the block rules that drop records, StoreBlockRules when nil.
 	BlockRules BlockRules
 	// DirtyRanges records the ranges whose aggregates a batch changed, NoDirtyRanges when nil.
 	DirtyRanges DirtyRanges
@@ -54,7 +54,7 @@ func NewPipeline(cfg Config) *Pipeline {
 	}
 
 	if cfg.BlockRules == nil {
-		cfg.BlockRules = NoBlockRules{}
+		cfg.BlockRules = StoreBlockRules{}
 	}
 
 	if cfg.DirtyRanges == nil {
@@ -156,6 +156,9 @@ type batchRun struct {
 	types map[string]mappedType
 	// typeKeys are the keys of the types of the samples that the batch removed, by type id.
 	typeKeys map[int64]string
+	// rules are the block rules of the batch, and blocked the records that each dropped, by rule id.
+	rules   blockSet
+	blocked map[int64]int64
 	// changes are the workouts that the batch stored, updated or removed, whose duplicate groups it
 	// evaluates again.
 	changes []WorkoutChange
@@ -188,6 +191,8 @@ type item struct {
 	// its encoded route, nil when it has none.
 	workout store.Workout
 	route   *store.WorkoutRoute
+	// candidate is what the block rules match, once the source and the natural key are set.
+	candidate blockCandidate
 	// warnings name the details that a stored record lost.
 	warnings []string
 }
@@ -195,11 +200,13 @@ type item struct {
 // suspiciousReason is the sample error message of a suspicious record.
 const suspiciousReason = "start is before 2000 or more than one day after the import was created, stored as suspicious"
 
-// run maps and normalizes the records of batch, resolves their sources, stores them, applies its
-// deletions, and then evaluates again the duplicate groups of the workouts that it changed.
+// run maps and normalizes the records of batch, resolves their sources, reads its block rules,
+// stores the records that no rule blocks, counts what each rule dropped, applies its deletions, and
+// then evaluates again the duplicate groups of the workouts that it changed.
 func (b *batchRun) run(ctx context.Context, batch []Record) error {
 	b.types = make(map[string]mappedType)
 	b.typeKeys = make(map[int64]string)
+	b.blocked = make(map[int64]int64)
 
 	items := make([]item, len(batch))
 	for i, r := range batch {
@@ -213,6 +220,10 @@ func (b *batchRun) run(ctx context.Context, batch []Record) error {
 
 	sources, err := b.resolveSources(ctx, items)
 	if err != nil {
+		return err
+	}
+
+	if err := b.readRules(ctx, items, sources); err != nil {
 		return err
 	}
 
@@ -233,17 +244,18 @@ func (b *batchRun) run(ctx context.Context, batch []Record) error {
 			continue
 		}
 
-		keep, err := b.filter(ctx, it, sources)
-		if err != nil {
-			return err
-		}
-
 		switch {
-		case !keep:
+		case !b.filter(it):
 		case it.Workout != nil:
 			workouts = append(workouts, it)
 		default:
 			samples.add(it)
+		}
+	}
+
+	if len(b.blocked) > 0 {
+		if err := b.p.cfg.BlockRules.AddBlocked(ctx, b.tx, b.imp.UserID, b.blocked); err != nil {
+			return fmt.Errorf("count blocked records: %w", err)
 		}
 	}
 
@@ -366,37 +378,64 @@ func (b *batchRun) typeKey(ctx context.Context, typeID int64) (string, error) {
 	return mt.Key, nil
 }
 
+// readRules sets the source and the natural key of the records of items that the stages after type
+// mapping handle (FR-2 stage 6), then reads the block rules of the batch, once, with the keys of its
+// records. A batch without such records reads none.
+func (b *batchRun) readRules(ctx context.Context, items []item, sources map[store.SourceInfo]store.Source) error {
+	var keys [][]byte
+
+	for i := range items {
+		it := &items[i]
+		if !it.storable() {
+			continue
+		}
+
+		it.candidate = it.identify(sources[it.source()].ID)
+		keys = append(keys, it.candidate.naturalKey)
+	}
+
+	if len(keys) == 0 {
+		return nil
+	}
+
+	rules, err := b.p.cfg.BlockRules.Read(ctx, b.tx, b.imp.UserID, keys)
+	if err != nil {
+		return fmt.Errorf("read block rules: %w", err)
+	}
+
+	b.rules = newBlockSet(rules)
+
+	return nil
+}
+
 // filter counts it as received, then drops it when it is unsupported, invalid or blocked, counting
-// why. A record that it keeps gets its source and natural key, and is counted suspicious or under
-// warnings when it is.
-func (b *batchRun) filter(ctx context.Context, it *item, sources map[store.SourceInfo]store.Source) (bool, error) {
+// why: a blocked record counts once in the report, and once under each rule that blocks it. A record
+// that it keeps is counted suspicious or under warnings when it is.
+func (b *batchRun) filter(it *item) bool {
 	it.counter.add(&b.report, func(c *store.ImportCounters) { c.Received++ })
 
 	switch {
 	case it.unsupported:
 		it.counter.add(&b.report, func(c *store.ImportCounters) { c.Unsupported++ })
 
-		return false, nil
+		return false
 	case it.reason != "":
 		it.counter.add(&b.report, func(c *store.ImportCounters) { c.Invalid++ })
 		b.addError(it.Record, it.reason)
 
-		return false, nil
+		return false
 	}
 
 	b.widenPeriod(it.times)
 
-	candidate := it.identify(sources[it.source()].ID)
-
-	blocked, err := b.p.cfg.BlockRules.Blocks(ctx, b.tx, b.imp.UserID, candidate)
-	if err != nil {
-		return false, fmt.Errorf("apply block rules: %w", err)
-	}
-
-	if blocked {
+	if ids := b.rules.match(it.candidate); len(ids) > 0 {
 		it.counter.add(&b.report, func(c *store.ImportCounters) { c.Blocked++ })
 
-		return false, nil
+		for _, id := range ids {
+			b.blocked[id]++
+		}
+
+		return false
 	}
 
 	if it.times.Suspicious {
@@ -409,7 +448,7 @@ func (b *batchRun) filter(ctx context.Context, it *item, sources map[store.Sourc
 		b.addError(it.Record, strings.Join(it.warnings, "; "))
 	}
 
-	return true, nil
+	return true
 }
 
 // widenPeriod widens the period of the report to the times of a record that is not invalid.
@@ -427,24 +466,18 @@ func (b *batchRun) widenPeriod(times Times) {
 
 // identify sets the source of the record of it and its natural key (FR-2 stage 6), and returns it
 // as a candidate of the block rules.
-func (it *item) identify(sourceID int64) BlockCandidate {
+func (it *item) identify(sourceID int64) blockCandidate {
 	if it.Workout != nil {
 		it.workout.SourceID = sourceID
 		it.workout.NaturalKey = workoutKey(it.workout)
 
-		return BlockCandidate{SourceID: sourceID, Start: it.workout.Start, UUID: it.workout.ExternalID, NaturalKey: it.workout.NaturalKey}
+		return blockCandidate{sourceID: sourceID, start: it.workout.Start, naturalKey: it.workout.NaturalKey}
 	}
 
 	it.sample.SourceID = sourceID
 	it.sample.NaturalKey = sampleKey(it.sample, it.preAggregated())
 
-	return BlockCandidate{
-		TypeID:     it.sample.TypeID,
-		SourceID:   sourceID,
-		Start:      it.sample.Start,
-		UUID:       it.sample.UUID,
-		NaturalKey: it.sample.NaturalKey,
-	}
+	return blockCandidate{typeID: it.sample.TypeID, sourceID: sourceID, start: it.sample.Start, naturalKey: it.sample.NaturalKey}
 }
 
 // preAggregated reports whether the record of it is a pre-aggregated point.
