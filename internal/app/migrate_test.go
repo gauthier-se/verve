@@ -231,12 +231,14 @@ func lockBackupsDir(t *testing.T, dataDir string) func() {
 	return unlock
 }
 
-// breakBackups makes every backup of dataDir fail: the lock of its backups directory is a
-// directory, which cannot be opened as a file.
+// breakBackups makes every backup of dataDir fail: the lock of its backups directory is a symbolic
+// link to itself, which neither Linux nor macOS opens, even as root. A directory would not do:
+// macOS opens it as the lock.
 func breakBackups(t *testing.T, dataDir string) {
 	t.Helper()
 
-	require.NoError(t, os.Mkdir(filepath.Join(newLayout(dataDir).Backups, ".verve-backup.lock"), 0o700))
+	lock := filepath.Join(newLayout(dataDir).Backups, ".verve-backup.lock")
+	require.NoError(t, os.Symlink(filepath.Base(lock), lock))
 }
 
 // failingBackupError is the start of the error of a backup of a data directory broken by
