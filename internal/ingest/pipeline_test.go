@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"iter"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -30,6 +32,8 @@ var pipelineTime = time.Date(2026, 11, 10, 20, 0, 0, 0, time.UTC)
 // pipelineEnv is a migrated store with the shipped catalog synchronized and a user, and the
 // catalogs and the codec of a pipeline.
 type pipelineEnv struct {
+	// path is the path of the database of store.
+	path       string
 	store      store.Store
 	user       store.User
 	catalog    *catalog.Catalog
@@ -51,7 +55,9 @@ func newPipelineEnvOn(t *testing.T, clk clock.Clock) *pipelineEnv {
 
 	ctx := t.Context()
 
-	db, err := sqlite.Open(ctx, filepath.Join(t.TempDir(), "verve.db"))
+	path := filepath.Join(t.TempDir(), "verve.db")
+
+	db, err := sqlite.Open(ctx, path)
 	require.NoError(t, err)
 
 	_, err = sqlite.Migrate(ctx, db, sqlite.MigrateOptions{})
@@ -82,6 +88,7 @@ func newPipelineEnvOn(t *testing.T, clk clock.Clock) *pipelineEnv {
 	})
 
 	return &pipelineEnv{
+		path:       path,
 		store:      s,
 		user:       user,
 		catalog:    cat,
@@ -686,16 +693,28 @@ func TestRun_ValidAndInvalidRecordsInOneBatch(t *testing.T) {
 	require.Empty(t, env.workouts(t))
 }
 
-// blockFake is a block rule set that records the candidates it sees and blocks those of a uuid.
+// blockFake is a block rule set that records the keys of each batch that reads it and the counts
+// that it is given, and returns the rules that rulesOf returns for the keys, none when it is nil.
 type blockFake struct {
-	uuid       string
-	candidates []ingest.BlockCandidate
+	rulesOf func(keys [][]byte) []store.BlockRule
+	reads   [][][]byte
+	counts  []map[int64]int64
 }
 
-func (b *blockFake) Blocks(_ context.Context, _ store.Repositories, _ int64, c ingest.BlockCandidate) (bool, error) {
-	b.candidates = append(b.candidates, c)
+func (b *blockFake) Read(_ context.Context, _ store.Repositories, _ int64, keys [][]byte) ([]store.BlockRule, error) {
+	b.reads = append(b.reads, keys)
 
-	return c.UUID == b.uuid, nil
+	if b.rulesOf == nil {
+		return nil, nil
+	}
+
+	return b.rulesOf(keys), nil
+}
+
+func (b *blockFake) AddBlocked(_ context.Context, _ store.Repositories, _ int64, counts map[int64]int64) error {
+	b.counts = append(b.counts, maps.Clone(counts))
+
+	return nil
 }
 
 // dirtyFake is a dirty range recorder that keeps the ranges it is given.
@@ -709,9 +728,10 @@ func (d *dirtyFake) Record(_ context.Context, _ store.Repositories, _ int64, ran
 	return nil
 }
 
-// Given a block rule interface and a dirty range interface, then the pipeline calls both: block
-// rules see each valid record with its type and source and drop those they block, and the dirty
-// ranges of the samples stored or changed, merged per type, are recorded in the batch.
+// Given a block rule interface and a dirty range interface, then the pipeline calls both: each batch
+// reads the block rules once, with the natural key of each valid record, drops the records they
+// block and counts them under their rules, and the dirty ranges of the samples stored or changed,
+// merged per type, are recorded in the batch.
 func TestRun_CallsBlockRulesAndDirtyRanges(t *testing.T) {
 	t.Parallel()
 
@@ -731,7 +751,9 @@ func TestRun_CallsBlockRulesAndDirtyRanges(t *testing.T) {
 		category(categorySample()), workoutRecord(workout()),
 	}
 
-	blocks := &blockFake{uuid: blocked.UUID}
+	blocks := &blockFake{rulesOf: func(keys [][]byte) []store.BlockRule {
+		return []store.BlockRule{{ID: 7, Level: store.BlockRecord, Record: &store.BlockedRecord{NaturalKey: keys[1]}}}
+	}}
 	dirty := &dirtyFake{}
 	imp := env.running(t, store.OriginNative)
 	pipeline := env.pipeline(func(cfg *ingest.Config) { cfg.BlockRules, cfg.DirtyRanges = blocks, dirty })
@@ -740,21 +762,17 @@ func TestRun_CallsBlockRulesAndDirtyRanges(t *testing.T) {
 	hr := env.metricType(t, "HKQuantityTypeIdentifierHeartRate")
 	sleep := env.metricType(t, "HKCategoryTypeIdentifierSleepAnalysis")
 
-	sources, err := env.store.Sources().List(t.Context(), env.user.ID)
-	require.NoError(t, err)
-	require.Len(t, sources, 1)
+	require.Len(t, blocks.reads, 1, "one read for the batch")
 
-	require.Len(t, blocks.candidates, 6)
-	require.Equal(t, ingest.BlockCandidate{
-		TypeID:     hr.ID,
-		SourceID:   sources[0].ID,
-		Start:      time.Date(2026, 11, 10, 7, 0, 0, 0, time.UTC),
-		UUID:       blocked.UUID,
-		NaturalKey: blocks.candidates[1].NaturalKey,
-	}, blocks.candidates[1])
-	require.NotEmpty(t, blocks.candidates[1].NaturalKey)
-	require.Zero(t, blocks.candidates[5].TypeID, "a workout has no metric type")
-	require.Equal(t, workout().UUID, blocks.candidates[5].UUID)
+	distinct := make(map[string]bool)
+	for _, key := range blocks.reads[0] {
+		require.NotEmpty(t, key)
+
+		distinct[string(key)] = true
+	}
+
+	require.Len(t, distinct, 6, "the key of each record")
+	require.Equal(t, []map[int64]int64{{7: 1}}, blocks.counts)
 
 	got := env.importOf(t, imp.ID)
 	require.Equal(t, store.ImportCounters{Received: 4, Inserted: 3, Blocked: 1}, got.Report.Types["heart_rate"])
@@ -770,18 +788,15 @@ func TestRun_CallsBlockRulesAndDirtyRanges(t *testing.T) {
 	again := env.running(t, store.OriginNative)
 	require.NoError(t, pipeline.Run(t.Context(), env.user.ID, again.ID, recordsOf(records...)))
 	require.Empty(t, dirty.ranges, "duplicates change no aggregate")
+	require.Len(t, blocks.reads, 2, "the next batch reads the rules again")
 }
 
-// Given the block rules and dirty ranges of this story, then they let every record through and
-// record nothing.
-func TestNoBlockRulesAndNoDirtyRanges_LetEverythingThrough(t *testing.T) {
+// Given the dirty ranges of a pipeline whose aggregates nobody reads, and a user without block
+// rules, then nothing is recorded and every record is stored.
+func TestNoDirtyRanges_RecordNothing(t *testing.T) {
 	t.Parallel()
 
 	env := newPipelineEnv(t)
-
-	blocked, err := ingest.NoBlockRules{}.Blocks(t.Context(), env.store, env.user.ID, ingest.BlockCandidate{TypeID: 1, SourceID: 1})
-	require.NoError(t, err)
-	require.False(t, blocked)
 
 	require.NoError(t, ingest.NoDirtyRanges{}.Record(t.Context(), env.store, env.user.ID, []ingest.DirtyRange{{TypeID: 1}}))
 
@@ -983,7 +998,7 @@ func TestRun_DeletionsRemoveTheRecordsOfTheirUUID(t *testing.T) {
 
 // Given uuids that match no record, a uuid deleted twice included, when a native payload deletes
 // them, then each counts as notFound in the total only, nothing is removed, and no block rule
-// sees them, so that none can be created.
+// is read for them, as a batch of deletions holds no record to block.
 func TestRun_DeletionOfAnUnknownUUIDCountsNotFound(t *testing.T) {
 	t.Parallel()
 
@@ -1006,7 +1021,7 @@ func TestRun_DeletionOfAnUnknownUUIDCountsNotFound(t *testing.T) {
 		Total: store.ImportCounters{Deleted: 1, NotFound: 2},
 		Types: map[string]store.ImportCounters{"heart_rate": {Deleted: 1}},
 	}, env.importOf(t, imp.ID).Report)
-	require.Empty(t, blocks.candidates)
+	require.Empty(t, blocks.reads)
 	require.Len(t, dirty.ranges, 1, "only the removal records a dirty range")
 }
 
@@ -1319,4 +1334,523 @@ func TestRun_SavesThePeriodAndTheRoutesWithEachBatch(t *testing.T) {
 	got := env.importOf(t, imp.ID)
 	require.Equal(t, stopped.Report.Period, got.Report.Period)
 	require.Equal(t, int64(1), got.Report.Routes)
+}
+
+// course is the source of the block rule tests that no rule targets, a third-party running app.
+var course = store.SourceInfo{Name: "Course", BundleID: "com.example.course"}
+
+// The identifiers of the types of the block rule tests.
+const (
+	heartRateType = "HKQuantityTypeIdentifierHeartRate"
+	sleepType     = "HKCategoryTypeIdentifierSleepAnalysis"
+	stepsType     = "HKQuantityTypeIdentifierStepCount"
+)
+
+// sourceOf returns the source of info of userID, resolved as a record of it would be.
+func (e *pipelineEnv) sourceOf(t *testing.T, userID int64, info store.SourceInfo) store.Source {
+	t.Helper()
+
+	source, err := e.store.Sources().Resolve(t.Context(), userID, info, ingest.DetectKind(info), pipelineTime)
+	require.NoError(t, err)
+
+	return source
+}
+
+// createRule creates rule for userID, and returns it.
+func (e *pipelineEnv) createRule(t *testing.T, userID int64, rule store.BlockRule) store.BlockRule {
+	t.Helper()
+
+	rule.UserID = userID
+
+	created, err := e.store.BlockRules().Create(t.Context(), rule)
+	require.NoError(t, err)
+
+	return created
+}
+
+// blocked returns the blocked counts of rules, rules of userID, as stored now.
+func (e *pipelineEnv) blocked(t *testing.T, userID int64, rules ...store.BlockRule) []int64 {
+	t.Helper()
+
+	var keys [][]byte
+
+	for _, rule := range rules {
+		if rule.Record != nil {
+			keys = append(keys, rule.Record.NaturalKey)
+		}
+	}
+
+	stored, err := e.store.BlockRules().ListForBatch(t.Context(), userID, keys)
+	require.NoError(t, err)
+
+	byID := make(map[int64]int64, len(stored))
+	for _, rule := range stored {
+		byID[rule.ID] = rule.Blocked
+	}
+
+	counts := make([]int64, 0, len(rules))
+
+	for _, rule := range rules {
+		count, ok := byID[rule.ID]
+		require.True(t, ok, "rule %d is stored", rule.ID)
+
+		counts = append(counts, count)
+	}
+
+	return counts
+}
+
+// runFor runs records through a default pipeline, in a new running import of origin of userID, and
+// returns the import once the run is over.
+func (e *pipelineEnv) runFor(t *testing.T, userID int64, origin store.Origin, records ...ingest.Record) store.Import {
+	t.Helper()
+
+	ctx := t.Context()
+
+	imp, err := e.store.Imports().Create(ctx, store.NewImport{UserID: userID, Origin: origin})
+	require.NoError(t, err)
+
+	_, err = e.store.Imports().SetStatus(ctx, userID, imp.ID, store.ImportRunning)
+	require.NoError(t, err)
+
+	require.NoError(t, e.pipeline().Run(ctx, userID, imp.ID, recordsOf(records...)))
+
+	got, err := e.store.Imports().Get(ctx, userID, imp.ID)
+	require.NoError(t, err)
+
+	return got
+}
+
+// typeRule returns a manual rule of the type of identifier, without time range.
+func (e *pipelineEnv) typeRule(t *testing.T, identifier string) store.BlockRule {
+	t.Helper()
+
+	return store.BlockRule{Level: store.BlockType, TypeID: e.metricType(t, identifier).ID, Origin: store.BlockManual}
+}
+
+// sourceRule returns a manual rule of the source of info of userID, without time range.
+func (e *pipelineEnv) sourceRule(t *testing.T, userID int64, info store.SourceInfo) store.BlockRule {
+	t.Helper()
+
+	return store.BlockRule{Level: store.BlockSource, SourceID: e.sourceOf(t, userID, info).ID, Origin: store.BlockManual}
+}
+
+// sampleRecordRule returns the record rule that a deletion of s creates.
+func sampleRecordRule(s store.Sample, preAggregated bool) store.BlockRule {
+	return store.BlockRule{
+		Level:    store.BlockRecord,
+		SourceID: s.SourceID,
+		TypeID:   s.TypeID,
+		Origin:   store.BlockDeletion,
+		Record: &store.BlockedRecord{
+			Kind:          store.RecordSample,
+			NaturalKey:    s.NaturalKey,
+			Start:         s.Start,
+			End:           s.End,
+			Value:         s.Value,
+			Category:      s.Category,
+			UUID:          s.UUID,
+			Origin:        s.Origin,
+			PreAggregated: preAggregated,
+		},
+	}
+}
+
+// workoutRecordRule returns the record rule that a deletion of w creates.
+func workoutRecordRule(w store.Workout) store.BlockRule {
+	return store.BlockRule{
+		Level:    store.BlockRecord,
+		SourceID: w.SourceID,
+		Origin:   store.BlockDeletion,
+		Record: &store.BlockedRecord{
+			Kind:       store.RecordWorkout,
+			NaturalKey: w.NaturalKey,
+			Activity:   w.Activity,
+			Start:      w.Start,
+			End:        w.End,
+			UUID:       w.ExternalID,
+			Origin:     w.Origin,
+		},
+	}
+}
+
+// stepsPoint returns a pre-aggregated point of steps of the watch without uuid, as a summarized
+// Health Auto Export payload gives it, of value.
+func stepsPoint(value float64) ingest.Record {
+	s := quantitySample()
+	s.UUID, s.Type, s.Unit, s.Value, s.Metadata, s.PreAggregated = "", stepsType, "count", value, nil, true
+	s.Start, s.End = "2026-11-10T09:00:00+01:00", "2026-11-10T10:00:00+01:00"
+
+	return quantity(s)
+}
+
+// Given a type rule of the heart rate, when imports of each origin bring heart rates and a sleep
+// sample, then none of the heart rates is stored, each counts as blocked under heart_rate and in
+// total, and the sleep samples are stored.
+func TestRun_ATypeRuleBlocksTheSamplesOfItsTypeFromEveryOrigin(t *testing.T) {
+	t.Parallel()
+
+	env := newPipelineEnv(t)
+	rule := env.createRule(t, env.user.ID, env.typeRule(t, heartRateType))
+
+	origins := []store.Origin{store.OriginXML, store.OriginHAE, store.OriginNative, store.OriginCLI}
+	for i, origin := range origins {
+		sleep := categorySample()
+		sleep.UUID = fmt.Sprintf("C3A9F5D7-1E2B-4C8A-B6D4-5F7E9A1C3B%02d", i)
+
+		imp := env.run(t, origin, quantity(quantitySample()), rawHeartRate(watch, "2026-11-10T08:05:00+01:00", 64), category(sleep))
+
+		require.Equal(t, store.ImportCounters{Received: 2, Blocked: 2}, imp.Report.Types["heart_rate"], origin)
+		require.Equal(t, store.ImportCounters{Received: 1, Inserted: 1}, imp.Report.Types["sleep_analysis"], origin)
+		require.Equal(t, store.ImportCounters{Received: 3, Inserted: 1, Blocked: 2}, imp.Report.Total, origin)
+	}
+
+	require.Empty(t, env.samples(t, heartRateType))
+	require.Len(t, env.samples(t, sleepType), len(origins))
+	require.Equal(t, []int64{8}, env.blocked(t, env.user.ID, rule))
+}
+
+// Given a source rule of the watch, then the samples and the workouts of the watch are blocked, and
+// those of another source are stored.
+func TestRun_ASourceRuleBlocksTheSamplesAndTheWorkoutsOfItsSource(t *testing.T) {
+	t.Parallel()
+
+	env := newPipelineEnv(t)
+	rule := env.createRule(t, env.user.ID, env.sourceRule(t, env.user.ID, watch))
+
+	theirRun := workout()
+	theirRun.UUID, theirRun.Source = "1B2C3D4E-5F60-4718-9A0B-C1D2E3F4A5B6", course
+
+	imp := env.run(t, store.OriginNative,
+		quantity(quantitySample()), category(categorySample()), workoutRecord(workout()),
+		rawHeartRate(course, "2026-11-10T08:00:00+01:00", 70), workoutRecord(theirRun))
+
+	require.Equal(t, store.ImportReport{
+		Total: store.ImportCounters{Received: 5, Inserted: 2, Blocked: 3},
+		Types: map[string]store.ImportCounters{
+			"heart_rate":     {Received: 2, Inserted: 1, Blocked: 1},
+			"sleep_analysis": {Received: 1, Blocked: 1},
+		},
+		Workouts: store.ImportCounters{Received: 2, Inserted: 1, Blocked: 1},
+		Period:   imp.Report.Period,
+		Routes:   1,
+	}, imp.Report)
+
+	courseID := env.sourceOf(t, env.user.ID, course).ID
+
+	heartRates := env.samples(t, heartRateType)
+	require.Len(t, heartRates, 1)
+	require.Equal(t, courseID, heartRates[0].SourceID)
+	require.Empty(t, env.samples(t, sleepType))
+
+	runs := env.workouts(t)
+	require.Len(t, runs, 1)
+	require.Equal(t, courseID, runs[0].SourceID)
+
+	require.Equal(t, []int64{3}, env.blocked(t, env.user.ID, rule))
+}
+
+// Given a source and type rule of the heart rate of the watch, then only the heart rates of the
+// watch are blocked: its sleep and its workouts, and the heart rates of another source, are stored.
+func TestRun_ASourceAndTypeRuleBlocksTheSamplesOfItsTypeFromItsSource(t *testing.T) {
+	t.Parallel()
+
+	env := newPipelineEnv(t)
+	rule := env.createRule(t, env.user.ID, store.BlockRule{
+		Level:    store.BlockSourceAndType,
+		SourceID: env.sourceOf(t, env.user.ID, watch).ID,
+		TypeID:   env.metricType(t, heartRateType).ID,
+		Origin:   store.BlockManual,
+	})
+
+	imp := env.run(t, store.OriginNative,
+		quantity(quantitySample()), category(categorySample()), workoutRecord(workout()),
+		rawHeartRate(course, "2026-11-10T08:00:00+01:00", 70))
+
+	require.Equal(t, store.ImportCounters{Received: 4, Inserted: 3, Blocked: 1}, imp.Report.Total)
+	require.Equal(t, store.ImportCounters{Received: 2, Inserted: 1, Blocked: 1}, imp.Report.Types["heart_rate"])
+	require.Equal(t, store.ImportCounters{Received: 1, Inserted: 1}, imp.Report.Workouts)
+
+	heartRates := env.samples(t, heartRateType)
+	require.Len(t, heartRates, 1)
+	require.Equal(t, env.sourceOf(t, env.user.ID, course).ID, heartRates[0].SourceID)
+	require.Len(t, env.samples(t, sleepType), 1)
+	require.Len(t, env.workouts(t), 1)
+
+	require.Equal(t, []int64{1}, env.blocked(t, env.user.ID, rule))
+}
+
+// Given a rule with a time range, then a record that starts at its from is blocked, one that starts
+// at its to is stored, and a rule without one of its bounds matches every record on that side.
+func TestRun_ARuleBlocksTheRecordsThatStartInItsTimeRange(t *testing.T) {
+	t.Parallel()
+
+	at := func(hour, minute int) time.Time { return time.Date(2026, 11, 10, hour, minute, 0, 0, time.UTC) }
+	heartRateAt := func(start time.Time) ingest.Record { return rawHeartRate(watch, start.Format(time.RFC3339), 62) }
+	run := workoutRecord(workout())
+	longAgo := time.Date(2001, 1, 1, 0, 0, 0, 0, time.UTC)
+
+	cases := []struct {
+		name     string
+		level    store.BlockLevel
+		from, to time.Time
+		record   ingest.Record
+		blocked  bool
+	}{
+		{name: "sample at from", level: store.BlockType, from: at(7, 0), to: at(8, 0), record: heartRateAt(at(7, 0)), blocked: true},
+		{name: "sample before to", level: store.BlockType, from: at(7, 0), to: at(8, 0), record: heartRateAt(at(7, 59)), blocked: true},
+		{name: "sample at to", level: store.BlockType, from: at(7, 0), to: at(8, 0), record: heartRateAt(at(8, 0))},
+		{name: "sample before from", level: store.BlockType, from: at(7, 0), to: at(8, 0), record: heartRateAt(at(6, 59))},
+		{name: "sample long before a range without from", level: store.BlockType, to: at(8, 0), record: heartRateAt(longAgo), blocked: true},
+		{name: "sample at to of a range without from", level: store.BlockType, to: at(8, 0), record: heartRateAt(at(8, 0))},
+		{name: "sample long after a range without to", level: store.BlockType, from: at(7, 0), record: heartRateAt(at(19, 0)), blocked: true},
+		{name: "sample before from of a range without to", level: store.BlockType, from: at(7, 0), record: heartRateAt(at(6, 0))},
+		{name: "workout at from", level: store.BlockSource, from: at(17, 0), to: at(18, 0), record: run, blocked: true},
+		{name: "workout at to", level: store.BlockSource, from: at(16, 0), to: at(17, 0), record: run},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+
+			env := newPipelineEnv(t)
+
+			rule := env.typeRule(t, heartRateType)
+			if c.level == store.BlockSource {
+				rule = env.sourceRule(t, env.user.ID, watch)
+			}
+
+			rule.From, rule.To = c.from, c.to
+			env.createRule(t, env.user.ID, rule)
+
+			want := store.ImportCounters{Received: 1, Inserted: 1}
+			if c.blocked {
+				want = store.ImportCounters{Received: 1, Blocked: 1}
+			}
+
+			imp := env.run(t, store.OriginNative, c.record)
+			require.Equal(t, want, imp.Report.Total)
+		})
+	}
+}
+
+// Given a raw sample, a sample with a uuid, a pre-aggregated point, and a workout with and without
+// external id, stored then removed with a record rule each, as a deletion does, when the same records
+// are imported again, then each is dropped and counted as blocked, and none is stored. Given the
+// point and the sample of the uuid sent again with another value, then they stay blocked.
+func TestRun_ARecordRuleBlocksItsRecordWhenItIsImportedAgain(t *testing.T) {
+	t.Parallel()
+
+	env := newPipelineEnv(t)
+	ctx := t.Context()
+
+	withoutID := workout()
+	withoutID.UUID, withoutID.Route = "", nil
+
+	withUUID := func(value float64) ingest.Record {
+		s := quantitySample()
+		s.Value = value
+
+		return quantity(s)
+	}
+
+	records := []ingest.Record{
+		rawHeartRate(watch, "2026-11-10T08:05:00+01:00", 64),
+		withUUID(62),
+		stepsPoint(1200),
+		workoutRecord(workout()),
+		workoutRecord(withoutID),
+	}
+
+	first := env.run(t, store.OriginHAE, records...)
+	require.Equal(t, store.ImportCounters{Received: 5, Inserted: 5}, first.Report.Total)
+
+	var rules []store.BlockRule
+
+	for _, s := range env.samples(t, heartRateType) {
+		rules = append(rules, env.createRule(t, env.user.ID, sampleRecordRule(s, false)))
+		_, err := env.store.Samples().DeleteByKey(ctx, env.user.ID, s.NaturalKey)
+		require.NoError(t, err)
+	}
+
+	for _, s := range env.samples(t, stepsType) {
+		rules = append(rules, env.createRule(t, env.user.ID, sampleRecordRule(s, true)))
+		_, err := env.store.Samples().DeleteByKey(ctx, env.user.ID, s.NaturalKey)
+		require.NoError(t, err)
+	}
+
+	for _, w := range env.workouts(t) {
+		rules = append(rules, env.createRule(t, env.user.ID, workoutRecordRule(w)))
+		_, err := env.store.Workouts().DeleteByKey(ctx, env.user.ID, w.NaturalKey)
+		require.NoError(t, err)
+	}
+
+	require.Len(t, rules, 5)
+
+	again := env.run(t, store.OriginHAE, records...)
+	require.Equal(t, store.ImportCounters{Received: 5, Blocked: 5}, again.Report.Total)
+
+	changed := env.run(t, store.OriginHAE, stepsPoint(1500), withUUID(70))
+	require.Equal(t, store.ImportCounters{Received: 2, Blocked: 2}, changed.Report.Total)
+
+	require.Empty(t, env.samples(t, heartRateType))
+	require.Empty(t, env.samples(t, stepsType))
+	require.Empty(t, env.workouts(t))
+
+	// The heart rates come by start, the one of the uuid first, then the point and the workouts.
+	require.Equal(t, []int64{2, 1, 2, 1, 1}, env.blocked(t, env.user.ID, rules...))
+}
+
+// errProgressFailed is the error of a store that fails to save the progress of an import.
+var errProgressFailed = errors.New("save progress failed")
+
+// failingProgress is a store whose transactions fail to save the progress of an import, so that a
+// batch rolls back after its stages.
+type failingProgress struct {
+	store.Store
+}
+
+func (s failingProgress) WithTx(ctx context.Context, fn func(context.Context, store.Repositories) error) error {
+	return s.Store.WithTx(ctx, func(ctx context.Context, tx store.Repositories) error {
+		return fn(ctx, failingProgressTx{Repositories: tx})
+	})
+}
+
+type failingProgressTx struct {
+	store.Repositories
+}
+
+func (tx failingProgressTx) Imports() store.ImportsRepository {
+	return failingProgressImports{ImportsRepository: tx.Repositories.Imports()}
+}
+
+type failingProgressImports struct {
+	store.ImportsRepository
+}
+
+func (failingProgressImports) SaveProgress(context.Context, int64, int64, store.ImportProgress) error {
+	return errProgressFailed
+}
+
+// Given a type rule and a source rule that both match a heart rate, when a batch drops it and rolls
+// back, then the counts of the rules stay as they were. When a batch drops it and commits, then the
+// blocked count of each rule grows by one, and the report counts the record once.
+func TestRun_ARecordThatTwoRulesMatchCountsUnderEachRuleAndOnceInTheReport(t *testing.T) {
+	t.Parallel()
+
+	env := newPipelineEnv(t)
+	byType := env.createRule(t, env.user.ID, env.typeRule(t, heartRateType))
+	bySource := env.createRule(t, env.user.ID, env.sourceRule(t, env.user.ID, watch))
+
+	imp := env.running(t, store.OriginNative)
+	failing := env.pipeline(func(cfg *ingest.Config) { cfg.Store = failingProgress{Store: env.store} })
+	err := failing.Run(t.Context(), env.user.ID, imp.ID, recordsOf(quantity(quantitySample())))
+	require.ErrorIs(t, err, errProgressFailed)
+	require.Equal(t, []int64{0, 0}, env.blocked(t, env.user.ID, byType, bySource))
+
+	got := env.run(t, store.OriginNative, quantity(quantitySample()))
+	require.Equal(t, store.ImportCounters{Received: 1, Blocked: 1}, got.Report.Total)
+	require.Equal(t, map[string]store.ImportCounters{"heart_rate": {Received: 1, Blocked: 1}}, got.Report.Types)
+	require.Equal(t, []int64{1, 1}, env.blocked(t, env.user.ID, byType, bySource))
+}
+
+// Given a type rule, a source rule and a record rule of a heart rate of another user, when the user
+// imports the same heart rate, then it is stored and the rules of the other user count nothing, while
+// a rule of the user blocks the sleep of the user.
+func TestRun_TheRulesOfAnotherUserNeverBlockTheRecordsOfTheUser(t *testing.T) {
+	t.Parallel()
+
+	env := newPipelineEnv(t)
+	ctx := t.Context()
+
+	other, err := env.store.Users().Create(ctx, store.NewUser{Username: "bob", Role: store.RoleMember})
+	require.NoError(t, err)
+
+	env.runFor(t, other.ID, store.OriginNative, quantity(quantitySample()))
+
+	theirs, err := env.store.Samples().List(ctx, other.ID, store.SamplesQuery{
+		TypeID: env.metricType(t, heartRateType).ID,
+		From:   time.Date(1990, 1, 1, 0, 0, 0, 0, time.UTC),
+		To:     time.Date(2100, 1, 1, 0, 0, 0, 0, time.UTC),
+		Limit:  10,
+	})
+	require.NoError(t, err)
+	require.Len(t, theirs, 1)
+
+	rules := []store.BlockRule{
+		env.createRule(t, other.ID, env.typeRule(t, heartRateType)),
+		env.createRule(t, other.ID, env.sourceRule(t, other.ID, watch)),
+		env.createRule(t, other.ID, sampleRecordRule(theirs[0], false)),
+	}
+	env.createRule(t, env.user.ID, env.typeRule(t, sleepType))
+
+	imp := env.run(t, store.OriginNative, quantity(quantitySample()), workoutRecord(workout()), category(categorySample()))
+	require.Equal(t, store.ImportCounters{Received: 3, Inserted: 2, Blocked: 1}, imp.Report.Total)
+	require.Equal(t, store.ImportCounters{Received: 1, Inserted: 1}, imp.Report.Types["heart_rate"])
+	require.Len(t, env.samples(t, heartRateType), 1)
+	require.Equal(t, []int64{0, 0, 0}, env.blocked(t, other.ID, rules...))
+}
+
+// otherConnection returns a store of its own on the database of the environment, as the server has
+// next to a CLI import, closed at the end of the test.
+func (e *pipelineEnv) otherConnection(t *testing.T) store.Store {
+	t.Helper()
+
+	db, err := sqlite.Open(t.Context(), e.path)
+	require.NoError(t, err)
+
+	s := sqlite.New(db, clock.NewFake(pipelineTime))
+	t.Cleanup(func() { require.NoError(t, s.Close(context.Background())) })
+
+	return s
+}
+
+// Given a CLI import of batches of two heart rates, when another connection to the database, as the
+// server next to the import, commits a type rule of the heart rate between its first and its second
+// batch, then the second batch applies it, and the heart rates that the first batch stored stay.
+func TestRun_ARuleCommittedByAnotherConnectionAppliesFromTheNextBatch(t *testing.T) {
+	t.Parallel()
+
+	env := newPipelineEnv(t)
+	ctx := t.Context()
+	server := env.otherConnection(t)
+	imp := env.running(t, store.OriginCLI)
+
+	var rule store.BlockRule
+
+	records := heartRates(4)
+	seq := func(yield func(ingest.Record, error) bool) {
+		for i, r := range records {
+			if i == 2 {
+				require.Equal(t, int64(2), env.importOf(t, imp.ID).Position, "the first batch is committed")
+
+				var err error
+
+				rule, err = server.BlockRules().Create(ctx, store.BlockRule{
+					UserID: env.user.ID,
+					Level:  store.BlockType,
+					TypeID: env.metricType(t, heartRateType).ID,
+					Origin: store.BlockManual,
+				})
+				require.NoError(t, err)
+			}
+
+			r.Position = int64(i)
+			if !yield(r, nil) {
+				return
+			}
+		}
+	}
+
+	pipeline := env.pipeline(func(cfg *ingest.Config) { cfg.BatchSize = 2 })
+	require.NoError(t, pipeline.Run(ctx, env.user.ID, imp.ID, seq))
+
+	got := env.importOf(t, imp.ID)
+	require.Equal(t, store.ImportCounters{Received: 4, Inserted: 2, Blocked: 2}, got.Report.Total)
+
+	stored := env.samples(t, heartRateType)
+	require.Len(t, stored, 2)
+	require.Equal(t, time.Date(2026, 11, 10, 6, 59, 0, 0, time.UTC), stored[0].Start)
+	require.Equal(t, time.Date(2026, 11, 10, 7, 0, 0, 0, time.UTC), stored[1].Start)
+	require.Equal(t, []int64{2}, env.blocked(t, env.user.ID, rule))
 }

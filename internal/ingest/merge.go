@@ -301,8 +301,10 @@ func (m *Merger) moveWorkouts(ctx context.Context, tx store.Repositories, userID
 	return false, nil
 }
 
-// finish replaces the merged sources by aliases of the target of toID, and recomputes the aggregates
-// of the types of the target, those of the moved samples among them, in one transaction.
+// finish moves the block rules of the merged sources to the target of toID, replaces the merged
+// sources by aliases of the target, and recomputes the aggregates of the types of the target, those
+// of the moved samples among them, in one transaction. The rules move first: the deletion of a
+// merged source would remove them.
 func (m *Merger) finish(ctx context.Context, userID, toID int64, merged []int64) error {
 	if err := ctx.Err(); err != nil {
 		return fmt.Errorf("stop merge of sources of user %d: %w", userID, err)
@@ -310,6 +312,10 @@ func (m *Merger) finish(ctx context.Context, userID, toID int64, merged []int64)
 
 	err := m.cfg.Store.WithTx(ctx, func(ctx context.Context, tx store.Repositories) error {
 		for _, sourceID := range merged {
+			if err := moveRules(ctx, tx, userID, sourceID, toID); err != nil {
+				return fmt.Errorf("move block rules of source %d: %w", sourceID, err)
+			}
+
 			if err := tx.Sources().FinishMerge(ctx, userID, sourceID); err != nil {
 				return fmt.Errorf("finish merge of source %d: %w", sourceID, err)
 			}
@@ -327,4 +333,24 @@ func (m *Merger) finish(ctx context.Context, userID, toID int64, merged []int64)
 	}
 
 	return nil
+}
+
+// moveRules moves the block rules of the source of fromID to the source of toID through tx, the key
+// of each record rule computed again as for its record once moved (edge cases of Deletion and block
+// rules), so that importing again an export of before the merge keeps its blocked records out.
+func moveRules(ctx context.Context, tx store.Repositories, userID, fromID, toID int64) error {
+	rules, err := tx.BlockRules().ListOfSource(ctx, userID, fromID)
+	if err != nil {
+		return err
+	}
+
+	var moves []store.Move
+
+	for _, rule := range rules {
+		if rule.Level == store.BlockRecord {
+			moves = append(moves, store.Move{ID: rule.ID, NaturalKey: movedRecordKey(rule, toID)})
+		}
+	}
+
+	return tx.BlockRules().MoveSource(ctx, userID, fromID, toID, moves)
 }

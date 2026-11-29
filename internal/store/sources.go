@@ -83,8 +83,8 @@ type Source struct {
 	MergedInto int64
 }
 
-// Move is the move of a sample or a workout to the target of a merge: its id, and its natural key
-// once on the target.
+// Move is the move of a sample, a workout or a record rule to the target of a merge: its id, and its
+// natural key once on the target.
 type Move struct {
 	ID         int64
 	NaturalKey []byte

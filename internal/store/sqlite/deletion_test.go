@@ -158,6 +158,18 @@ var userRowSeeders = map[string]func(ctx context.Context, t *testing.T, s store.
 			{TypeID: seedHeartRate(ctx, t, s).ID, From: deletionTestNow, To: deletionTestNow},
 		}))
 	},
+	// The rule blocks the source of the seeder of sources.
+	"block_rules": func(ctx context.Context, t *testing.T, s store.Store, user store.User) {
+		t.Helper()
+
+		_, err := s.BlockRules().Create(ctx, store.BlockRule{
+			UserID:   user.ID,
+			Level:    store.BlockSource,
+			SourceID: seedSource(ctx, t, s, user).ID,
+			Origin:   store.BlockManual,
+		})
+		require.NoError(t, err)
+	},
 	"jobs": func(ctx context.Context, t *testing.T, s store.Store, user store.User) {
 		t.Helper()
 

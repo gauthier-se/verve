@@ -396,3 +396,16 @@ func TestStore_AggregatesContract(t *testing.T) {
 		return s
 	})
 }
+
+// Given the contract suite storetest.RunBlockRules, then the SQLite implementation passes it.
+func TestStore_BlockRulesContract(t *testing.T) {
+	t.Parallel()
+
+	storetest.RunBlockRules(t, func(t *testing.T, clk clock.Clock) store.Store {
+		t.Helper()
+
+		s, _ := newTestStore(t, clk)
+
+		return s
+	})
+}

@@ -39,6 +39,7 @@ type Repositories interface {
 	Imports() ImportsRepository
 	Uploads() UploadsRepository
 	Aggregates() AggregatesRepository
+	BlockRules() BlockRulesRepository
 
 	// AfterCommit calls fn once the writes made through these repositories are committed: at once
 	// outside WithTx, where each write is committed when it returns, and after the commit inside
