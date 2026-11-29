@@ -36,7 +36,7 @@ Nights are assembled from sleep analysis samples, attributed to the wake-up date
 - **FR-5**: Night detail: hypnogram, statistics, and when available during the night: heart rate, respiratory rate, oxygen saturation, sleeping wrist temperature deviation, heart rate variability.
 - **FR-6**: Trends over a selectable period: total sleep per night against the sleep goal, stage composition, bedtime and wake time as ranges per night, average and variability of bedtime and wake time, weekday versus weekend comparison.
 - **FR-7**: Nights from sources without stages show a single "Asleep" band and statistics that do not depend on stages.
-- **FR-8**: Nights are recomputed when sleep samples, priorities, block rules or the sleep window change.
+- **FR-8**: Nights are recomputed when sleep samples, priorities or the sleep window change. A deletion changes sleep samples, while a block rule changes no stored sample ([Deletion and block rules](data-deletion-and-block-rules.md) FR-7).
 
 ## UX notes
 
