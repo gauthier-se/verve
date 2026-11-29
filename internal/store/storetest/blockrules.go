@@ -134,6 +134,15 @@ func (bt blockRulesTest) mustCreateRule(ctx context.Context, t *testing.T, rule 
 	return got
 }
 
+// mustCreateTheirRule creates rule as a rule of the other user, and returns it.
+func (bt blockRulesTest) mustCreateTheirRule(ctx context.Context, t *testing.T, rule store.BlockRule) store.BlockRule {
+	t.Helper()
+
+	rule.UserID = bt.other.ID
+
+	return bt.mustCreateRule(ctx, t, rule)
+}
+
 // mustListForBatch returns the rules of userID that a batch of the natural keys keys applies.
 func (bt blockRulesTest) mustListForBatch(ctx context.Context, t *testing.T, userID int64, keys ...string) []store.BlockRule {
 	t.Helper()
@@ -246,118 +255,120 @@ func runBlockRulesCreate(t *testing.T, newStore NewStoreFunc) {
 
 		cases := []struct {
 			name string
-			of   func() store.BlockRule
+			rule func() store.BlockRule
 		}{
-			{name: "record without record", of: func() store.BlockRule {
+			{name: "record without record", rule: func() store.BlockRule {
 				rule := bt.sampleRule("weigh-in", bt.watch.ID)
 				rule.Record = nil
 
 				return rule
 			}},
-			{name: "record without natural key", of: func() store.BlockRule { return bt.sampleRule("", bt.watch.ID) }},
-			{name: "record with a time range", of: func() store.BlockRule {
+			{name: "record without natural key", rule: func() store.BlockRule { return bt.sampleRule("", bt.watch.ID) }},
+			{name: "record with a time range", rule: func() store.BlockRule {
 				rule := bt.sampleRule("weigh-in", bt.watch.ID)
 				rule.From = blockFrom
 
 				return rule
 			}},
-			{name: "record without source", of: func() store.BlockRule { return bt.sampleRule("weigh-in", 0) }},
-			{name: "sample without type", of: func() store.BlockRule {
+			{name: "record without source", rule: func() store.BlockRule { return bt.sampleRule("weigh-in", 0) }},
+			{name: "sample without type", rule: func() store.BlockRule {
 				rule := bt.sampleRule("weigh-in", bt.watch.ID)
 				rule.TypeID = 0
 
 				return rule
 			}},
-			{name: "sample with an activity", of: func() store.BlockRule {
+			{name: "sample with an activity", rule: func() store.BlockRule {
 				rule := bt.sampleRule("weigh-in", bt.watch.ID)
 				rule.Record.Activity = "running"
 
 				return rule
 			}},
-			{name: "workout with a type", of: func() store.BlockRule {
+			{name: "workout with a type", rule: func() store.BlockRule {
 				rule := bt.workoutRule("run", bt.watch.ID)
 				rule.TypeID = bt.heart.ID
 
 				return rule
 			}},
-			{name: "workout without activity", of: func() store.BlockRule {
+			{name: "workout without activity", rule: func() store.BlockRule {
 				rule := bt.workoutRule("run", bt.watch.ID)
 				rule.Record.Activity = ""
 
 				return rule
 			}},
-			{name: "record end before start", of: func() store.BlockRule {
+			{name: "record end before start", rule: func() store.BlockRule {
 				rule := bt.sampleRule("weigh-in", bt.watch.ID)
 				rule.Record.End = rule.Record.Start.Add(-time.Second)
 
 				return rule
 			}},
-			{name: "unknown record kind", of: func() store.BlockRule {
+			{name: "unknown record kind", rule: func() store.BlockRule {
 				rule := bt.sampleRule("weigh-in", bt.watch.ID)
 				rule.Record.Kind = "route"
 
 				return rule
 			}},
-			{name: "unknown record origin", of: func() store.BlockRule {
+			{name: "unknown record origin", rule: func() store.BlockRule {
 				rule := bt.sampleRule("weigh-in", bt.watch.ID)
 				rule.Record.Origin = "csv"
 
 				return rule
 			}},
-			{name: "source without source", of: func() store.BlockRule { return bt.sourceRule(0, time.Time{}, time.Time{}) }},
-			{name: "source with a type", of: func() store.BlockRule {
+			{name: "source without source", rule: func() store.BlockRule { return bt.sourceRule(0, time.Time{}, time.Time{}) }},
+			{name: "source with a type", rule: func() store.BlockRule {
 				rule := bt.sourceRule(bt.watch.ID, time.Time{}, time.Time{})
 				rule.TypeID = bt.heart.ID
 
 				return rule
 			}},
-			{name: "source with a record", of: func() store.BlockRule {
+			{name: "source with a record", rule: func() store.BlockRule {
 				rule := bt.sourceRule(bt.watch.ID, time.Time{}, time.Time{})
 				rule.Record = bt.sampleRule("weigh-in", bt.watch.ID).Record
 
 				return rule
 			}},
-			{name: "type without type", of: func() store.BlockRule { return bt.typeRule(0, time.Time{}, time.Time{}) }},
-			{name: "type with a source", of: func() store.BlockRule {
+			{name: "type without type", rule: func() store.BlockRule { return bt.typeRule(0, time.Time{}, time.Time{}) }},
+			{name: "type with a source", rule: func() store.BlockRule {
 				rule := bt.typeRule(bt.heart.ID, time.Time{}, time.Time{})
 				rule.SourceID = bt.watch.ID
 
 				return rule
 			}},
-			{name: "source and type without type", of: func() store.BlockRule {
+			{name: "source and type without type", rule: func() store.BlockRule {
 				return bt.sourceAndTypeRule(bt.watch.ID, 0, time.Time{}, time.Time{})
 			}},
-			{name: "source and type without source", of: func() store.BlockRule {
+			{name: "source and type without source", rule: func() store.BlockRule {
 				return bt.sourceAndTypeRule(0, bt.heart.ID, time.Time{}, time.Time{})
 			}},
-			{name: "unknown level", of: func() store.BlockRule {
+			{name: "unknown level", rule: func() store.BlockRule {
 				rule := bt.typeRule(bt.heart.ID, time.Time{}, time.Time{})
 				rule.Level = "device"
 
 				return rule
 			}},
-			{name: "unknown origin", of: func() store.BlockRule {
+			{name: "unknown origin", rule: func() store.BlockRule {
 				rule := bt.typeRule(bt.heart.ID, time.Time{}, time.Time{})
 				rule.Origin = "import"
 
 				return rule
 			}},
-			{name: "to before from", of: func() store.BlockRule { return bt.typeRule(bt.heart.ID, blockTo, blockFrom) }},
-			{name: "to at from", of: func() store.BlockRule { return bt.typeRule(bt.heart.ID, blockFrom, blockFrom) }},
-			{name: "type that does not exist", of: func() store.BlockRule {
+			{name: "to before from", rule: func() store.BlockRule { return bt.typeRule(bt.heart.ID, blockTo, blockFrom) }},
+			{name: "to at from", rule: func() store.BlockRule { return bt.typeRule(bt.heart.ID, blockFrom, blockFrom) }},
+			{name: "type that does not exist", rule: func() store.BlockRule {
 				return bt.typeRule(bt.heart.ID+bt.weight.ID, time.Time{}, time.Time{})
 			}},
-			{name: "source of another user", of: func() store.BlockRule {
+			{name: "source of another user", rule: func() store.BlockRule {
 				return bt.sourceRule(bt.foreign.ID, time.Time{}, time.Time{})
 			}},
-			{name: "record of a source of another user", of: func() store.BlockRule {
+			{name: "record of a source of another user", rule: func() store.BlockRule {
 				return bt.sampleRule("weigh-in", bt.foreign.ID)
 			}},
 		}
 
-		for _, c := range cases {
-			_, err := bt.store.BlockRules().Create(ctx, c.of())
-			require.ErrorIs(t, err, store.ErrInvalid, c.name)
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				_, err := bt.store.BlockRules().Create(ctx, tc.rule())
+				require.ErrorIs(t, err, store.ErrInvalid)
+			})
 		}
 
 		require.Empty(t, bt.mustListForBatch(ctx, t, bt.user.ID, "weigh-in", "run"))
@@ -385,18 +396,13 @@ func runBlockRulesFindEqual(t *testing.T, newStore NewStoreFunc) {
 		watchWeight := bt.mustCreateRule(ctx, t, bt.sourceAndTypeRule(bt.watch.ID, bt.weight.ID, blockFrom, blockTo))
 		bt.mustCreateRule(ctx, t, bt.sourceAndTypeRule(bt.watch.ID, bt.weight.ID, blockFrom, blockTo))
 
-		otherWeighIn := bt.sampleRule("weigh-in of dominique", bt.foreign.ID)
-		otherWeighIn.UserID = bt.other.ID
-		bt.mustCreateRule(ctx, t, otherWeighIn)
-
-		otherWeight := bt.typeRule(bt.weight.ID, time.Time{}, time.Time{})
-		otherWeight.UserID = bt.other.ID
-		bt.mustCreateRule(ctx, t, otherWeight)
+		bt.mustCreateTheirRule(ctx, t, bt.sampleRule("weigh-in of dominique", bt.foreign.ID))
+		bt.mustCreateTheirRule(ctx, t, bt.typeRule(bt.weight.ID, time.Time{}, time.Time{}))
 
 		sameKey := bt.sampleRule("weigh-in", bt.phone.ID)
 		sameKey.Record.Value, sameKey.Origin = 151, store.BlockManual
 
-		for _, c := range []struct {
+		for _, tc := range []struct {
 			name string
 			rule store.BlockRule
 			want store.BlockRule
@@ -407,12 +413,14 @@ func runBlockRulesFindEqual(t *testing.T, newStore NewStoreFunc) {
 			{name: "type", rule: bt.typeRule(bt.heart.ID, time.Time{}, time.Time{}), want: heart},
 			{name: "source and type, the first", rule: bt.sourceAndTypeRule(bt.watch.ID, bt.weight.ID, blockFrom, blockTo), want: watchWeight},
 		} {
-			got, err := bt.store.BlockRules().FindEqual(ctx, c.rule)
-			require.NoError(t, err, c.name)
-			require.Equal(t, c.want, got, c.name)
+			t.Run("equal "+tc.name, func(t *testing.T) {
+				got, err := bt.store.BlockRules().FindEqual(ctx, tc.rule)
+				require.NoError(t, err)
+				require.Equal(t, tc.want, got)
+			})
 		}
 
-		for _, c := range []struct {
+		for _, tc := range []struct {
 			name string
 			rule store.BlockRule
 		}{
@@ -427,8 +435,10 @@ func runBlockRulesFindEqual(t *testing.T, newStore NewStoreFunc) {
 			{name: "source and type of another range", rule: bt.sourceAndTypeRule(bt.watch.ID, bt.weight.ID, blockFrom, time.Time{})},
 			{name: "record of another user", rule: bt.sampleRule("weigh-in of dominique", bt.watch.ID)},
 		} {
-			_, err := bt.store.BlockRules().FindEqual(ctx, c.rule)
-			require.ErrorIs(t, err, store.ErrNotFound, c.name)
+			t.Run("not equal "+tc.name, func(t *testing.T) {
+				_, err := bt.store.BlockRules().FindEqual(ctx, tc.rule)
+				require.ErrorIs(t, err, store.ErrNotFound)
+			})
 		}
 	})
 }
@@ -454,13 +464,8 @@ func runBlockRulesBatches(t *testing.T, newStore NewStoreFunc) {
 		run := bt.mustCreateRule(ctx, t, bt.workoutRule("run", bt.phone.ID))
 		watchWeight := bt.mustCreateRule(ctx, t, bt.sourceAndTypeRule(bt.watch.ID, bt.weight.ID, time.Time{}, time.Time{}))
 
-		theirs := bt.sampleRule("first", bt.foreign.ID)
-		theirs.UserID = bt.other.ID
-		bt.mustCreateRule(ctx, t, theirs)
-
-		theirType := bt.typeRule(bt.weight.ID, time.Time{}, time.Time{})
-		theirType.UserID = bt.other.ID
-		theirTypeRule := bt.mustCreateRule(ctx, t, theirType)
+		bt.mustCreateTheirRule(ctx, t, bt.sampleRule("first", bt.foreign.ID))
+		theirTypeRule := bt.mustCreateTheirRule(ctx, t, bt.typeRule(bt.weight.ID, time.Time{}, time.Time{}))
 
 		scope := []store.BlockRule{phone, heart, watchWeight}
 		require.Equal(t, scope, bt.mustListForBatch(ctx, t, bt.user.ID), "a batch without keys")
@@ -491,9 +496,7 @@ func runBlockRulesBatches(t *testing.T, newStore NewStoreFunc) {
 		heart := bt.mustCreateRule(ctx, t, bt.typeRule(bt.heart.ID, time.Time{}, time.Time{}))
 		phone := bt.mustCreateRule(ctx, t, bt.sourceRule(bt.phone.ID, time.Time{}, time.Time{}))
 
-		theirs := bt.typeRule(bt.heart.ID, time.Time{}, time.Time{})
-		theirs.UserID = bt.other.ID
-		theirRule := bt.mustCreateRule(ctx, t, theirs)
+		theirRule := bt.mustCreateTheirRule(ctx, t, bt.typeRule(bt.heart.ID, time.Time{}, time.Time{}))
 
 		require.NoError(t, bt.store.BlockRules().AddBlocked(ctx, bt.user.ID, map[int64]int64{weighIn.ID: 1, heart.ID: 2}))
 		require.NoError(t, bt.store.BlockRules().AddBlocked(ctx, bt.user.ID, map[int64]int64{heart.ID: 3}))
@@ -528,9 +531,7 @@ func runBlockRulesMoveSource(t *testing.T, newStore NewStoreFunc) {
 		watchWeight := bt.mustCreateRule(ctx, t, bt.sourceAndTypeRule(bt.watch.ID, bt.weight.ID, time.Time{}, time.Time{}))
 		run := bt.mustCreateRule(ctx, t, bt.workoutRule("run", bt.watch.ID))
 
-		theirs := bt.sourceRule(bt.foreign.ID, time.Time{}, time.Time{})
-		theirs.UserID = bt.other.ID
-		bt.mustCreateRule(ctx, t, theirs)
+		bt.mustCreateTheirRule(ctx, t, bt.sourceRule(bt.foreign.ID, time.Time{}, time.Time{}))
 
 		require.Equal(t, []store.BlockRule{weighIn, watchWeight, run}, bt.mustListOfSource(ctx, t, bt.watch.ID))
 		require.Equal(t, []store.BlockRule{phone}, bt.mustListOfSource(ctx, t, bt.phone.ID))
@@ -599,7 +600,7 @@ func runBlockRulesMoveSource(t *testing.T, newStore NewStoreFunc) {
 		ofTheWatch := bt.mustCreateRule(ctx, t, bt.sampleRule("raw weigh-in of the watch", bt.watch.ID))
 		before := bt.mustListOfSource(ctx, t, bt.phone.ID)
 
-		for _, c := range []struct {
+		for _, tc := range []struct {
 			name  string
 			to    int64
 			moves []store.Move
@@ -612,9 +613,11 @@ func runBlockRulesMoveSource(t *testing.T, newStore NewStoreFunc) {
 				{ID: raw.ID, NaturalKey: []byte("moved")}, {ID: ofTheWatch.ID, NaturalKey: []byte("key")},
 			}, want: store.ErrNotFound},
 		} {
-			err := bt.store.BlockRules().MoveSource(ctx, bt.user.ID, bt.phone.ID, c.to, c.moves)
-			require.ErrorIs(t, err, c.want, c.name)
-			require.Equal(t, before, bt.mustListOfSource(ctx, t, bt.phone.ID), c.name)
+			t.Run(tc.name, func(t *testing.T) {
+				err := bt.store.BlockRules().MoveSource(ctx, bt.user.ID, bt.phone.ID, tc.to, tc.moves)
+				require.ErrorIs(t, err, tc.want)
+				require.Equal(t, before, bt.mustListOfSource(ctx, t, bt.phone.ID))
+			})
 		}
 	})
 

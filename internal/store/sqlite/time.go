@@ -17,6 +17,15 @@ func nullMillis(t time.Time) sql.NullInt64 {
 	return sql.NullInt64{Int64: toMillis(t), Valid: true}
 }
 
+// optionalMillis returns t in Unix milliseconds for a nullable column, NULL when t is zero.
+func optionalMillis(t time.Time) sql.NullInt64 {
+	if t.IsZero() {
+		return sql.NullInt64{}
+	}
+
+	return nullMillis(t)
+}
+
 // fromMillis returns the UTC time of ms Unix milliseconds.
 func fromMillis(ms int64) time.Time {
 	return time.UnixMilli(ms).UTC()

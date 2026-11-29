@@ -555,8 +555,11 @@ func TestMerge_MovesTheBlockRulesOfTheMergedSourcesToTheTarget(t *testing.T) {
 	})
 
 	sourceAndType := store.BlockRule{
-		Level: store.BlockSourceAndType, SourceID: old.ID, TypeID: heart.ID, From: at(7, 5), To: at(7, 6), Origin: store.BlockManual,
+		Level: store.BlockSourceAndType, SourceID: old.ID, TypeID: heart.ID, From: at(6, 0), To: at(6, 30), Origin: store.BlockManual,
 	}
+	movedSourceAndType := e.createRule(t, e.user.ID, sourceAndType)
+
+	sourceAndType.From, sourceAndType.To = at(7, 5), at(7, 6)
 	movedEqual := e.createRule(t, e.user.ID, sourceAndType)
 
 	sourceAndType.SourceID = target.ID
@@ -580,7 +583,7 @@ func TestMerge_MovesTheBlockRulesOfTheMergedSourcesToTheTarget(t *testing.T) {
 		require.False(t, ok, "rule %d equal to a rule of the target is removed", removed.ID)
 	}
 
-	ruleNamed := func(rule store.BlockRule) store.BlockRule {
+	onTarget := func(rule store.BlockRule) store.BlockRule {
 		t.Helper()
 
 		got, ok := ruleOf(moved, rule.ID)
@@ -590,12 +593,14 @@ func TestMerge_MovesTheBlockRulesOfTheMergedSourcesToTheTarget(t *testing.T) {
 		return got
 	}
 
-	require.Equal(t, int64(5), ruleNamed(targetEqual).Blocked)
-	require.Equal(t, int64(5), ruleNamed(targetRecord).Blocked)
+	require.Equal(t, int64(5), onTarget(targetEqual).Blocked)
+	require.Equal(t, int64(5), onTarget(targetRecord).Blocked)
 
-	wantSource := bySource
-	wantSource.SourceID = target.ID
-	require.Equal(t, wantSource, ruleNamed(bySource))
+	for _, rule := range []store.BlockRule{bySource, movedSourceAndType} {
+		want := rule
+		want.SourceID = target.ID
+		require.Equal(t, want, onTarget(rule))
+	}
 
 	movedSample := func(identifier string, start time.Time) []byte {
 		t.Helper()
@@ -603,18 +608,18 @@ func TestMerge_MovesTheBlockRulesOfTheMergedSourcesToTheTarget(t *testing.T) {
 		return sampleOf(identifier, target.ID, start).NaturalKey
 	}
 
-	require.Equal(t, movedSample(heartRateType, at(7, 0)), ruleNamed(raw).Record.NaturalKey)
-	require.NotEqual(t, raw.Record.NaturalKey, ruleNamed(raw).Record.NaturalKey, "the key of a raw sample holds its source")
-	require.Equal(t, movedSample(stepsType, at(8, 0)), ruleNamed(point).Record.NaturalKey)
-	require.NotEqual(t, point.Record.NaturalKey, ruleNamed(point).Record.NaturalKey, "the key of a point holds its source")
-	require.Equal(t, withUUID.Record.NaturalKey, ruleNamed(withUUID).Record.NaturalKey, "the key of a uuid stays")
-	require.Equal(t, nativeRun.Record.NaturalKey, ruleNamed(nativeRun).Record.NaturalKey, "the key of an external id stays")
+	require.Equal(t, movedSample(heartRateType, at(7, 0)), onTarget(raw).Record.NaturalKey)
+	require.NotEqual(t, raw.Record.NaturalKey, onTarget(raw).Record.NaturalKey, "the key of a raw sample holds its source")
+	require.Equal(t, movedSample(stepsType, at(8, 0)), onTarget(point).Record.NaturalKey)
+	require.NotEqual(t, point.Record.NaturalKey, onTarget(point).Record.NaturalKey, "the key of a point holds its source")
+	require.Equal(t, withUUID.Record.NaturalKey, onTarget(withUUID).Record.NaturalKey, "the key of a uuid stays")
+	require.Equal(t, nativeRun.Record.NaturalKey, onTarget(nativeRun).Record.NaturalKey, "the key of an external id stays")
 
 	movedRun := e.allWorkouts(t)
 	i := slices.IndexFunc(movedRun, func(w store.Workout) bool { return w.ExternalID == "" })
 	require.GreaterOrEqual(t, i, 0)
-	require.Equal(t, movedRun[i].NaturalKey, ruleNamed(run).Record.NaturalKey)
-	require.NotEqual(t, run.Record.NaturalKey, ruleNamed(run).Record.NaturalKey, "the key of a workout without id holds its source")
+	require.Equal(t, movedRun[i].NaturalKey, onTarget(run).Record.NaturalKey)
+	require.NotEqual(t, run.Record.NaturalKey, onTarget(run).Record.NaturalKey, "the key of a workout without id holds its source")
 
 	again := e.importRecords(t, store.OriginXML, oldExport()...)
 	require.Equal(t, store.ImportCounters{Received: int64(len(oldExport())), Blocked: int64(len(oldExport()))}, again.Report.Total)
@@ -622,7 +627,7 @@ func TestMerge_MovesTheBlockRulesOfTheMergedSourcesToTheTarget(t *testing.T) {
 	nativeAgain := e.importRecords(t, store.OriginNative, oldNativeRun())
 	require.Equal(t, store.ImportCounters{Received: 1, Blocked: 1}, nativeAgain.Report.Total)
 
-	require.Equal(t, []int64{1, 1, 1, 1, 1, 1, 6, 6}, e.blocked(t, e.user.ID,
-		ruleNamed(raw), ruleNamed(withUUID), ruleNamed(point), ruleNamed(run), ruleNamed(nativeRun), ruleNamed(bySource),
-		ruleNamed(targetEqual), ruleNamed(targetRecord)))
+	require.Equal(t, []int64{1, 1, 1, 1, 1, 1, 0, 6, 6}, e.blocked(t, e.user.ID,
+		onTarget(raw), onTarget(withUUID), onTarget(point), onTarget(run), onTarget(nativeRun), onTarget(bySource),
+		onTarget(movedSourceAndType), onTarget(targetEqual), onTarget(targetRecord)))
 }

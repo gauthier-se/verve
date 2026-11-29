@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"time"
 
 	"github.com/gauthier-se/verve/internal/clock"
 	"github.com/gauthier-se/verve/internal/store"
@@ -195,12 +194,7 @@ func (r blockRules) MoveSource(ctx context.Context, userID, fromID, toID int64, 
 	}
 
 	err := r.q.write(ctx, func(q *sqlcgen.Queries) error {
-		_, err := q.GetUserSource(ctx, sqlcgen.GetUserSourceParams{UserID: userID, ID: toID})
-		if errors.Is(err, sql.ErrNoRows) {
-			return fmt.Errorf("target %d: %w", toID, store.ErrInvalid)
-		}
-
-		if err != nil {
+		if err := checkSource(ctx, q, userID, toID); err != nil {
 			return err
 		}
 
@@ -282,15 +276,6 @@ func moveBlockRule(ctx context.Context, q *sqlcgen.Queries, row sqlcgen.BlockRul
 // optionalID returns id for a nullable reference, NULL when it is 0.
 func optionalID(id int64) sql.NullInt64 {
 	return sql.NullInt64{Int64: id, Valid: id != 0}
-}
-
-// optionalMillis returns t in Unix milliseconds for a nullable column, NULL when it is zero.
-func optionalMillis(t time.Time) sql.NullInt64 {
-	if t.IsZero() {
-		return sql.NullInt64{}
-	}
-
-	return nullMillis(t)
 }
 
 func blockRulesOf(rows []sqlcgen.BlockRule) []store.BlockRule {
