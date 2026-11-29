@@ -32,6 +32,8 @@ var pipelineTime = time.Date(2026, 11, 10, 20, 0, 0, 0, time.UTC)
 // pipelineEnv is a migrated store with the shipped catalog synchronized and a user, and the
 // catalogs and the codec of a pipeline.
 type pipelineEnv struct {
+	// path is the path of the database of store.
+	path       string
 	store      store.Store
 	user       store.User
 	catalog    *catalog.Catalog
@@ -53,7 +55,9 @@ func newPipelineEnvOn(t *testing.T, clk clock.Clock) *pipelineEnv {
 
 	ctx := t.Context()
 
-	db, err := sqlite.Open(ctx, filepath.Join(t.TempDir(), "verve.db"))
+	path := filepath.Join(t.TempDir(), "verve.db")
+
+	db, err := sqlite.Open(ctx, path)
 	require.NoError(t, err)
 
 	_, err = sqlite.Migrate(ctx, db, sqlite.MigrateOptions{})
@@ -84,6 +88,7 @@ func newPipelineEnvOn(t *testing.T, clk clock.Clock) *pipelineEnv {
 	})
 
 	return &pipelineEnv{
+		path:       path,
 		store:      s,
 		user:       user,
 		catalog:    cat,
@@ -1784,4 +1789,68 @@ func TestRun_TheRulesOfAnotherUserNeverBlockTheRecordsOfTheUser(t *testing.T) {
 	require.Equal(t, store.ImportCounters{Received: 1, Inserted: 1}, imp.Report.Types["heart_rate"])
 	require.Len(t, env.samples(t, heartRateType), 1)
 	require.Equal(t, []int64{0, 0, 0}, env.blocked(t, other.ID, rules...))
+}
+
+// otherConnection returns a store of its own on the database of the environment, as the server has
+// next to a CLI import, closed at the end of the test.
+func (e *pipelineEnv) otherConnection(t *testing.T) store.Store {
+	t.Helper()
+
+	db, err := sqlite.Open(t.Context(), e.path)
+	require.NoError(t, err)
+
+	s := sqlite.New(db, clock.NewFake(pipelineTime))
+	t.Cleanup(func() { require.NoError(t, s.Close(context.Background())) })
+
+	return s
+}
+
+// Given a CLI import of batches of two heart rates, when another connection to the database, as the
+// server next to the import, commits a type rule of the heart rate between its first and its second
+// batch, then the second batch applies it, and the heart rates that the first batch stored stay.
+func TestRun_ARuleCommittedByAnotherConnectionAppliesFromTheNextBatch(t *testing.T) {
+	t.Parallel()
+
+	env := newPipelineEnv(t)
+	ctx := t.Context()
+	server := env.otherConnection(t)
+	imp := env.running(t, store.OriginCLI)
+
+	var rule store.BlockRule
+
+	records := heartRates(4)
+	seq := func(yield func(ingest.Record, error) bool) {
+		for i, r := range records {
+			if i == 2 {
+				require.Equal(t, int64(2), env.importOf(t, imp.ID).Position, "the first batch is committed")
+
+				var err error
+
+				rule, err = server.BlockRules().Create(ctx, store.BlockRule{
+					UserID: env.user.ID,
+					Level:  store.BlockType,
+					TypeID: env.metricType(t, heartRateType).ID,
+					Origin: store.BlockManual,
+				})
+				require.NoError(t, err)
+			}
+
+			r.Position = int64(i)
+			if !yield(r, nil) {
+				return
+			}
+		}
+	}
+
+	pipeline := env.pipeline(func(cfg *ingest.Config) { cfg.BatchSize = 2 })
+	require.NoError(t, pipeline.Run(ctx, env.user.ID, imp.ID, seq))
+
+	got := env.importOf(t, imp.ID)
+	require.Equal(t, store.ImportCounters{Received: 4, Inserted: 2, Blocked: 2}, got.Report.Total)
+
+	stored := env.samples(t, heartRateType)
+	require.Len(t, stored, 2)
+	require.Equal(t, time.Date(2026, 11, 10, 6, 59, 0, 0, time.UTC), stored[0].Start)
+	require.Equal(t, time.Date(2026, 11, 10, 7, 0, 0, 0, time.UTC), stored[1].Start)
+	require.Equal(t, []int64{2}, env.blocked(t, env.user.ID, rule))
 }
