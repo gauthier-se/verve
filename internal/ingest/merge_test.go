@@ -622,6 +622,7 @@ func TestMerge_MovesTheBlockRulesOfTheMergedSourcesToTheTarget(t *testing.T) {
 	nativeAgain := e.importRecords(t, store.OriginNative, oldNativeRun())
 	require.Equal(t, store.ImportCounters{Received: 1, Blocked: 1}, nativeAgain.Report.Total)
 
-	require.Equal(t, []int64{1, 1, 1, 1, 1, 1, 6, 6},
-		e.blocked(t, e.user.ID, raw, withUUID, point, run, nativeRun, bySource, targetEqual, targetRecord))
+	require.Equal(t, []int64{1, 1, 1, 1, 1, 1, 6, 6}, e.blocked(t, e.user.ID,
+		ruleNamed(raw), ruleNamed(withUUID), ruleNamed(point), ruleNamed(run), ruleNamed(nativeRun), ruleNamed(bySource),
+		ruleNamed(targetEqual), ruleNamed(targetRecord)))
 }

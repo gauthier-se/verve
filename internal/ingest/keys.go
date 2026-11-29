@@ -110,6 +110,36 @@ func movedWorkoutKey(w store.Workout, toID int64) []byte {
 	return workoutKey(w)
 }
 
+// movedRecordKey returns the natural key of the record of rule, a record rule, once moved to the
+// source of toID by a merge, from the fields of its record, as movedSampleKey and movedWorkoutKey
+// compute it for a stored record.
+func movedRecordKey(rule store.BlockRule, toID int64) []byte {
+	r := rule.Record
+
+	if r.Kind == store.RecordWorkout {
+		return movedWorkoutKey(store.Workout{
+			SourceID:   rule.SourceID,
+			Origin:     r.Origin,
+			ExternalID: r.UUID,
+			Activity:   r.Activity,
+			Start:      r.Start,
+			End:        r.End,
+			NaturalKey: r.NaturalKey,
+		}, toID)
+	}
+
+	return movedSampleKey(store.Sample{
+		TypeID:     rule.TypeID,
+		SourceID:   rule.SourceID,
+		Start:      r.Start,
+		End:        r.End,
+		Value:      r.Value,
+		Category:   r.Category,
+		UUID:       r.UUID,
+		NaturalKey: r.NaturalKey,
+	}, toID)
+}
+
 // sampleUUIDKey returns the natural key of the sample of uuid, whatever its origin.
 func sampleUUIDKey(uuid string) []byte {
 	var k key
