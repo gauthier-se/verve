@@ -486,3 +486,142 @@ func TestMerge_WithoutRecomputerEnds(t *testing.T) {
 	_, err := e.store.Sources().Get(t.Context(), e.user.ID, old.ID)
 	require.ErrorIs(t, err, store.ErrNotFound)
 }
+
+// oldNativeRun returns a run of the watch under its old name, as the native app gave it, with its
+// uuid and without route.
+func oldNativeRun() ingest.Record {
+	run := workout()
+	run.UUID, run.Route, run.Source = "4D5E6F70-8192-4A3B-8C4D-5E6F708192A3", nil, oldWatch
+	run.Start, run.End = "2026-11-09T18:00:00+01:00", "2026-11-09T18:31:00+01:00"
+
+	return workoutRecord(run)
+}
+
+// ruleOf returns the stored rule of id among rules, and whether there is one.
+func ruleOf(rules []store.BlockRule, id int64) (store.BlockRule, bool) {
+	i := slices.IndexFunc(rules, func(r store.BlockRule) bool { return r.ID == id })
+	if i < 0 {
+		return store.BlockRule{}, false
+	}
+
+	return rules[i], true
+}
+
+// Given rules of the old watch, a record rule of each record of its export, a source rule and a
+// source and type rule, and rules of the new watch equal to two of them, when the old watch is
+// merged into the new one, then its source and source and type rules name the new watch, its record
+// rules have their key computed again with the new watch, the key of a uuid or an external id
+// staying, and a moved rule equal to a rule of the new watch is removed, its blocked count added to
+// that one. Importing again the records of before the merge then stores none of them: each is
+// blocked.
+func TestMerge_MovesTheBlockRulesOfTheMergedSourcesToTheTarget(t *testing.T) {
+	t.Parallel()
+
+	e := newMergeEnv(t, ingest.DefaultBatchSize)
+	ctx := t.Context()
+	e.importRecords(t, store.OriginNative, oldNativeRun())
+	old, target := e.mergeScenario(t)
+
+	heart := e.metricType(t, heartRateType)
+	at := func(hour, minute int) time.Time { return time.Date(2026, 11, 10, hour, minute, 0, 0, time.UTC) }
+
+	sampleOf := func(identifier string, sourceID int64, start time.Time) store.Sample {
+		t.Helper()
+
+		samples := e.samples(t, identifier)
+		i := slices.IndexFunc(samples, func(s store.Sample) bool { return s.SourceID == sourceID && s.Start.Equal(start) })
+		require.GreaterOrEqual(t, i, 0, "%s of source %d at %s", identifier, sourceID, start)
+
+		return samples[i]
+	}
+
+	workoutOf := func(externalID string) store.Workout {
+		t.Helper()
+
+		all := e.allWorkouts(t)
+		i := slices.IndexFunc(all, func(w store.Workout) bool { return w.SourceID == old.ID && w.ExternalID == externalID })
+		require.GreaterOrEqual(t, i, 0, "workout %q of the old watch", externalID)
+
+		return all[i]
+	}
+
+	raw := e.createRule(t, e.user.ID, sampleRecordRule(sampleOf(heartRateType, old.ID, at(7, 0)), false))
+	withUUID := e.createRule(t, e.user.ID, sampleRecordRule(sampleOf(stepsType, old.ID, at(7, 0)), false))
+	point := e.createRule(t, e.user.ID, sampleRecordRule(sampleOf(stepsType, old.ID, at(8, 0)), true))
+	run := e.createRule(t, e.user.ID, workoutRecordRule(workoutOf("")))
+	nativeRun := e.createRule(t, e.user.ID, workoutRecordRule(workoutOf("4D5E6F70-8192-4A3B-8C4D-5E6F708192A3")))
+	bySource := e.createRule(t, e.user.ID, store.BlockRule{
+		Level: store.BlockSource, SourceID: old.ID, From: at(7, 10), To: at(7, 11), Origin: store.BlockManual,
+	})
+
+	sourceAndType := store.BlockRule{
+		Level: store.BlockSourceAndType, SourceID: old.ID, TypeID: heart.ID, From: at(7, 5), To: at(7, 6), Origin: store.BlockManual,
+	}
+	movedEqual := e.createRule(t, e.user.ID, sourceAndType)
+
+	sourceAndType.SourceID = target.ID
+	targetEqual := e.createRule(t, e.user.ID, sourceAndType)
+
+	movedRecord := e.createRule(t, e.user.ID, sampleRecordRule(sampleOf(heartRateType, old.ID, at(7, 10)), false))
+	targetRecord := e.createRule(t, e.user.ID, sampleRecordRule(sampleOf(heartRateType, target.ID, at(7, 10)), false))
+
+	require.NoError(t, e.store.BlockRules().AddBlocked(ctx, e.user.ID, map[int64]int64{
+		movedEqual.ID: 3, targetEqual.ID: 2, movedRecord.ID: 1, targetRecord.ID: 4,
+	}))
+
+	e.startMerge(t, target, old)
+	e.runJobs(t)
+
+	moved, err := e.store.BlockRules().ListOfSource(ctx, e.user.ID, target.ID)
+	require.NoError(t, err)
+
+	for _, removed := range []store.BlockRule{movedEqual, movedRecord} {
+		_, ok := ruleOf(moved, removed.ID)
+		require.False(t, ok, "rule %d equal to a rule of the target is removed", removed.ID)
+	}
+
+	ruleNamed := func(rule store.BlockRule) store.BlockRule {
+		t.Helper()
+
+		got, ok := ruleOf(moved, rule.ID)
+		require.True(t, ok, "rule %d is on the target", rule.ID)
+		require.Equal(t, target.ID, got.SourceID)
+
+		return got
+	}
+
+	require.Equal(t, int64(5), ruleNamed(targetEqual).Blocked)
+	require.Equal(t, int64(5), ruleNamed(targetRecord).Blocked)
+
+	wantSource := bySource
+	wantSource.SourceID = target.ID
+	require.Equal(t, wantSource, ruleNamed(bySource))
+
+	movedSample := func(identifier string, start time.Time) []byte {
+		t.Helper()
+
+		return sampleOf(identifier, target.ID, start).NaturalKey
+	}
+
+	require.Equal(t, movedSample(heartRateType, at(7, 0)), ruleNamed(raw).Record.NaturalKey)
+	require.NotEqual(t, raw.Record.NaturalKey, ruleNamed(raw).Record.NaturalKey, "the key of a raw sample holds its source")
+	require.Equal(t, movedSample(stepsType, at(8, 0)), ruleNamed(point).Record.NaturalKey)
+	require.NotEqual(t, point.Record.NaturalKey, ruleNamed(point).Record.NaturalKey, "the key of a point holds its source")
+	require.Equal(t, withUUID.Record.NaturalKey, ruleNamed(withUUID).Record.NaturalKey, "the key of a uuid stays")
+	require.Equal(t, nativeRun.Record.NaturalKey, ruleNamed(nativeRun).Record.NaturalKey, "the key of an external id stays")
+
+	movedRun := e.allWorkouts(t)
+	i := slices.IndexFunc(movedRun, func(w store.Workout) bool { return w.ExternalID == "" })
+	require.GreaterOrEqual(t, i, 0)
+	require.Equal(t, movedRun[i].NaturalKey, ruleNamed(run).Record.NaturalKey)
+	require.NotEqual(t, run.Record.NaturalKey, ruleNamed(run).Record.NaturalKey, "the key of a workout without id holds its source")
+
+	again := e.importRecords(t, store.OriginXML, oldExport()...)
+	require.Equal(t, store.ImportCounters{Received: int64(len(oldExport())), Blocked: int64(len(oldExport()))}, again.Report.Total)
+
+	nativeAgain := e.importRecords(t, store.OriginNative, oldNativeRun())
+	require.Equal(t, store.ImportCounters{Received: 1, Blocked: 1}, nativeAgain.Report.Total)
+
+	require.Equal(t, []int64{1, 1, 1, 1, 1, 1, 6, 6},
+		e.blocked(t, e.user.ID, raw, withUUID, point, run, nativeRun, bySource, targetEqual, targetRecord))
+}
