@@ -27,9 +27,10 @@ var (
 )
 
 // blockRulesTest holds a store with two users, a watch and a phone of the user, a watch of the other
-// user, and two types.
+// user, and two types, and the clock of the store, at blockRulesTime.
 type blockRulesTest struct {
 	store   store.Store
+	clock   *clock.Fake
 	user    store.User
 	other   store.User
 	watch   store.Source
@@ -42,7 +43,8 @@ type blockRulesTest struct {
 func newBlockRulesTest(t *testing.T, newStore NewStoreFunc) blockRulesTest {
 	t.Helper()
 
-	s := newStore(t, clock.NewFake(blockRulesTime))
+	clk := clock.NewFake(blockRulesTime)
+	s := newStore(t, clk)
 	ctx := t.Context()
 	user := mustCreateUser(ctx, t, s.Users(), newUser("camille", "camille@example.com"))
 	other := mustCreateUser(ctx, t, s.Users(), newUser("dominique", "dominique@example.com"))
@@ -55,6 +57,7 @@ func newBlockRulesTest(t *testing.T, newStore NewStoreFunc) blockRulesTest {
 
 	return blockRulesTest{
 		store:   s,
+		clock:   clk,
 		user:    user,
 		other:   other,
 		watch:   mustResolve(ctx, t, s.Sources(), user.ID, watchInfo, store.SourceWatch, blockRulesTime),
@@ -196,6 +199,7 @@ func RunBlockRules(t *testing.T, newStore NewStoreFunc) {
 	runBlockRulesFindEqual(t, newStore)
 	runBlockRulesBatches(t, newStore)
 	runBlockRulesMoveSource(t, newStore)
+	runBlockRulesManage(t, newStore)
 }
 
 // runBlockRulesCreate runs the cases of Create.
@@ -638,5 +642,121 @@ func runBlockRulesMoveSource(t *testing.T, newStore NewStoreFunc) {
 
 		require.Empty(t, bt.mustListOfSource(ctx, t, bt.phone.ID))
 		require.Equal(t, []store.BlockRule{watch}, bt.mustListForBatch(ctx, t, bt.user.ID, "raw weigh-in of the phone"))
+	})
+}
+
+// runBlockRulesManage runs the cases of the list, the reads and the removals of the rules page.
+func runBlockRulesManage(t *testing.T, newStore NewStoreFunc) {
+	t.Helper()
+
+	// Given rules of the user created at different times, a record rule included, and a rule of
+	// another user, then List returns the rules of the user newest first by creation time then id, at
+	// most page.Limit of them, after page.After: a rule created later with an earlier time comes after
+	// the others. Following the position of the last rule of each page lists every rule once, never a
+	// rule of another user. Given a limit below 1, then store.ErrInvalid.
+	t.Run("ListReturnsTheRulesOfTheUserNewestFirstByPage", func(t *testing.T) {
+		t.Parallel()
+
+		bt := newBlockRulesTest(t, newStore)
+		ctx := t.Context()
+
+		weighIn := bt.mustCreateRule(ctx, t, bt.sampleRule("weigh-in", bt.watch.ID))
+		phone := bt.mustCreateRule(ctx, t, bt.sourceRule(bt.phone.ID, blockFrom, time.Time{}))
+		theirs := bt.mustCreateTheirRule(ctx, t, bt.typeRule(bt.weight.ID, time.Time{}, time.Time{}))
+
+		bt.clock.Set(blockRulesTime.Add(time.Minute))
+		heart := bt.mustCreateRule(ctx, t, bt.typeRule(bt.heart.ID, time.Time{}, time.Time{}))
+
+		bt.clock.Set(blockRulesTime.Add(-time.Minute))
+		run := bt.mustCreateRule(ctx, t, bt.workoutRule("run", bt.watch.ID))
+
+		require.NoError(t, bt.store.BlockRules().AddBlocked(ctx, bt.user.ID, map[int64]int64{phone.ID: 3}))
+
+		got, err := bt.store.BlockRules().List(ctx, bt.user.ID, store.PageRequest{Limit: 2})
+		require.NoError(t, err)
+		require.Equal(t, []store.BlockRule{heart, withBlocked(phone, 3)}, got)
+		require.Equal(t, store.Cursor{At: blockRulesUTC, ID: phone.ID}, got[1].Cursor())
+
+		got, err = bt.store.BlockRules().List(ctx, bt.user.ID, store.PageRequest{After: got[1].Cursor(), Limit: 2})
+		require.NoError(t, err)
+		require.Equal(t, []store.BlockRule{weighIn, run}, got)
+
+		got, err = bt.store.BlockRules().List(ctx, bt.user.ID, store.PageRequest{After: run.Cursor(), Limit: 2})
+		require.NoError(t, err)
+		require.Empty(t, got)
+
+		got, err = bt.store.BlockRules().List(ctx, bt.other.ID, store.PageRequest{Limit: 10})
+		require.NoError(t, err)
+		require.Equal(t, []store.BlockRule{theirs}, got)
+
+		_, err = bt.store.BlockRules().List(ctx, bt.user.ID, store.PageRequest{Limit: 0})
+		require.ErrorIs(t, err, store.ErrInvalid)
+	})
+
+	// Given rules of the user and of another user, then Get returns a rule of the user as the list
+	// gives it, its blocked count included, and store.ErrNotFound for a rule of another user or an
+	// unknown id.
+	t.Run("GetReturnsARuleOfTheUser", func(t *testing.T) {
+		t.Parallel()
+
+		bt := newBlockRulesTest(t, newStore)
+		ctx := t.Context()
+
+		weighIn := bt.mustCreateRule(ctx, t, bt.sampleRule("weigh-in", bt.watch.ID))
+		watchWeight := bt.mustCreateRule(ctx, t, bt.sourceAndTypeRule(bt.watch.ID, bt.weight.ID, blockFrom, blockTo))
+		theirs := bt.mustCreateTheirRule(ctx, t, bt.typeRule(bt.weight.ID, time.Time{}, time.Time{}))
+
+		require.NoError(t, bt.store.BlockRules().AddBlocked(ctx, bt.user.ID, map[int64]int64{watchWeight.ID: 2}))
+
+		got, err := bt.store.BlockRules().Get(ctx, bt.user.ID, weighIn.ID)
+		require.NoError(t, err)
+		require.Equal(t, weighIn, got)
+
+		got, err = bt.store.BlockRules().Get(ctx, bt.user.ID, watchWeight.ID)
+		require.NoError(t, err)
+		require.Equal(t, withBlocked(watchWeight, 2), got)
+
+		for name, id := range map[string]int64{"rule of another user": theirs.ID, "unknown id": theirs.ID + 1000} {
+			_, err := bt.store.BlockRules().Get(ctx, bt.user.ID, id)
+			require.ErrorIs(t, err, store.ErrNotFound, name)
+		}
+	})
+
+	// Given rules of the user, when Delete removes one, then it is gone, from Get, the list and the
+	// batches, and the other rules stay. Given a rule of another user, an unknown id or a rule removed
+	// already, then store.ErrNotFound, and nothing is removed.
+	t.Run("DeleteRemovesARuleOfTheUser", func(t *testing.T) {
+		t.Parallel()
+
+		bt := newBlockRulesTest(t, newStore)
+		ctx := t.Context()
+
+		weighIn := bt.mustCreateRule(ctx, t, bt.sampleRule("weigh-in", bt.watch.ID))
+		heart := bt.mustCreateRule(ctx, t, bt.typeRule(bt.heart.ID, time.Time{}, time.Time{}))
+		phone := bt.mustCreateRule(ctx, t, bt.sourceRule(bt.phone.ID, time.Time{}, time.Time{}))
+		theirs := bt.mustCreateTheirRule(ctx, t, bt.typeRule(bt.heart.ID, time.Time{}, time.Time{}))
+
+		require.NoError(t, bt.store.BlockRules().Delete(ctx, bt.user.ID, heart.ID))
+
+		_, err := bt.store.BlockRules().Get(ctx, bt.user.ID, heart.ID)
+		require.ErrorIs(t, err, store.ErrNotFound)
+
+		list, err := bt.store.BlockRules().List(ctx, bt.user.ID, store.PageRequest{Limit: 10})
+		require.NoError(t, err)
+		require.Equal(t, []store.BlockRule{phone, weighIn}, list)
+		require.Equal(t, []store.BlockRule{weighIn, phone}, bt.mustListForBatch(ctx, t, bt.user.ID, "weigh-in"))
+
+		require.NoError(t, bt.store.BlockRules().Delete(ctx, bt.user.ID, weighIn.ID))
+		require.Equal(t, []store.BlockRule{phone}, bt.mustListForBatch(ctx, t, bt.user.ID, "weigh-in"))
+
+		for name, id := range map[string]int64{
+			"rule of another user": theirs.ID, "unknown id": theirs.ID + 1000, "removed already": heart.ID,
+		} {
+			err := bt.store.BlockRules().Delete(ctx, bt.user.ID, id)
+			require.ErrorIs(t, err, store.ErrNotFound, name)
+		}
+
+		require.Equal(t, []store.BlockRule{phone}, bt.mustListForBatch(ctx, t, bt.user.ID))
+		require.Equal(t, []store.BlockRule{theirs}, bt.mustListForBatch(ctx, t, bt.other.ID))
 	})
 }

@@ -108,7 +108,7 @@ func (q *Queries) CreateBlockRule(ctx context.Context, arg CreateBlockRuleParams
 	return i, err
 }
 
-const deleteBlockRule = `-- name: DeleteBlockRule :exec
+const deleteBlockRule = `-- name: DeleteBlockRule :execrows
 DELETE
 FROM block_rules
 WHERE user_id = ?
@@ -120,9 +120,12 @@ type DeleteBlockRuleParams struct {
 	ID     int64
 }
 
-func (q *Queries) DeleteBlockRule(ctx context.Context, arg DeleteBlockRuleParams) error {
-	_, err := q.db.ExecContext(ctx, deleteBlockRule, arg.UserID, arg.ID)
-	return err
+func (q *Queries) DeleteBlockRule(ctx context.Context, arg DeleteBlockRuleParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteBlockRule, arg.UserID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const findBlockRuleByNaturalKey = `-- name: FindBlockRuleByNaturalKey :one
@@ -204,6 +207,46 @@ func (q *Queries) FindEqualScopeBlockRule(ctx context.Context, arg FindEqualScop
 		arg.FromAt,
 		arg.ToAt,
 	)
+	var i BlockRule
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Level,
+		&i.SourceID,
+		&i.TypeID,
+		&i.FromAt,
+		&i.ToAt,
+		&i.Origin,
+		&i.Blocked,
+		&i.CreatedAt,
+		&i.NaturalKey,
+		&i.RecordKind,
+		&i.Activity,
+		&i.StartAt,
+		&i.EndAt,
+		&i.Value,
+		&i.Category,
+		&i.Uuid,
+		&i.RecordOrigin,
+		&i.PreAggregated,
+	)
+	return i, err
+}
+
+const getBlockRule = `-- name: GetBlockRule :one
+SELECT id, user_id, level, source_id, type_id, from_at, to_at, origin, blocked, created_at, natural_key, record_kind, activity, start_at, end_at, value, category, uuid, record_origin, pre_aggregated
+FROM block_rules
+WHERE user_id = ?
+  AND id = ?
+`
+
+type GetBlockRuleParams struct {
+	UserID int64
+	ID     int64
+}
+
+func (q *Queries) GetBlockRule(ctx context.Context, arg GetBlockRuleParams) (BlockRule, error) {
+	row := q.db.QueryRowContext(ctx, getBlockRule, arg.UserID, arg.ID)
 	var i BlockRule
 	err := row.Scan(
 		&i.ID,
@@ -366,6 +409,75 @@ type ListSourceBlockRulesParams struct {
 
 func (q *Queries) ListSourceBlockRules(ctx context.Context, arg ListSourceBlockRulesParams) ([]BlockRule, error) {
 	rows, err := q.db.QueryContext(ctx, listSourceBlockRules, arg.UserID, arg.SourceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []BlockRule
+	for rows.Next() {
+		var i BlockRule
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.Level,
+			&i.SourceID,
+			&i.TypeID,
+			&i.FromAt,
+			&i.ToAt,
+			&i.Origin,
+			&i.Blocked,
+			&i.CreatedAt,
+			&i.NaturalKey,
+			&i.RecordKind,
+			&i.Activity,
+			&i.StartAt,
+			&i.EndAt,
+			&i.Value,
+			&i.Category,
+			&i.Uuid,
+			&i.RecordOrigin,
+			&i.PreAggregated,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUserBlockRules = `-- name: ListUserBlockRules :many
+SELECT id, user_id, level, source_id, type_id, from_at, to_at, origin, blocked, created_at, natural_key, record_kind, activity, start_at, end_at, value, category, uuid, record_origin, pre_aggregated
+FROM block_rules
+WHERE user_id = ?1
+  AND created_at <= ?2
+  AND (created_at < ?2 OR id < ?3)
+ORDER BY created_at DESC, id DESC
+LIMIT ?4
+`
+
+type ListUserBlockRulesParams struct {
+	UserID   int64
+	AfterAt  int64
+	AfterID  int64
+	MaxRules int64
+}
+
+// The rules of a user newest first by creation, after a position: those created before it, or at
+// the same time with a smaller id. The position is always set, the first page starting after the
+// largest time and id, so that the index on (user_id, created_at, id) bounds the scan.
+func (q *Queries) ListUserBlockRules(ctx context.Context, arg ListUserBlockRulesParams) ([]BlockRule, error) {
+	rows, err := q.db.QueryContext(ctx, listUserBlockRules,
+		arg.UserID,
+		arg.AfterAt,
+		arg.AfterID,
+		arg.MaxRules,
+	)
 	if err != nil {
 		return nil, err
 	}

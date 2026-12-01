@@ -67,8 +67,26 @@ SET source_id   = sqlc.arg(source_id),
 WHERE user_id = sqlc.arg(user_id)
   AND id = sqlc.arg(id);
 
--- name: DeleteBlockRule :exec
+-- name: DeleteBlockRule :execrows
 DELETE
 FROM block_rules
 WHERE user_id = ?
   AND id = ?;
+
+-- name: GetBlockRule :one
+SELECT *
+FROM block_rules
+WHERE user_id = ?
+  AND id = ?;
+
+-- name: ListUserBlockRules :many
+-- The rules of a user newest first by creation, after a position: those created before it, or at
+-- the same time with a smaller id. The position is always set, the first page starting after the
+-- largest time and id, so that the index on (user_id, created_at, id) bounds the scan.
+SELECT *
+FROM block_rules
+WHERE user_id = sqlc.arg(user_id)
+  AND created_at <= sqlc.arg(after_at)
+  AND (created_at < sqlc.arg(after_at) OR id < sqlc.arg(after_id))
+ORDER BY created_at DESC, id DESC
+LIMIT sqlc.arg(max_rules);

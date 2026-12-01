@@ -191,6 +191,110 @@ export type BackupsOutputBody = {
     nextRun?: string;
 };
 
+export type BlockRule = {
+    /**
+     * The number of records that the rule dropped from imports since its creation.
+     */
+    blocked: number;
+    /**
+     * When the rule was created.
+     */
+    createdAt: string;
+    /**
+     * The first start of the records that the rule matches, included, left out when the range is unbounded before.
+     */
+    from?: string;
+    /**
+     * The id of the rule.
+     */
+    id: number;
+    /**
+     * What the rule matches: one sample or workout, every sample and workout of a source, every sample of a type, or the samples of a type from a source.
+     */
+    level: 'record' | 'source' | 'type' | 'sourceAndType';
+    /**
+     * Whether the rule was created on its own or by a deletion.
+     */
+    origin: 'manual' | 'deletion';
+    /**
+     * The record that a record rule matches, left out for the other levels.
+     */
+    record?: BlockedRecord;
+    /**
+     * The source that the rule matches, or the source of the record of a record rule, left out for a type rule.
+     */
+    source?: BlockRuleSource;
+    /**
+     * The end of the range on the start of the records that the rule matches, excluded, left out when the range is unbounded after.
+     */
+    to?: string;
+    /**
+     * The key of the metric type that the rule matches, for the type and source and type levels.
+     */
+    type?: string;
+};
+
+export type BlockRuleBody = {
+    /**
+     * Also deletes the existing data of the scope, as POST /api/v1/data/delete does, false by default.
+     */
+    deleteExisting?: boolean;
+    /**
+     * The first start of the records of the scope, included, in RFC 3339. Left out, the range is unbounded before.
+     */
+    from?: string;
+    /**
+     * The id of a source of the current user: the scope holds its records, those of its aliases included. With a source and no type, the scope also holds its workouts.
+     */
+    sourceId?: number;
+    /**
+     * The end of the range on the start of the records, excluded, in RFC 3339, after from. Left out, the range is unbounded after.
+     */
+    to?: string;
+    /**
+     * The key of a metric type: the scope holds its samples.
+     */
+    type?: string;
+};
+
+export type BlockRuleSource = {
+    /**
+     * The name of the source shown to the user.
+     */
+    displayName: string;
+    /**
+     * The id of the source.
+     */
+    id: number;
+};
+
+export type BlockedRecord = {
+    /**
+     * The activity type of a workout, left out for a sample.
+     */
+    activity?: string;
+    /**
+     * The end of the record.
+     */
+    end: string;
+    /**
+     * Whether the record is a sample or a workout.
+     */
+    kind: 'sample' | 'workout';
+    /**
+     * The start of the record.
+     */
+    start: string;
+    /**
+     * The key of the metric type of a sample, left out for a workout.
+     */
+    type?: string;
+    /**
+     * The value of a quantity sample in the canonical unit of its type, left out for a category sample and a workout.
+     */
+    value?: number;
+};
+
 export type ChangePasswordInputBody = {
     /**
      * The current password of the user.
@@ -869,6 +973,17 @@ export type PageAuditEvent = {
      * The items of the page, newest first.
      */
     items: Array<AuditEvent>;
+    /**
+     * The cursor of the next page, left out on the last page.
+     */
+    nextCursor?: string;
+};
+
+export type PageBlockRule = {
+    /**
+     * The items of the page, newest first.
+     */
+    items: Array<BlockRule>;
     /**
      * The cursor of the next page, left out on the last page.
      */
@@ -2207,6 +2322,135 @@ export type GetCurrentUserResponses = {
 };
 
 export type GetCurrentUserResponse = GetCurrentUserResponses[keyof GetCurrentUserResponses];
+
+export type ListBlockRulesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * The nextCursor of the previous page, left out for the first page.
+         */
+        cursor?: string;
+        /**
+         * The maximum number of items of the page, at most 200: a larger limit counts as 200.
+         */
+        limit?: number;
+    };
+    url: '/api/v1/block-rules';
+};
+
+export type ListBlockRulesErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Unprocessable Entity
+     */
+    422: Problem;
+    /**
+     * Internal Server Error
+     */
+    500: Problem;
+};
+
+export type ListBlockRulesError = ListBlockRulesErrors[keyof ListBlockRulesErrors];
+
+export type ListBlockRulesResponses = {
+    /**
+     * OK
+     */
+    200: PageBlockRule;
+};
+
+export type ListBlockRulesResponse = ListBlockRulesResponses[keyof ListBlockRulesResponses];
+
+export type CreateBlockRuleData = {
+    body: BlockRuleBody;
+    path?: never;
+    query?: never;
+    url: '/api/v1/block-rules';
+};
+
+export type CreateBlockRuleErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Request Entity Too Large
+     */
+    413: Problem;
+    /**
+     * Unprocessable Entity
+     */
+    422: Problem;
+    /**
+     * Internal Server Error
+     */
+    500: Problem;
+};
+
+export type CreateBlockRuleError = CreateBlockRuleErrors[keyof CreateBlockRuleErrors];
+
+export type CreateBlockRuleResponses = {
+    /**
+     * Created
+     */
+    201: BlockRule;
+};
+
+export type CreateBlockRuleResponse = CreateBlockRuleResponses[keyof CreateBlockRuleResponses];
+
+export type DeleteBlockRuleData = {
+    body?: never;
+    path: {
+        /**
+         * The id of the rule.
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/api/v1/block-rules/{id}';
+};
+
+export type DeleteBlockRuleErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Unprocessable Entity
+     */
+    422: Problem;
+    /**
+     * Internal Server Error
+     */
+    500: Problem;
+};
+
+export type DeleteBlockRuleError = DeleteBlockRuleErrors[keyof DeleteBlockRuleErrors];
+
+export type DeleteBlockRuleResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type DeleteBlockRuleResponse = DeleteBlockRuleResponses[keyof DeleteBlockRuleResponses];
 
 export type DeleteDataData = {
     body: DataDeletionBody;
