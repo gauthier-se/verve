@@ -1339,12 +1339,14 @@ func runSamplesDeleteByScope(t *testing.T, newStore NewStoreFunc) {
 			{"TypeIgnoresTheCursor", store.Scope{TypeID: st.heart.ID}, cursorOf("c"), []string{"a", "b", "c", "d"}, store.ScopeCursor{}},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
+
 				var (
 					got []store.Sample
 					end store.ScopeCursor
 				)
 
-				// Each case rolls back, so that the next one finds every sample.
+				// Each case rolls back, so that each case finds every sample.
 				err := st.store.WithTx(ctx, func(ctx context.Context, tx store.Repositories) error {
 					var err error
 

@@ -1086,12 +1086,14 @@ func runWorkoutsDeleteByScope(t *testing.T, newStore NewStoreFunc) {
 			{"SourceInARangeAfterB", store.Scope{SourceID: st.source.ID, From: hour(1), To: hour(2)}, cursorOf("b"), nil, cursorOf("b")},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
+
 				var (
 					got []store.Workout
 					end store.ScopeCursor
 				)
 
-				// Each case rolls back, so that the next one finds every workout.
+				// Each case rolls back, so that each case finds every workout.
 				err := st.store.WithTx(ctx, func(ctx context.Context, tx store.Repositories) error {
 					var err error
 

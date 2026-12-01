@@ -267,13 +267,13 @@ func (r samples) DeleteByScope(ctx context.Context, userID int64, scope store.Sc
 
 	slices.SortFunc(removed, func(a, b store.Sample) int { return cmp.Compare(a.ID, b.ID) })
 
-	return removed, samplesCursor(scope, after, removed), nil
+	return removed, nextSamplesCursor(scope, after, removed), nil
 }
 
-// samplesCursor returns the cursor after removed, the samples that a batch of scope removed after
-// after: that of the last of them by type then id, after when there is none, and the zero cursor for
-// a scope without source, which ignores it.
-func samplesCursor(scope store.Scope, after store.ScopeCursor, removed []store.Sample) store.ScopeCursor {
+// nextSamplesCursor returns the cursor of the batch of scope that follows the one that started at
+// after and removed removed: that of the last removed sample by type then id, after when it removed
+// none, and the zero cursor for a scope without source, which ignores cursors.
+func nextSamplesCursor(scope store.Scope, after store.ScopeCursor, removed []store.Sample) store.ScopeCursor {
 	if scope.SourceID == 0 {
 		return store.ScopeCursor{}
 	}

@@ -465,12 +465,14 @@ func runWorkoutRoutesDeleteByScope(t *testing.T, newStore NewStoreFunc) {
 			{"SourceAfterC", store.Scope{SourceID: st.source.ID}, store.ScopeCursor{ID: ids[2]}, ids, store.ScopeCursor{ID: ids[2]}},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
+
 				var (
 					left []int64
 					end  store.ScopeCursor
 				)
 
-				// Each case rolls back, so that the next one finds every route.
+				// Each case rolls back, so that each case finds every route.
 				err := st.store.WithTx(ctx, func(ctx context.Context, tx store.Repositories) error {
 					var err error
 
