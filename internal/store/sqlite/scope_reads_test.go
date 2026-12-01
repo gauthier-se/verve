@@ -156,18 +156,29 @@ func (r batchWorkouts) DeleteRoutesByScope(ctx context.Context, userID int64, sc
 	return removed, next, err
 }
 
-// seedRangedSource stores, for user, heart rates of the watch a minute apart in the range of the
-// scopes, and, with workouts, runs of the watch a minute apart in the range, the first with a route.
-// With before, it stores first heart rates and runs before the range, each with pagePadding, so that
-// their ids come before those of the range.
-func seedRangedSource(ctx context.Context, t *testing.T, s store.Store, user store.User, withWorkouts, before bool) {
+// seedRangedSource stores, for user, heart rates and, with workouts, runs before the range of the
+// scopes, each with pagePadding, of the watch when beforeOfWatch and of a phone otherwise, then heart
+// rates of the watch a minute apart in the range, and, with workouts, runs of the watch a minute
+// apart in the range, the first with a route. The records before the range come first in the order
+// of the indexes of the watch when they are of the watch, and are out of its way otherwise, in a
+// database of the same size.
+func seedRangedSource(ctx context.Context, t *testing.T, s store.Store, user store.User, withWorkouts, beforeOfWatch bool) {
 	t.Helper()
 
-	source := seedSource(ctx, t, s, user)
+	watch := seedSource(ctx, t, s, user)
 	heart := seedHeartRate(ctx, t, s)
 	beforeFrom := scopeRangeFrom.Add(-recordsBefore * time.Minute)
 
-	heartRates := func(prefix string, from time.Time, n int, metadata json.RawMessage) []store.NewSample {
+	beforeSource := watch
+	if !beforeOfWatch {
+		var err error
+
+		beforeSource, err = s.Sources().Resolve(ctx, user.ID, store.SourceInfo{Name: "Phone", DeviceModel: "iPhone"},
+			store.SourcePhone, deletionTestNow)
+		require.NoError(t, err)
+	}
+
+	heartRates := func(source store.Source, prefix string, from time.Time, n int, metadata json.RawMessage) []store.NewSample {
 		samples := make([]store.NewSample, 0, n)
 		for i := range n {
 			start := from.Add(time.Duration(i) * time.Minute)
@@ -183,7 +194,7 @@ func seedRangedSource(ctx context.Context, t *testing.T, s store.Store, user sto
 		return samples
 	}
 
-	runs := func(tx store.Repositories, prefix string, from time.Time, n, withRoute int, metadata json.RawMessage) error {
+	runs := func(tx store.Repositories, source store.Source, prefix string, from time.Time, n, withRoute int, metadata json.RawMessage) error {
 		for i := range n {
 			start := from.Add(time.Duration(i) * time.Minute)
 
@@ -213,13 +224,8 @@ func seedRangedSource(ctx context.Context, t *testing.T, s store.Store, user sto
 	}
 
 	require.NoError(t, s.WithTx(ctx, func(ctx context.Context, tx store.Repositories) error {
-		var samples []store.NewSample
-
-		if before {
-			samples = append(samples, heartRates("before", beforeFrom, recordsBefore, pagePadding)...)
-		}
-
-		samples = append(samples, heartRates("in range", scopeRangeFrom, samplesInRange, nil)...)
+		samples := append(heartRates(beforeSource, "before", beforeFrom, recordsBefore, pagePadding),
+			heartRates(watch, "in range", scopeRangeFrom, samplesInRange, nil)...)
 
 		if _, err := tx.Samples().Upsert(ctx, user.ID, samples); err != nil {
 			return err
@@ -229,19 +235,18 @@ func seedRangedSource(ctx context.Context, t *testing.T, s store.Store, user sto
 			return nil
 		}
 
-		if before {
-			if err := runs(tx, "before", beforeFrom, recordsBefore, 0, pagePadding); err != nil {
-				return err
-			}
+		if err := runs(tx, beforeSource, "before", beforeFrom, recordsBefore, 0, pagePadding); err != nil {
+			return err
 		}
 
-		return runs(tx, "in range", scopeRangeFrom, workoutsInRange, routesInRange, nil)
+		return runs(tx, watch, "in range", scopeRangeFrom, workoutsInRange, routesInRange, nil)
 	}))
 }
 
-// deleteRangedScope seeds the source of a new store, with the records before the range when before,
-// runs the deletion of the scope of the source that scope returns, and returns its batches.
-func deleteRangedScope(t *testing.T, scope func(source store.Source, heart store.MetricType) store.Scope, withWorkouts, before bool) []scopeBatch {
+// deleteRangedScope seeds the watch of a new store, with the records before the range of the watch
+// when beforeOfWatch, runs the deletion of the scope of the watch that scope returns, and returns its
+// batches.
+func deleteRangedScope(t *testing.T, scope func(source store.Source, heart store.MetricType) store.Scope, withWorkouts, beforeOfWatch bool) []scopeBatch {
 	t.Helper()
 
 	ctx := t.Context()
@@ -251,7 +256,7 @@ func deleteRangedScope(t *testing.T, scope func(source store.Source, heart store
 	user, err := s.Users().Create(ctx, store.NewUser{Username: "alice", Role: store.RoleMember})
 	require.NoError(t, err)
 
-	seedRangedSource(ctx, t, s, user, withWorkouts, before)
+	seedRangedSource(ctx, t, s, user, withWorkouts, beforeOfWatch)
 
 	var batches []scopeBatch
 
@@ -264,9 +269,10 @@ func deleteRangedScope(t *testing.T, scope func(source store.Source, heart store
 // Given a scope with a source and a time range over a source with many records before the range,
 // first in the order of the indexes, when the job data.delete removes it, then each batch that
 // removes a full batch after the first of its kind reads at most a tenth of the records before the
-// range more than the same batch over a source without them: it reads a bounded number of records
-// out of the range, where it read every record before the range again. The first batch of each kind
-// goes past the records before the range, once per run, which shows that the measure sees them.
+// range more than the same batch over a database of the same size whose records before the range
+// are of another source: it reads a bounded number of records out of the range, where it read every
+// record before the range again. The first batch of each kind goes past the records before the
+// range, once per run, which shows that the measure sees them.
 func TestDeleteScope_BatchesOfARangedSourceReadABoundedNumberOfRecordsOutOfTheRange(t *testing.T) {
 	t.Parallel()
 
