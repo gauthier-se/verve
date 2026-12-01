@@ -61,6 +61,7 @@ internal/
     native/                Verve native ingest format
   catalog/                 metric type and activity type catalogs, unit conversion
   aggregate/               hourly and daily aggregates, source selection
+  deletion/                deletion of data: the records of a scope, as the job data.delete
   sleep/                   night assembly, stages, statistics
   workouts/                zones, splits, best efforts, duplicates
   energy/                  expenditure estimation
