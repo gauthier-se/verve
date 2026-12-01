@@ -1224,11 +1224,12 @@ func runSamplesDeleteByScope(t *testing.T, newStore NewStoreFunc) {
 	hour := func(n int) time.Time { return samplesTime.Add(time.Duration(n) * time.Hour) }
 
 	// Given samples of two sources and two types of a user, and a sample of another user, when
-	// DeleteByScope runs with a limit of two until a call removes fewer, then each call removes at
-	// most two samples that the scope matches and returns them as they were, sorted by id: a record
-	// that starts at From is removed, and one that starts at To stays. After each call, the data
-	// availability and the sample counts of the sources are those of the samples left, a type without
-	// samples left having none, and the other user keeps their sample.
+	// DeleteByScope runs with a limit of two until a call removes fewer, each call after the cursor
+	// that the previous one returned, then each call removes at most two samples that the scope
+	// matches and returns them as they were, sorted by id: a record that starts at From is removed,
+	// and one that starts at To stays. After each call, the data availability and the sample counts
+	// of the sources are those of the samples left, a type without samples left having none, and the
+	// other user keeps their sample.
 	for _, tc := range []struct {
 		name  string
 		scope func(st samplesTest) store.Scope
@@ -1268,11 +1269,16 @@ func runSamplesDeleteByScope(t *testing.T, newStore NewStoreFunc) {
 			byKey := st.scopeSamples(ctx, t)
 			all := st.mustUserSampleKeys(ctx, t, st.user.ID)
 
-			var removed []string
+			var (
+				removed []string
+				after   store.ScopeCursor
+			)
 
 			for {
-				got, err := st.store.Samples().DeleteByScope(ctx, st.user.ID, tc.scope(st), 2)
+				got, next, err := st.store.Samples().DeleteByScope(ctx, st.user.ID, tc.scope(st), after, 2)
 				require.NoError(t, err)
+
+				after = next
 				require.LessOrEqual(t, len(got), 2)
 				require.True(t, slices.IsSortedFunc(got, func(a, b store.Sample) int { return cmp.Compare(a.ID, b.ID) }))
 
@@ -1299,6 +1305,63 @@ func runSamplesDeleteByScope(t *testing.T, newStore NewStoreFunc) {
 		})
 	}
 
+	// Given samples of two sources and two types of a user, when DeleteByScope runs for a scope with
+	// a source after a cursor, then it removes only the samples of the scope after it, by type then
+	// id, and returns the cursor of the last sample it removed in that order, or the cursor it was
+	// given when it removes none. A scope without source reads only the samples it removes: it
+	// ignores the cursor and returns the zero cursor.
+	t.Run("DeleteByScopeRemovesTheSamplesAfterTheCursor", func(t *testing.T) {
+		t.Parallel()
+
+		st := newSamplesTest(t, newStore)
+		ctx := t.Context()
+
+		byKey := st.scopeSamples(ctx, t)
+		require.Less(t, st.heart.ID, st.standing.ID, "heart rates come first in the order of a source")
+
+		errRollback := errors.New("roll back")
+
+		cursorOf := func(key string) store.ScopeCursor {
+			return store.ScopeCursor{TypeID: byKey[key].TypeID, ID: byKey[key].ID}
+		}
+
+		for _, tc := range []struct {
+			name    string
+			scope   store.Scope
+			after   store.ScopeCursor
+			want    []string
+			wantEnd store.ScopeCursor
+		}{
+			{"SourceAndTypeAfterA", store.Scope{SourceID: st.source.ID, TypeID: st.heart.ID}, cursorOf("a"), []string{"b", "c"}, cursorOf("c")},
+			{"SourceAfterTheLastHeartRate", store.Scope{SourceID: st.source.ID}, cursorOf("c"), []string{"e"}, cursorOf("e")},
+			{"SourceInARangeAfterB", store.Scope{SourceID: st.source.ID, From: hour(1), To: hour(2)}, cursorOf("b"), []string{"e"}, cursorOf("e")},
+			{"SourceAfterE", store.Scope{SourceID: st.source.ID}, cursorOf("e"), nil, cursorOf("e")},
+			{"TypeIgnoresTheCursor", store.Scope{TypeID: st.heart.ID}, cursorOf("c"), []string{"a", "b", "c", "d"}, store.ScopeCursor{}},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				var (
+					got []store.Sample
+					end store.ScopeCursor
+				)
+
+				// Each case rolls back, so that the next one finds every sample.
+				err := st.store.WithTx(ctx, func(ctx context.Context, tx store.Repositories) error {
+					var err error
+
+					got, end, err = tx.Samples().DeleteByScope(ctx, st.user.ID, tc.scope, tc.after, 10)
+					if err != nil {
+						return err
+					}
+
+					return errRollback
+				})
+				require.ErrorIs(t, err, errRollback)
+				require.ElementsMatch(t, tc.want, sampleKeys(got))
+				require.Equal(t, tc.wantEnd, end)
+			})
+		}
+	})
+
 	// Given samples of a user, when DeleteByScope runs for a source or a type that does not exist, a
 	// source of another user, or a range without samples, then it returns no sample and removes
 	// nothing.
@@ -1319,7 +1382,7 @@ func runSamplesDeleteByScope(t *testing.T, newStore NewStoreFunc) {
 			{SourceID: st.phone.ID, TypeID: st.standing.ID},
 			{TypeID: st.heart.ID, From: hour(3)},
 		} {
-			got, err := st.store.Samples().DeleteByScope(ctx, st.user.ID, scope, 10)
+			got, _, err := st.store.Samples().DeleteByScope(ctx, st.user.ID, scope, store.ScopeCursor{}, 10)
 			require.NoError(t, err)
 			require.Empty(t, got, "scope %+v", scope)
 		}
@@ -1349,7 +1412,7 @@ func runSamplesDeleteByScope(t *testing.T, newStore NewStoreFunc) {
 			{"EmptyRange", store.Scope{TypeID: st.heart.ID, From: hour(1), To: hour(1)}, 10},
 			{"ToBeforeFrom", store.Scope{TypeID: st.heart.ID, From: hour(2), To: hour(1)}, 10},
 		} {
-			_, err := st.store.Samples().DeleteByScope(ctx, st.user.ID, tc.scope, tc.limit)
+			_, _, err := st.store.Samples().DeleteByScope(ctx, st.user.ID, tc.scope, store.ScopeCursor{}, tc.limit)
 			require.ErrorIs(t, err, store.ErrInvalid, tc.name)
 		}
 

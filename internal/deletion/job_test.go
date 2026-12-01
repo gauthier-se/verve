@@ -565,11 +565,11 @@ type countingSamples struct {
 	counts *txCounts
 }
 
-func (r countingSamples) DeleteByScope(ctx context.Context, userID int64, scope store.Scope, limit int) ([]store.Sample, error) {
-	removed, err := r.SamplesRepository.DeleteByScope(ctx, userID, scope, limit)
+func (r countingSamples) DeleteByScope(ctx context.Context, userID int64, scope store.Scope, after store.ScopeCursor, limit int) ([]store.Sample, store.ScopeCursor, error) {
+	removed, next, err := r.SamplesRepository.DeleteByScope(ctx, userID, scope, after, limit)
 	r.counts.samples += len(removed)
 
-	return removed, err
+	return removed, next, err
 }
 
 type countingWorkouts struct {
@@ -578,18 +578,18 @@ type countingWorkouts struct {
 	counts *txCounts
 }
 
-func (r countingWorkouts) DeleteByScope(ctx context.Context, userID int64, scope store.Scope, limit int) ([]store.Workout, error) {
-	removed, err := r.WorkoutsRepository.DeleteByScope(ctx, userID, scope, limit)
+func (r countingWorkouts) DeleteByScope(ctx context.Context, userID int64, scope store.Scope, after store.ScopeCursor, limit int) ([]store.Workout, store.ScopeCursor, error) {
+	removed, next, err := r.WorkoutsRepository.DeleteByScope(ctx, userID, scope, after, limit)
 	r.counts.workouts += len(removed)
 
-	return removed, err
+	return removed, next, err
 }
 
-func (r countingWorkouts) DeleteRoutesByScope(ctx context.Context, userID int64, scope store.Scope, limit int) (int64, error) {
-	removed, err := r.WorkoutsRepository.DeleteRoutesByScope(ctx, userID, scope, limit)
+func (r countingWorkouts) DeleteRoutesByScope(ctx context.Context, userID int64, scope store.Scope, after store.ScopeCursor, limit int) (int64, store.ScopeCursor, error) {
+	removed, next, err := r.WorkoutsRepository.DeleteRoutesByScope(ctx, userID, scope, after, limit)
 	r.counts.routes += int(removed)
 
-	return removed, err
+	return removed, next, err
 }
 
 // seedLarge stores, for the user, 1,001 weights of the app and 1,001 runs of the app an hour apart,
