@@ -8,6 +8,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/gauthier-se/verve/internal/catalog"
 	"github.com/gauthier-se/verve/internal/store"
 )
 
@@ -64,6 +65,7 @@ func RunWorkoutRoutes(t *testing.T, newStore NewStoreFunc) {
 	runWorkoutRoutesThumbnails(t, newStore)
 	runWorkoutRoutesBytes(t, newStore)
 	runWorkoutRoutesDelete(t, newStore)
+	runWorkoutRoutesDeleteByScope(t, newStore)
 }
 
 // runWorkoutRoutesBytes runs the cases of RouteBytesByUsers.
@@ -364,5 +366,101 @@ func runWorkoutRoutesDelete(t *testing.T, newStore NewStoreFunc) {
 
 		_, err = st.store.Workouts().DeleteRoutesByUser(ctx, st.user.ID, 0)
 		require.ErrorIs(t, err, store.ErrInvalid)
+	})
+}
+
+// runWorkoutRoutesDeleteByScope runs the cases of the routes that a deletion of a scope removes
+// before their workouts (Deletion and block rules, Data and API notes).
+func runWorkoutRoutesDeleteByScope(t *testing.T, newStore NewStoreFunc) {
+	t.Helper()
+
+	hour := func(n int) time.Time { return workoutsTime.Add(time.Duration(n) * time.Hour) }
+
+	// Given runs of the watch with routes an hour apart and one without route, a run of the phone
+	// with a route, and a run with a route of another user, when DeleteRoutesByScope runs for the
+	// watch until two hours later with a limit of one, until a call removes none, then each call
+	// removes one route of a run of the watch that starts in the range, the run that starts at To
+	// keeps its route, every workout stays, and the phone and the other user keep their routes.
+	t.Run("DeleteRoutesByScopeRemovesTheRoutesOfTheSourceAndRangeInBatches", func(t *testing.T) {
+		t.Parallel()
+
+		st := newWorkoutsTest(t, newStore)
+		ctx := t.Context()
+
+		withRoute := func(userID int64, workout store.NewWorkout, route store.WorkoutRoute) int64 {
+			stored := st.mustUpsert(ctx, t, userID, workout)
+			st.mustSetRoute(ctx, t, userID, stored.ID, route)
+
+			return stored.ID
+		}
+
+		onPhone := st.run("phone", hour(0))
+		onPhone.SourceID = st.phone.ID
+
+		first := withRoute(st.user.ID, st.run("first", hour(0)), lyonRoute())
+		second := withRoute(st.user.ID, st.run("second", hour(1)), lyonRoute())
+		atTo := withRoute(st.user.ID, st.run("at to", hour(2)), lyonRoute())
+		st.mustUpsert(ctx, t, st.user.ID, st.run("without route", hour(0).Add(30*time.Minute)))
+		phone := withRoute(st.user.ID, onPhone, parisRoute())
+		foreign := withRoute(st.other.ID, st.foreignRun("foreign", hour(0)), parisRoute())
+
+		scope := store.Scope{SourceID: st.source.ID, To: hour(2)}
+
+		var removed []int64
+
+		for {
+			deleted, err := st.store.Workouts().DeleteRoutesByScope(ctx, st.user.ID, scope, 1)
+			require.NoError(t, err)
+
+			removed = append(removed, deleted)
+
+			if deleted == 0 {
+				break
+			}
+		}
+
+		require.Equal(t, []int64{1, 1, 0}, removed)
+
+		thumbnails, err := st.store.Workouts().Thumbnails(ctx, st.user.ID, []int64{first, second, atTo, phone})
+		require.NoError(t, err)
+		require.Equal(t, []store.RouteThumbnail{thumbnailOf(atTo, lyonRoute()), thumbnailOf(phone, parisRoute())}, thumbnails)
+		require.Len(t, st.mustListAll(ctx, t, st.user.ID), 5, "the workouts stay")
+		require.Equal(t, parisRoute(), st.mustGetRoute(ctx, t, st.other.ID, foreign))
+	})
+
+	// Given a run with a route, when DeleteRoutesByScope runs for a scope with a type, which no
+	// workout has, or a source of another user, then it removes nothing, and it refuses a limit below
+	// 1, a scope without source and type, and a To that is not after From.
+	t.Run("DeleteRoutesByScopeRemovesNothingOutOfTheScopeAndRefusesAnInvalidOne", func(t *testing.T) {
+		t.Parallel()
+
+		st := newWorkoutsTest(t, newStore)
+		ctx := t.Context()
+
+		workout := st.mustUpsert(ctx, t, st.user.ID, st.run("a", hour(0)))
+		st.mustSetRoute(ctx, t, st.user.ID, workout.ID, lyonRoute())
+
+		heart, err := st.store.MetricTypes().EnsureUncurated(ctx, "HKQuantityTypeIdentifierHeartRate", catalog.KindQuantity, "count/min")
+		require.NoError(t, err)
+
+		for _, scope := range []store.Scope{{SourceID: st.source.ID, TypeID: heart.ID}, {SourceID: st.foreign.ID}} {
+			deleted, err := st.store.Workouts().DeleteRoutesByScope(ctx, st.user.ID, scope, 10)
+			require.NoError(t, err)
+			require.Zero(t, deleted, "scope %+v", scope)
+		}
+
+		for _, tc := range []struct {
+			scope store.Scope
+			limit int
+		}{
+			{store.Scope{SourceID: st.source.ID}, 0},
+			{store.Scope{From: hour(0), To: hour(1)}, 10},
+			{store.Scope{SourceID: st.source.ID, From: hour(1), To: hour(1)}, 10},
+		} {
+			_, err := st.store.Workouts().DeleteRoutesByScope(ctx, st.user.ID, tc.scope, tc.limit)
+			require.ErrorIs(t, err, store.ErrInvalid, "scope %+v, limit %d", tc.scope, tc.limit)
+		}
+
+		require.Equal(t, lyonRoute(), st.mustGetRoute(ctx, t, st.user.ID, workout.ID))
 	})
 }
