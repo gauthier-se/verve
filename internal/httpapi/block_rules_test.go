@@ -111,8 +111,8 @@ func (b blockRulesTest) remove(t *testing.T, path string) *httptest.ResponseReco
 	return accountRequest(t, b.handler, http.MethodDelete, path, "", b.aliceCookie)
 }
 
-// rulePath returns the path of the block rule of id.
-func rulePath(id int64) string {
+// blockRulePath returns the path of the block rule of id.
+func blockRulePath(id int64) string {
 	return blockRulesPath + "/" + strconv.FormatInt(id, 10)
 }
 
@@ -125,8 +125,8 @@ func (b blockRulesTest) runDeletion(t *testing.T, job store.Job) {
 	require.NoError(t, deletion.NewDeleter(deletion.Config{Store: b.store}).Run(t.Context(), job.UserID, payload.Scope()))
 }
 
-// createdID returns the id of the rule of the body of rec, a created rule.
-func createdID(t *testing.T, rec *httptest.ResponseRecorder) int64 {
+// createdRuleID returns the id of the rule of the body of rec, a created rule.
+func createdRuleID(t *testing.T, rec *httptest.ResponseRecorder) int64 {
 	t.Helper()
 
 	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
@@ -180,7 +180,7 @@ func TestCreateBlockRule_TypeRuleBlocksTheNextImport(t *testing.T) {
 	b := newBlockRulesTest(t)
 
 	rec := b.post(t, blockRulesPath, `{"type":"body_mass"}`)
-	id := createdID(t, rec)
+	id := createdRuleID(t, rec)
 	rule := `{"id":%d,"level":"type","type":"body_mass","origin":"manual","blocked":%d,"createdAt":"2026-11-04T08:00:00Z"}`
 	require.JSONEq(t, fmt.Sprintf(rule, id, 0), rec.Body.String())
 
@@ -240,7 +240,7 @@ func TestCreateBlockRule_LevelAndFieldsFollowTheScope(t *testing.T) {
 		},
 	} {
 		rec := b.post(t, blockRulesPath, tc.body)
-		want := fmt.Sprintf(tc.want, createdID(t, rec))
+		want := fmt.Sprintf(tc.want, createdRuleID(t, rec))
 		require.JSONEq(t, want, rec.Body.String(), tc.name)
 
 		created = append([]string{want}, created...)
@@ -265,7 +265,7 @@ func TestCreateBlockRule_RefusesAnEqualRuleAndAnInvalidScope(t *testing.T) {
 	merging := b.mustResolveNamedSource(t, b.alice, "Montre de prêt", store.SourceWatch)
 	require.NoError(t, b.store.Sources().StartMerge(t.Context(), b.alice.ID, merging.ID, []int64{old.ID}))
 
-	createdID(t, b.post(t, blockRulesPath, `{"type":"body_mass","from":"2019-01-01T00:00:00Z"}`))
+	createdRuleID(t, b.post(t, blockRulesPath, `{"type":"body_mass","from":"2019-01-01T00:00:00Z"}`))
 
 	rec := b.post(t, dataDeletePath, fmt.Sprintf(`{"sourceId":%d,"type":"heart_rate"}`, b.aliceSource.ID))
 	require.Equal(t, http.StatusAccepted, rec.Code, rec.Body.String())
@@ -313,7 +313,7 @@ func TestListBlockRules_ListsTheRulesOfTheUserNewestFirst(t *testing.T) {
 
 	b := newBlockRulesTest(t)
 
-	createdID(t, b.post(t, blockRulesPath, fmt.Sprintf(`{"sourceId":%d,"type":"body_mass","from":"2019-01-01T00:00:00Z"}`, b.aliceSource.ID)))
+	createdRuleID(t, b.post(t, blockRulesPath, fmt.Sprintf(`{"sourceId":%d,"type":"body_mass","from":"2019-01-01T00:00:00Z"}`, b.aliceSource.ID)))
 
 	b.clock.Advance(time.Minute)
 
@@ -338,7 +338,7 @@ func TestListBlockRules_ListsTheRulesOfTheUserNewestFirst(t *testing.T) {
 	require.NoError(t, err)
 
 	b.clock.Advance(time.Minute)
-	createdID(t, b.post(t, blockRulesPath, `{"type":"heart_rate","to":"2022-01-01T00:00:00Z"}`))
+	createdRuleID(t, b.post(t, blockRulesPath, `{"type":"heart_rate","to":"2022-01-01T00:00:00Z"}`))
 
 	stored := b.storedRules(t, b.alice)
 	require.Len(t, stored, 5)
@@ -406,13 +406,13 @@ func TestBlockRules_RequireASessionAndTheCSRFChecks(t *testing.T) {
 	b := newBlockRulesTest(t)
 	token, _ := b.mustCreateToken(t, b.alice, time.Time{}, store.ScopeRead, store.ScopeIngest)
 	body := `{"type":"body_mass","deleteExisting":true}`
-	id := createdID(t, b.post(t, blockRulesPath, `{"type":"heart_rate"}`))
+	id := createdRuleID(t, b.post(t, blockRulesPath, `{"type":"heart_rate"}`))
 	before := b.state(t)
 
 	for _, req := range []struct{ method, path, body string }{
 		{http.MethodGet, blockRulesPath, ""},
 		{http.MethodPost, blockRulesPath, body},
-		{http.MethodDelete, rulePath(id), ""},
+		{http.MethodDelete, blockRulePath(id), ""},
 	} {
 		requireProblem(t, bearerRequest(t, b.handler, req.method, req.path, req.body, token), http.StatusUnauthorized, "unauthorized")
 		requireProblem(t, accountRequest(t, b.handler, req.method, req.path, req.body), http.StatusUnauthorized, "unauthorized")
@@ -453,7 +453,7 @@ func TestCreateBlockRule_DeleteExistingQueuesTheDeletionOfTheScope(t *testing.T)
 	from := rfc3339(deleteHour.Add(time.Hour))
 
 	rec := b.post(t, blockRulesPath, fmt.Sprintf(`{"sourceId":%d,"type":"body_mass","from":%q,"deleteExisting":true}`, b.aliceSource.ID, from))
-	id := createdID(t, rec)
+	id := createdRuleID(t, rec)
 	require.JSONEq(t, fmt.Sprintf(`{"id":%d,"level":"sourceAndType","source":{"id":%d,"displayName":"Apple Watch"},"type":"body_mass",`+
 		`"from":%q,"origin":"manual","blocked":0,"createdAt":"2026-11-04T08:00:00Z"}`, id, b.aliceSource.ID, from), rec.Body.String())
 
@@ -499,7 +499,7 @@ func TestDeleteBlockRule_RemovesTheRuleAndRestoresNothing(t *testing.T) {
 	rec := b.post(t, dataDeletePath, fmt.Sprintf(`{"sampleIds":%s}`, jsonIDs(stored[3])))
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 
-	heart := createdID(t, b.post(t, blockRulesPath, `{"type":"heart_rate"}`))
+	heart := createdRuleID(t, b.post(t, blockRulesPath, `{"type":"heart_rate"}`))
 	require.Equal(t, int64(1), b.mustImport(t, aberrant).Total.Blocked)
 
 	rules := b.storedRules(t, b.alice)
@@ -507,7 +507,7 @@ func TestDeleteBlockRule_RemovesTheRuleAndRestoresNothing(t *testing.T) {
 	record := rules[1]
 	require.Equal(t, store.BlockRecord, record.Level)
 
-	rec = b.remove(t, rulePath(record.ID))
+	rec = b.remove(t, blockRulePath(record.ID))
 	require.Equal(t, http.StatusNoContent, rec.Code, rec.Body.String())
 	require.Empty(t, rec.Body.String())
 
@@ -531,7 +531,7 @@ func TestDeleteBlockRule_RemovesTheRuleAndRestoresNothing(t *testing.T) {
 	for name, id := range map[string]int64{
 		"RuleOfAnotherUser": bobRule.ID, "Unknown": bobRule.ID + 1000, "RemovedAlready": record.ID,
 	} {
-		requireProblem(t, b.remove(t, rulePath(id)), http.StatusNotFound, "not_found")
+		requireProblem(t, b.remove(t, blockRulePath(id)), http.StatusNotFound, "not_found")
 		require.Equal(t, before, b.state(t), name)
 	}
 
@@ -541,27 +541,27 @@ func TestDeleteBlockRule_RemovesTheRuleAndRestoresNothing(t *testing.T) {
 // Given rules created and removed through the API, then each records block_rule.created or
 // block_rule.removed in its transaction, with the user as actor, the client of the request and the
 // rule in the payload, a record rule with its id, level and origin only. A refused request records
-// nothing, and the rules that a deletion creates record no block_rule.created.
+// nothing, and the rule that a deletion creates records no block_rule.created.
 func TestBlockRules_RecordBlockRuleCreatedAndRemovedWithTheClientOfTheRequest(t *testing.T) {
 	t.Parallel()
 
 	b := newBlockRulesTest(t)
+	before := b.recordedEvents(t)
 
 	rec := b.post(t, dataDeletePath, fmt.Sprintf(`{"sampleIds":%s}`, jsonIDs(b.aliceWeights[0])))
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 
 	recordRule := b.storedRules(t, b.alice)[0]
-	before := b.recordedEvents(t)
 
-	typeRule := createdID(t, b.post(t, blockRulesPath, `{"type":"body_mass","to":"2026-11-10T10:00:00+01:00"}`))
-	sourceRule := createdID(t, b.post(t, blockRulesPath, fmt.Sprintf(`{"sourceId":%d,"from":"2019-01-01T00:00:00Z"}`, b.aliceSource.ID)))
+	typeRule := createdRuleID(t, b.post(t, blockRulesPath, `{"type":"body_mass","to":"2026-11-10T10:00:00+01:00"}`))
+	sourceRule := createdRuleID(t, b.post(t, blockRulesPath, fmt.Sprintf(`{"sourceId":%d,"from":"2019-01-01T00:00:00Z"}`, b.aliceSource.ID)))
 
 	status, _ := problemCode(t, b.post(t, blockRulesPath, `{"type":"body_mass","to":"2026-11-10T09:00:00Z"}`))
 	require.Equal(t, http.StatusConflict, status)
 
-	require.Equal(t, http.StatusNoContent, b.remove(t, rulePath(typeRule)).Code)
-	require.Equal(t, http.StatusNoContent, b.remove(t, rulePath(recordRule.ID)).Code)
-	require.Equal(t, http.StatusNotFound, b.remove(t, rulePath(recordRule.ID)).Code)
+	require.Equal(t, http.StatusNoContent, b.remove(t, blockRulePath(typeRule)).Code)
+	require.Equal(t, http.StatusNoContent, b.remove(t, blockRulePath(recordRule.ID)).Code)
+	require.Equal(t, http.StatusNotFound, b.remove(t, blockRulePath(recordRule.ID)).Code)
 
 	event := func(eventType, payload string) recordedEvent {
 		return recordedEvent{Type: eventType, ActorID: b.alice.ID, ClientIP: "203.0.113.7", UserAgent: userAgent, Payload: payload}
@@ -570,6 +570,7 @@ func TestBlockRules_RecordBlockRuleCreatedAndRemovedWithTheClientOfTheRequest(t 
 	typePayload := fmt.Sprintf(`{"id":%d,"level":"type","type":"body_mass","to":"2026-11-10T09:00:00Z","origin":"manual"}`, typeRule)
 
 	require.Equal(t, append(before,
+		event("data.deleted", `{"target":"records","block":true,"samples":1,"workouts":0}`),
 		event("block_rule.created", typePayload),
 		event("block_rule.created", fmt.Sprintf(`{"id":%d,"level":"source","sourceId":%d,"from":"2019-01-01T00:00:00Z","origin":"manual"}`,
 			sourceRule, b.aliceSource.ID)),

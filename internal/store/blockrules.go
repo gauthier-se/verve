@@ -20,6 +20,16 @@ const (
 	BlockSourceAndType BlockLevel = "source_and_type"
 )
 
+// Name returns the name of l in the API and the audit log (FR-4 of Deletion and block rules):
+// sourceAndType for BlockSourceAndType, and the value of the other levels.
+func (l BlockLevel) Name() string {
+	if l == BlockSourceAndType {
+		return "sourceAndType"
+	}
+
+	return string(l)
+}
+
 // BlockOrigin is what created a block rule.
 type BlockOrigin string
 

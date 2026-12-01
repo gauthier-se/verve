@@ -537,17 +537,14 @@ func BlockRuleRemoved(userID int64, rule BlockRule) Event {
 	return Event{eventType: TypeBlockRuleRemoved, actorID: userID, payload: blockRulePayloadOf(rule)}
 }
 
-// blockRulePayloadOf returns the payload of rule: its level by its name in the API, sourceAndType for
-// a rule of the source and type level, a member left out when the rule has none, its bounds as RFC
-// 3339 instants in UTC, and a record rule with its id, level and origin only.
+// blockRulePayloadOf returns the payload of rule: its level by its name in the API, a member left out
+// when the rule has none, its bounds as RFC 3339 instants in UTC, and a record rule with its id,
+// level and origin only.
 func blockRulePayloadOf(rule BlockRule) blockRulePayload {
-	payload := blockRulePayload{ID: rule.ID, Level: string(rule.Level), Origin: string(rule.Origin)}
+	payload := blockRulePayload{ID: rule.ID, Level: rule.Level.Name(), Origin: string(rule.Origin)}
 
-	switch rule.Level {
-	case store.BlockRecord:
+	if rule.Level == store.BlockRecord {
 		return payload
-	case store.BlockSourceAndType:
-		payload.Level = "sourceAndType"
 	}
 
 	payload.SourceID = rule.SourceID

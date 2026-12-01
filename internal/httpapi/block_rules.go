@@ -46,15 +46,6 @@ type BlockedRecord struct {
 	Value    *float64  `json:"value,omitempty" example:"150" doc:"The value of a quantity sample in the canonical unit of its type, left out for a category sample and a workout."`
 }
 
-// blockLevelName returns the name of level in the API (FR-4 of Deletion and block rules).
-func blockLevelName(level store.BlockLevel) string {
-	if level == store.BlockSourceAndType {
-		return "sourceAndType"
-	}
-
-	return string(level)
-}
-
 // blockRulesOf returns rules, rules of userID, as the API gives them, with the names of their sources
 // and the keys of their types read in repos.
 func blockRulesOf(ctx context.Context, repos store.Repositories, userID int64, rules []store.BlockRule) ([]BlockRule, error) {
@@ -86,7 +77,7 @@ func blockRulesOf(ctx context.Context, repos store.Repositories, userID int64, r
 func blockRuleOf(rule store.BlockRule, names map[int64]string, types map[int64]store.MetricType) BlockRule {
 	out := BlockRule{
 		ID:        rule.ID,
-		Level:     blockLevelName(rule.Level),
+		Level:     rule.Level.Name(),
 		Origin:    string(rule.Origin),
 		Blocked:   rule.Blocked,
 		CreatedAt: rule.CreatedAt,
@@ -150,13 +141,13 @@ func (in *createBlockRuleInput) Resolve(huma.Context) []error {
 	return in.Body.Validate()
 }
 
-// blockRuleOutput is the response of POST /api/v1/block-rules.
-type blockRuleOutput struct {
+// createBlockRuleOutput is the response of POST /api/v1/block-rules.
+type createBlockRuleOutput struct {
 	Body BlockRule
 }
 
-// blockRuleInput is the input of DELETE /api/v1/block-rules/{id}.
-type blockRuleInput struct {
+// deleteBlockRuleInput is the input of DELETE /api/v1/block-rules/{id}.
+type deleteBlockRuleInput struct {
 	ID int64 `path:"id" doc:"The id of the rule."`
 }
 
@@ -214,7 +205,7 @@ func registerBlockRules(api huma.API, deps APIDeps, deleter *deletion.Deleter) {
 			http.StatusUnauthorized, http.StatusNotFound, http.StatusConflict, http.StatusRequestEntityTooLarge,
 			http.StatusUnprocessableEntity,
 		},
-	}, func(ctx context.Context, in *createBlockRuleInput) (*blockRuleOutput, error) {
+	}, func(ctx context.Context, in *createBlockRuleInput) (*createBlockRuleOutput, error) {
 		principal, err := requireUser(ctx)
 		if err != nil {
 			return nil, err
@@ -235,7 +226,7 @@ func registerBlockRules(api huma.API, deps APIDeps, deleter *deletion.Deleter) {
 			return nil, err
 		}
 
-		return &blockRuleOutput{Body: rules[0]}, nil
+		return &createBlockRuleOutput{Body: rules[0]}, nil
 	})
 
 	huma.Register(api, huma.Operation{
@@ -250,7 +241,7 @@ func registerBlockRules(api huma.API, deps APIDeps, deleter *deletion.Deleter) {
 		Security:      sessionSecurity(),
 		DefaultStatus: http.StatusNoContent,
 		Errors:        []int{http.StatusUnauthorized, http.StatusNotFound},
-	}, func(ctx context.Context, in *blockRuleInput) (*struct{}, error) {
+	}, func(ctx context.Context, in *deleteBlockRuleInput) (*struct{}, error) {
 		principal, err := requireUser(ctx)
 		if err != nil {
 			return nil, err

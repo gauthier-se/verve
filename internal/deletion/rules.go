@@ -102,13 +102,13 @@ func (d *Deleter) RemoveRule(ctx context.Context, userID, id int64) error {
 }
 
 // recordRuleChange records through tx the event that event builds for rule, with its user as actor,
-// naming its type by its key. A record rule is named by its id, level and origin only.
+// naming its type by its key.
 func recordRuleChange(ctx context.Context, tx store.Repositories, event func(int64, audit.BlockRule) audit.Event, rule store.BlockRule) error {
 	named := audit.BlockRule{
 		ID: rule.ID, Level: rule.Level, SourceID: rule.SourceID, From: rule.From, To: rule.To, Origin: rule.Origin,
 	}
 
-	if rule.Level != store.BlockRecord && rule.TypeID != 0 {
+	if rule.TypeID != 0 {
 		key, err := typeKey(ctx, tx, rule.TypeID)
 		if err != nil {
 			return err
