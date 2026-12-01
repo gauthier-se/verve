@@ -155,13 +155,13 @@ func (r workouts) DeleteByKey(ctx context.Context, userID int64, key []byte) (st
 	return removed, nil
 }
 
-func (r workouts) DeleteByScope(ctx context.Context, userID int64, scope store.Scope, limit int) ([]store.Workout, error) {
+func (r workouts) DeleteByScope(ctx context.Context, userID int64, scope store.Scope, after store.ScopeCursor, limit int) ([]store.Workout, store.ScopeCursor, error) {
 	if limit < 1 || !scope.Valid() {
-		return nil, fmt.Errorf("delete workouts of user %d: limit %d, scope %+v: %w", userID, limit, scope, store.ErrInvalid)
+		return nil, store.ScopeCursor{}, fmt.Errorf("delete workouts of user %d: limit %d, scope %+v: %w", userID, limit, scope, store.ErrInvalid)
 	}
 
 	if !scope.MatchesWorkouts() {
-		return []store.Workout{}, nil
+		return []store.Workout{}, after, nil
 	}
 
 	fromAt, toAt := scopeMillis(scope)
@@ -170,7 +170,7 @@ func (r workouts) DeleteByScope(ctx context.Context, userID int64, scope store.S
 
 	err := r.q.write(ctx, func(q *sqlcgen.Queries) error {
 		rows, err := q.DeleteUserWorkoutsOfSource(ctx, sqlcgen.DeleteUserWorkoutsOfSourceParams{
-			UserID: userID, SourceID: scope.SourceID, FromAt: fromAt, ToAt: toAt, BatchSize: int64(limit),
+			UserID: userID, SourceID: scope.SourceID, AfterID: after.ID, FromAt: fromAt, ToAt: toAt, BatchSize: int64(limit),
 		})
 		if err != nil {
 			return err
@@ -181,12 +181,16 @@ func (r workouts) DeleteByScope(ctx context.Context, userID int64, scope store.S
 		return err
 	})
 	if err != nil {
-		return nil, fmt.Errorf("delete workouts of user %d by scope: %w", userID, err)
+		return nil, store.ScopeCursor{}, fmt.Errorf("delete workouts of user %d by scope: %w", userID, err)
 	}
 
 	slices.SortFunc(removed, func(a, b store.Workout) int { return cmp.Compare(a.ID, b.ID) })
 
-	return removed, nil
+	if len(removed) > 0 {
+		after = store.ScopeCursor{ID: removed[len(removed)-1].ID}
+	}
+
+	return removed, after, nil
 }
 
 // checkWorkout returns ErrInvalid when workout has a field that the store refuses, the reference to

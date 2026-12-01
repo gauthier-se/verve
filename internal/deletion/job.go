@@ -187,7 +187,7 @@ func (d *Deleter) removeAll(ctx context.Context, userID int64, scope store.Scope
 
 // removeSamples removes a batch of samples, and records their ranges as dirty.
 func (d *Deleter) removeSamples(ctx context.Context, tx store.Repositories, userID int64, scope store.Scope) (bool, error) {
-	removed, err := tx.Samples().DeleteByScope(ctx, userID, scope, sampleBatchSize)
+	removed, _, err := tx.Samples().DeleteByScope(ctx, userID, scope, store.ScopeCursor{}, sampleBatchSize)
 	if err != nil {
 		return false, fmt.Errorf("remove samples: %w", err)
 	}
@@ -220,7 +220,7 @@ func (d *Deleter) recordDirty(ctx context.Context, tx store.Repositories, userID
 
 // removeRoutes removes a batch of the routes of the workouts of scope.
 func (d *Deleter) removeRoutes(ctx context.Context, tx store.Repositories, userID int64, scope store.Scope) (bool, error) {
-	removed, err := tx.Workouts().DeleteRoutesByScope(ctx, userID, scope, routeBatchSize)
+	removed, _, err := tx.Workouts().DeleteRoutesByScope(ctx, userID, scope, store.ScopeCursor{}, routeBatchSize)
 	if err != nil {
 		return false, fmt.Errorf("remove routes: %w", err)
 	}
@@ -231,7 +231,7 @@ func (d *Deleter) removeRoutes(ctx context.Context, tx store.Repositories, userI
 // removeWorkouts removes a batch of workouts, and evaluates again their duplicate groups, so that the
 // next workout of the group of a removed kept workout becomes kept.
 func (d *Deleter) removeWorkouts(ctx context.Context, tx store.Repositories, userID int64, scope store.Scope) (bool, error) {
-	removed, err := tx.Workouts().DeleteByScope(ctx, userID, scope, workoutBatchSize)
+	removed, _, err := tx.Workouts().DeleteByScope(ctx, userID, scope, store.ScopeCursor{}, workoutBatchSize)
 	if err != nil {
 		return false, fmt.Errorf("remove workouts: %w", err)
 	}

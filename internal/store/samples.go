@@ -150,6 +150,17 @@ func (s Scope) MatchesWorkouts() bool {
 	return s.SourceID != 0 && s.TypeID == 0
 }
 
+// ScopeCursor is a position in the order that a deletion of a scope with a source removes the
+// records of the source: its samples by type then id, and its workouts and their routes by id, with
+// no type. Each batch of a run starts after the cursor of the last record that the previous batch
+// removed, so that it reads none of the records of the source before it again, those out of the
+// range of the scope included (FR-7 of Deletion and block rules). The zero cursor is before every
+// record.
+type ScopeCursor struct {
+	TypeID int64
+	ID     int64
+}
+
 // Extent is what a deletion would remove of a kind of records (FR-2 of Deletion and block rules):
 // their number, and their period, the first start and the last end, in UTC with millisecond
 // precision. The period is zero when Count is 0.
@@ -238,10 +249,16 @@ type SamplesRepository interface {
 	// meanwhile. It returns ErrInvalid when limit is below 1.
 	DeleteByUser(ctx context.Context, userID int64, limit int) (int64, error)
 	// DeleteByScope removes at most limit samples of userID that scope matches, and returns them
-	// sorted by id, or an empty list once none is left. The same transaction updates the data availability of their types and the sample counts of their
-	// sources. A source or type that userID does not have matches nothing. It returns ErrInvalid when
-	// limit is below 1 or scope is not Valid.
-	DeleteByScope(ctx context.Context, userID int64, scope Scope, limit int) ([]Sample, error)
+	// sorted by id, or an empty list once none is left. The same transaction updates the data
+	// availability of their types and the sample counts of their sources. A source or type that
+	// userID does not have matches nothing. It returns ErrInvalid when limit is below 1 or scope is
+	// not Valid.
+	//
+	// A scope with a source removes only the samples after the cursor after, by type then id, and
+	// returns the cursor of the last sample that it removed in that order, or after when it removes
+	// none. A scope without source reads only the samples that it removes: it ignores after, and
+	// returns the zero cursor.
+	DeleteByScope(ctx context.Context, userID int64, scope Scope, after ScopeCursor, limit int) ([]Sample, ScopeCursor, error)
 	// DeleteByIDs removes the samples of userID whose id is among ids, an id listed twice once, and
 	// returns them sorted by id. An id of no sample of userID is skipped. The same transaction
 	// updates the data availability of their types and the sample counts of their sources.

@@ -52,10 +52,12 @@ WHERE workout_id IN (SELECT old.workout_id
                      WHERE old.user_id = sqlc.arg(user_id)
                      LIMIT sqlc.arg(batch_size));
 
--- name: DeleteUserWorkoutRoutesOfSource :execrows
+-- name: DeleteUserWorkoutRoutesOfSource :many
 -- Removes the routes of the first workouts with a route of a source of a user whose start is in a
--- range, by workout id, the order of the index on workouts (user_id, source_id). The unary plus keeps
--- the planner off the index on workouts (user_id, start_at), which would sort the workouts of every
+-- range after an id, by workout id, the order of the index on workouts (user_id, source_id), and
+-- returns the ids of their workouts. The index starts after the id, so that a batch does not read
+-- again the workouts out of the range that the previous batches went past. The unary plus keeps the
+-- planner off the index on workouts (user_id, start_at), which would sort the workouts of every
 -- source in the range on each batch.
 DELETE
 FROM workout_routes
@@ -64,7 +66,9 @@ WHERE workout_id IN (SELECT w.id
                               JOIN workout_routes AS r ON r.workout_id = w.id
                      WHERE w.user_id = sqlc.arg(user_id)
                        AND w.source_id = sqlc.arg(source_id)
+                       AND w.id > sqlc.arg(after_id)
                        AND +w.start_at >= sqlc.arg(from_at)
                        AND +w.start_at < sqlc.arg(to_at)
                      ORDER BY w.id
-                     LIMIT sqlc.arg(batch_size));
+                     LIMIT sqlc.arg(batch_size))
+RETURNING workout_id;
