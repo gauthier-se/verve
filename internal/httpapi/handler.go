@@ -55,6 +55,9 @@ type Deps struct {
 	// Catalog is the metric type catalog shipped with the binary, which gives the category values
 	// of the metric types.
 	Catalog *catalog.Catalog
+	// Activities is the activity type catalog shipped with the binary, which groups the duplicate
+	// workouts that a deletion evaluates again. Nil flags no duplicates.
+	Activities *catalog.Activities
 	// Inbox stores the bodies of the pushes, of at most MaxIngestBody bytes (VERVE_MAX_INGEST_BODY).
 	Inbox         Inbox
 	MaxIngestBody int64
@@ -103,6 +106,7 @@ func NewHandler(d Deps) http.Handler {
 		Jobs:           jobs,
 		Tokens:         auth.NewTokens(d.Clock),
 		Catalog:        d.Catalog,
+		Activities:     d.Activities,
 		Inbox:          d.Inbox,
 		MaxIngestBody:  d.MaxIngestBody,
 		Uploads:        d.Uploads,

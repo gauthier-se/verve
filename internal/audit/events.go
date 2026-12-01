@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"time"
 
 	"github.com/gauthier-se/verve/internal/store"
 )
@@ -39,6 +40,7 @@ const (
 	TypeImportCompleted              = "import.completed"
 	TypeImportFailed                 = "import.failed"
 	TypeImportCancelled              = "import.cancelled"
+	TypeDataDeleted                  = "data.deleted"
 )
 
 // Event is an audit event to record, built by a constructor of this package.
@@ -444,6 +446,67 @@ func ImportFailed(userID, importID int64, origin store.Origin, counters store.Im
 // with the total counters of its report.
 func ImportCancelled(userID, importID int64, origin store.Origin, counters store.ImportCounters) Event {
 	return importEnded(TypeImportCancelled, userID, importID, origin, counters)
+}
+
+// DeletedScope is the scope of a deletion, as data.deleted names it: its source, 0 for none, the key
+// of its type, empty for none, and the bounds of its time range, each zero when unbounded.
+type DeletedScope struct {
+	SourceID int64
+	Type     string
+	From     time.Time
+	To       time.Time
+}
+
+// DeletedData is a deletion, as data.deleted names it: its scope, nil for a deletion of records,
+// whether it blocks what it removes from future imports, and its counts. It never holds the ids of
+// records or values.
+type DeletedData struct {
+	Scope    *DeletedScope
+	Block    bool
+	Samples  int64
+	Workouts int64
+}
+
+type dataDeletedPayload struct {
+	Target   string `json:"target"`
+	SourceID int64  `json:"sourceId,omitempty"`
+	Type     string `json:"type,omitempty"`
+	From     string `json:"from,omitempty"`
+	To       string `json:"to,omitempty"`
+	Block    bool   `json:"block"`
+	Samples  int64  `json:"samples"`
+	Workouts int64  `json:"workouts"`
+}
+
+// DataDeleted is the user of userID deleting deleted: the records of a deletion of records, or the
+// scope of a deletion of a scope, a member left out when the scope has none, with its bounds as RFC
+// 3339 instants in UTC, and the counts of what it removed, or of what its scope matched.
+func DataDeleted(userID int64, deleted DeletedData) Event {
+	payload := dataDeletedPayload{
+		Target:   "records",
+		Block:    deleted.Block,
+		Samples:  deleted.Samples,
+		Workouts: deleted.Workouts,
+	}
+
+	if scope := deleted.Scope; scope != nil {
+		payload.Target = "scope"
+		payload.SourceID = scope.SourceID
+		payload.Type = scope.Type
+		payload.From = instant(scope.From)
+		payload.To = instant(scope.To)
+	}
+
+	return Event{eventType: TypeDataDeleted, actorID: userID, payload: payload}
+}
+
+// instant returns t as an RFC 3339 instant in UTC, or an empty string for the zero time.
+func instant(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+
+	return t.UTC().Format(time.RFC3339Nano)
 }
 
 // Record appends event to repo, with the client of ctx. For the event to commit with the action it

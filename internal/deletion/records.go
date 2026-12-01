@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
+	"github.com/gauthier-se/verve/internal/audit"
 	"github.com/gauthier-se/verve/internal/ingest"
 	"github.com/gauthier-se/verve/internal/store"
 )
@@ -58,8 +60,10 @@ type Counts struct {
 // and queues the job data.delete, which removes the records of the scope once it runs, and returns
 // what the scope matched then. The remaining batches of an import that runs meanwhile read the rule.
 //
-// A rule equal to one that userID has is not created again. It returns store.ErrInvalid when target
-// is not Valid, and the errors of CheckScope for its scope. Nothing changes then.
+// A rule equal to one that userID has is not created again. The same transaction records
+// data.deleted, with the client of ctx, and the rules that the deletion creates record no event of
+// their own (FR-10). It returns store.ErrInvalid when target is not Valid, and the errors of
+// CheckScope for its scope. Nothing changes then.
 func (d *Deleter) Delete(ctx context.Context, userID int64, target Target, block bool) (Counts, error) {
 	if !target.Valid() {
 		return Counts{}, fmt.Errorf("delete data of user %d: %w", userID, store.ErrInvalid)
@@ -76,13 +80,44 @@ func (d *Deleter) Delete(ctx context.Context, userID int64, target Target, block
 			counts, err = d.deleteRecords(ctx, tx, userID, target, block)
 		}
 
-		return err
+		if err != nil {
+			return err
+		}
+
+		return recordDeleted(ctx, tx, userID, target, block, counts)
 	})
 	if err != nil {
 		return Counts{}, fmt.Errorf("delete data of user %d: %w", userID, err)
 	}
 
 	return counts, nil
+}
+
+// recordDeleted records through tx the event data.deleted of the deletion of target by userID, with
+// block, which counted counts. The event names the type of a scope by its key.
+func recordDeleted(ctx context.Context, tx store.Repositories, userID int64, target Target, block bool, counts Counts) error {
+	deleted := audit.DeletedData{Block: block, Samples: counts.Samples, Workouts: counts.Workouts}
+
+	if target.IsScope() {
+		scope := &audit.DeletedScope{SourceID: target.Scope.SourceID, From: target.Scope.From, To: target.Scope.To}
+
+		if target.Scope.TypeID != 0 {
+			metricType, err := tx.MetricTypes().Get(ctx, target.Scope.TypeID)
+			if err != nil {
+				return fmt.Errorf("get metric type: %w", err)
+			}
+
+			scope.Type = metricType.Key
+		}
+
+		deleted.Scope = scope
+	}
+
+	if err := audit.Record(ctx, tx.AuditEvents(), audit.DataDeleted(userID, deleted)); err != nil {
+		return fmt.Errorf("record deletion: %w", err)
+	}
+
+	return nil
 }
 
 // deleteRecords removes the records of target through tx, with their rules when block.
@@ -155,6 +190,77 @@ func (d *Deleter) deleteScope(ctx context.Context, tx store.Repositories, userID
 	}
 
 	return Counts{Samples: counts.samples.Count, Workouts: counts.workouts.Count}, nil
+}
+
+// Preview is what a deletion would remove now (FR-2 of Deletion and block rules): the counts, and
+// the period of those records, Start the first start and End the last end, both zero when there is
+// none.
+type Preview struct {
+	Counts
+
+	Start time.Time
+	End   time.Time
+}
+
+// Preview returns what the deletion of target of userID would remove now, the records of its ids or
+// its scope, and changes nothing. It returns the errors of Delete for a target it refuses.
+func (d *Deleter) Preview(ctx context.Context, userID int64, target Target) (Preview, error) {
+	if !target.Valid() {
+		return Preview{}, fmt.Errorf("preview deletion of user %d: %w", userID, store.ErrInvalid)
+	}
+
+	var (
+		ext extents
+		err error
+	)
+
+	if target.IsScope() {
+		if err := CheckScope(ctx, d.cfg.Store, userID, target.Scope); err != nil {
+			return Preview{}, fmt.Errorf("preview deletion of user %d: %w", userID, err)
+		}
+
+		ext, err = extentsOfScope(ctx, d.cfg.Store, userID, target.Scope)
+	} else {
+		ext, err = extentsOfIDs(ctx, d.cfg.Store, userID, target)
+	}
+
+	if err != nil {
+		return Preview{}, fmt.Errorf("preview deletion of user %d: %w", userID, err)
+	}
+
+	preview := Preview{Counts: Counts{Samples: ext.samples.Count, Workouts: ext.workouts.Count}}
+
+	for _, e := range []store.Extent{ext.samples, ext.workouts} {
+		if e.Count == 0 {
+			continue
+		}
+
+		if preview.Start.IsZero() || e.Start.Before(preview.Start) {
+			preview.Start = e.Start
+		}
+
+		if e.End.After(preview.End) {
+			preview.End = e.End
+		}
+	}
+
+	return preview, nil
+}
+
+// extentsOfIDs returns the extents of the records of userID among the ids of target, read through
+// repos.
+func extentsOfIDs(ctx context.Context, repos store.Repositories, userID int64, target Target) (extents, error) {
+	samples, err := repos.Samples().ExtentOfIDs(ctx, userID, target.SampleIDs)
+	if err != nil {
+		return extents{}, fmt.Errorf("measure samples: %w", err)
+	}
+
+	workouts, err := repos.Workouts().ExtentOfIDs(ctx, userID, target.WorkoutIDs)
+	if err != nil {
+		return extents{}, fmt.Errorf("measure workouts: %w", err)
+	}
+
+	return extents{samples: samples, workouts: workouts}, nil
 }
 
 // extents are the extents of what a deletion would remove, by kind.

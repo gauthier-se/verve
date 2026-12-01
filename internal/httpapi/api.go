@@ -13,8 +13,11 @@ import (
 	"github.com/gauthier-se/verve/internal/catalog"
 	"github.com/gauthier-se/verve/internal/clock"
 	"github.com/gauthier-se/verve/internal/config"
+	"github.com/gauthier-se/verve/internal/deletion"
+	"github.com/gauthier-se/verve/internal/ingest"
 	"github.com/gauthier-se/verve/internal/store"
 	"github.com/gauthier-se/verve/internal/version"
+	"github.com/gauthier-se/verve/internal/workouts"
 )
 
 // apiVersion is the version of the API in its OpenAPI document. It is not the version of the
@@ -57,6 +60,9 @@ type APIDeps struct {
 	// Catalog is the metric type catalog shipped with the binary, which gives the category values
 	// of the metric types.
 	Catalog *catalog.Catalog
+	// Activities is the activity type catalog shipped with the binary, which groups the duplicate
+	// workouts that a deletion evaluates again. Nil flags no duplicates, for the OpenAPI spec.
+	Activities *catalog.Activities
 	// Inbox stores the bodies of the pushes, of at most MaxIngestBody bytes.
 	Inbox         Inbox
 	MaxIngestBody int64
@@ -116,10 +122,27 @@ func NewAPI(mux *http.ServeMux, deps APIDeps) huma.API {
 	registerSamples(api, deps)
 	registerMetricSources(api, deps, recorder)
 	registerSources(api, deps, recorder)
+	registerDataDeletion(api, deps, newDeleter(deps, recorder))
 	registerIngest(api, deps)
 	registerImports(api, deps)
 	registerUploads(mux, deps)
 	describeUploads(api)
 
 	return api
+}
+
+// newDeleter returns the deleter of the deletions of the API, which records the dirty ranges of what
+// it removes through recorder and queues its jobs on deps.Jobs.
+func newDeleter(deps APIDeps, recorder aggregate.Recorder) *deletion.Deleter {
+	var duplicates ingest.WorkoutDuplicates = ingest.NoWorkoutDuplicates{}
+	if deps.Activities != nil {
+		duplicates = workouts.NewDetector(deps.Activities)
+	}
+
+	return deletion.NewDeleter(deletion.Config{
+		Store:       deps.Store,
+		Queue:       deps.Jobs,
+		DirtyRanges: recorder,
+		Duplicates:  duplicates,
+	})
 }

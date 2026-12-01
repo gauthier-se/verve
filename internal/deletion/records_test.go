@@ -37,21 +37,6 @@ func (e *deletionEnv) sampleID(t *testing.T, user store.User, key string) int64 
 	return 0
 }
 
-// workoutID returns the id of the workout of user whose natural key is key.
-func (e *deletionEnv) workoutID(t *testing.T, user store.User, key string) int64 {
-	t.Helper()
-
-	for _, w := range e.allWorkouts(t, user) {
-		if string(w.NaturalKey) == key {
-			return w.ID
-		}
-	}
-
-	require.Failf(t, "no workout", "key %q", key)
-
-	return 0
-}
-
 // rules returns the block rules of the user: those of the source, type and source and type levels,
 // and the record rules of keys, sorted by id.
 func (e *deletionEnv) rules(t *testing.T, keys ...string) []store.BlockRule {
@@ -217,8 +202,10 @@ func TestDelete_ScopeCreatesTheRuleOfItsLevelAndQueuesTheJob(t *testing.T) {
 		runs  []string
 	}{
 		{
-			name:  "SourceAndType",
-			scope: func(env *deletionEnv) store.Scope { return store.Scope{SourceID: env.app.ID, TypeID: env.weight.ID, From: day(2)} },
+			name: "SourceAndType",
+			scope: func(env *deletionEnv) store.Scope {
+				return store.Scope{SourceID: env.app.ID, TypeID: env.weight.ID, From: day(2)}
+			},
 			level: store.BlockSourceAndType,
 			want:  deletion.Counts{Samples: 1},
 			left:  []string{"steps app", "weight app 1", "weight watch"},
