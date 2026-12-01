@@ -139,6 +139,28 @@ func (q *Queries) CountUsersSamples(ctx context.Context, userIds []int64) ([]Cou
 	return items, nil
 }
 
+const deleteDrainedSampleStats = `-- name: DeleteDrainedSampleStats :execrows
+DELETE
+FROM sample_stats
+WHERE user_id = ?1 AND type_id = ?2 AND count <= ?3
+`
+
+type DeleteDrainedSampleStatsParams struct {
+	UserID  int64
+	TypeID  int64
+	Removed int64
+}
+
+// Removes the data availability of a user and type once at least that many of its samples were
+// removed.
+func (q *Queries) DeleteDrainedSampleStats(ctx context.Context, arg DeleteDrainedSampleStatsParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteDrainedSampleStats, arg.UserID, arg.TypeID, arg.Removed)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const deleteDrainedSourceStats = `-- name: DeleteDrainedSourceStats :execrows
 DELETE
 FROM source_stats
@@ -154,46 +176,6 @@ type DeleteDrainedSourceStatsParams struct {
 // Removes the sample count of a source of a user once at least that many samples left it.
 func (q *Queries) DeleteDrainedSourceStats(ctx context.Context, arg DeleteDrainedSourceStatsParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, deleteDrainedSourceStats, arg.UserID, arg.SourceID, arg.Removed)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
-}
-
-const deleteLastSampleStats = `-- name: DeleteLastSampleStats :execrows
-DELETE
-FROM sample_stats
-WHERE user_id = ? AND type_id = ? AND count <= 1
-`
-
-type DeleteLastSampleStatsParams struct {
-	UserID int64
-	TypeID int64
-}
-
-// Removes the data availability of a user and type whose last sample was removed.
-func (q *Queries) DeleteLastSampleStats(ctx context.Context, arg DeleteLastSampleStatsParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, deleteLastSampleStats, arg.UserID, arg.TypeID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
-}
-
-const deleteLastSourceStats = `-- name: DeleteLastSourceStats :execrows
-DELETE
-FROM source_stats
-WHERE user_id = ? AND source_id = ? AND count <= 1
-`
-
-type DeleteLastSourceStatsParams struct {
-	UserID   int64
-	SourceID int64
-}
-
-// Removes the sample count of a source of a user whose last sample was removed.
-func (q *Queries) DeleteLastSourceStats(ctx context.Context, arg DeleteLastSourceStatsParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, deleteLastSourceStats, arg.UserID, arg.SourceID)
 	if err != nil {
 		return 0, err
 	}
@@ -318,6 +300,224 @@ func (q *Queries) DeleteUserSamples(ctx context.Context, arg DeleteUserSamplesPa
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const deleteUserSamplesOfSource = `-- name: DeleteUserSamplesOfSource :many
+DELETE
+FROM samples
+WHERE id IN (SELECT old.id
+             FROM samples AS old
+             WHERE old.user_id = ?1
+               AND old.source_id = ?2
+               AND +old.start_at >= ?3
+               AND +old.start_at < ?4
+             ORDER BY old.type_id, old.id
+             LIMIT ?5)
+RETURNING id, user_id, type_id, source_id, start_at, end_at, utc_offset, value, min, max, category, origin, import_id, uuid, natural_key, metadata
+`
+
+type DeleteUserSamplesOfSourceParams struct {
+	UserID    int64
+	SourceID  int64
+	FromAt    int64
+	ToAt      int64
+	BatchSize int64
+}
+
+// Removes the first samples of a source of a user whose start is in a range, in the order of the
+// index on (user_id, source_id, type_id), which holds the id: by type, then id. The unary plus keeps
+// the planner off the index on (user_id, type_id, start_at), which would sort the samples of every
+// source in the range on each batch.
+func (q *Queries) DeleteUserSamplesOfSource(ctx context.Context, arg DeleteUserSamplesOfSourceParams) ([]Sample, error) {
+	rows, err := q.db.QueryContext(ctx, deleteUserSamplesOfSource,
+		arg.UserID,
+		arg.SourceID,
+		arg.FromAt,
+		arg.ToAt,
+		arg.BatchSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Sample
+	for rows.Next() {
+		var i Sample
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.TypeID,
+			&i.SourceID,
+			&i.StartAt,
+			&i.EndAt,
+			&i.UtcOffset,
+			&i.Value,
+			&i.Min,
+			&i.Max,
+			&i.Category,
+			&i.Origin,
+			&i.ImportID,
+			&i.Uuid,
+			&i.NaturalKey,
+			&i.Metadata,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const deleteUserSamplesOfSourceAndType = `-- name: DeleteUserSamplesOfSourceAndType :many
+DELETE
+FROM samples
+WHERE id IN (SELECT old.id
+             FROM samples AS old
+             WHERE old.user_id = ?1
+               AND old.source_id = ?2
+               AND old.type_id = ?3
+               AND +old.start_at >= ?4
+               AND +old.start_at < ?5
+             ORDER BY old.id
+             LIMIT ?6)
+RETURNING id, user_id, type_id, source_id, start_at, end_at, utc_offset, value, min, max, category, origin, import_id, uuid, natural_key, metadata
+`
+
+type DeleteUserSamplesOfSourceAndTypeParams struct {
+	UserID    int64
+	SourceID  int64
+	TypeID    int64
+	FromAt    int64
+	ToAt      int64
+	BatchSize int64
+}
+
+// Removes the first samples of a source and type of a user whose start is in a range, by id, the
+// order of the index on (user_id, source_id, type_id) for one type. The unary plus keeps the planner
+// off the index on (user_id, type_id, start_at), which would sort the samples of every source in
+// the range on each batch.
+func (q *Queries) DeleteUserSamplesOfSourceAndType(ctx context.Context, arg DeleteUserSamplesOfSourceAndTypeParams) ([]Sample, error) {
+	rows, err := q.db.QueryContext(ctx, deleteUserSamplesOfSourceAndType,
+		arg.UserID,
+		arg.SourceID,
+		arg.TypeID,
+		arg.FromAt,
+		arg.ToAt,
+		arg.BatchSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Sample
+	for rows.Next() {
+		var i Sample
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.TypeID,
+			&i.SourceID,
+			&i.StartAt,
+			&i.EndAt,
+			&i.UtcOffset,
+			&i.Value,
+			&i.Min,
+			&i.Max,
+			&i.Category,
+			&i.Origin,
+			&i.ImportID,
+			&i.Uuid,
+			&i.NaturalKey,
+			&i.Metadata,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const deleteUserSamplesOfType = `-- name: DeleteUserSamplesOfType :many
+DELETE
+FROM samples
+WHERE id IN (SELECT old.id
+             FROM samples AS old
+             WHERE old.user_id = ?1
+               AND old.type_id = ?2
+               AND old.start_at >= ?3
+               AND old.start_at < ?4
+             ORDER BY old.start_at, old.id
+             LIMIT ?5)
+RETURNING id, user_id, type_id, source_id, start_at, end_at, utc_offset, value, min, max, category, origin, import_id, uuid, natural_key, metadata
+`
+
+type DeleteUserSamplesOfTypeParams struct {
+	UserID    int64
+	TypeID    int64
+	FromAt    int64
+	ToAt      int64
+	BatchSize int64
+}
+
+// Removes the first samples of a user and type whose start is in a range, in the order of the index
+// on (user_id, type_id, start_at), which holds the id, so that a batch reads no more of the index
+// than it removes.
+func (q *Queries) DeleteUserSamplesOfType(ctx context.Context, arg DeleteUserSamplesOfTypeParams) ([]Sample, error) {
+	rows, err := q.db.QueryContext(ctx, deleteUserSamplesOfType,
+		arg.UserID,
+		arg.TypeID,
+		arg.FromAt,
+		arg.ToAt,
+		arg.BatchSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Sample
+	for rows.Next() {
+		var i Sample
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.TypeID,
+			&i.SourceID,
+			&i.StartAt,
+			&i.EndAt,
+			&i.UtcOffset,
+			&i.Value,
+			&i.Min,
+			&i.Max,
+			&i.Category,
+			&i.Origin,
+			&i.ImportID,
+			&i.Uuid,
+			&i.NaturalKey,
+			&i.Metadata,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const deleteUserSourceStats = `-- name: DeleteUserSourceStats :execrows
@@ -749,44 +949,6 @@ func (q *Queries) MoveUserSample(ctx context.Context, arg MoveUserSampleParams) 
 	return id, err
 }
 
-const removeSampleStats = `-- name: RemoveSampleStats :exec
-UPDATE sample_stats
-SET count    = count - 1,
-    first_at = (SELECT min(s.start_at) FROM samples AS s WHERE s.user_id = sample_stats.user_id AND s.type_id = sample_stats.type_id),
-    last_at  = (SELECT max(s.start_at) FROM samples AS s WHERE s.user_id = sample_stats.user_id AND s.type_id = sample_stats.type_id)
-WHERE sample_stats.user_id = ?1
-  AND sample_stats.type_id = ?2
-`
-
-type RemoveSampleStatsParams struct {
-	UserID int64
-	TypeID int64
-}
-
-// Counts one removed sample of a user and type, and narrows the first and last start to those of
-// the samples left, which the index on (user_id, type_id, start_at) gives.
-func (q *Queries) RemoveSampleStats(ctx context.Context, arg RemoveSampleStatsParams) error {
-	_, err := q.db.ExecContext(ctx, removeSampleStats, arg.UserID, arg.TypeID)
-	return err
-}
-
-const removeSourceStats = `-- name: RemoveSourceStats :exec
-UPDATE source_stats
-SET count = count - 1
-WHERE user_id = ? AND source_id = ?
-`
-
-type RemoveSourceStatsParams struct {
-	UserID   int64
-	SourceID int64
-}
-
-// Counts one removed sample of a source of a user.
-func (q *Queries) RemoveSourceStats(ctx context.Context, arg RemoveSourceStatsParams) error {
-	_, err := q.db.ExecContext(ctx, removeSourceStats, arg.UserID, arg.SourceID)
-	return err
-}
-
 const replaceSample = `-- name: ReplaceSample :execrows
 UPDATE samples
 SET value = ?,
@@ -815,6 +977,28 @@ func (q *Queries) ReplaceSample(ctx context.Context, arg ReplaceSampleParams) (i
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const subtractSampleStats = `-- name: SubtractSampleStats :exec
+UPDATE sample_stats
+SET count    = count - ?1,
+    first_at = (SELECT min(s.start_at) FROM samples AS s WHERE s.user_id = sample_stats.user_id AND s.type_id = sample_stats.type_id),
+    last_at  = (SELECT max(s.start_at) FROM samples AS s WHERE s.user_id = sample_stats.user_id AND s.type_id = sample_stats.type_id)
+WHERE sample_stats.user_id = ?2
+  AND sample_stats.type_id = ?3
+`
+
+type SubtractSampleStatsParams struct {
+	Removed int64
+	UserID  int64
+	TypeID  int64
+}
+
+// Counts removed samples of a user and type, and narrows the first and last start to those of the
+// samples left, which the index on (user_id, type_id, start_at) gives.
+func (q *Queries) SubtractSampleStats(ctx context.Context, arg SubtractSampleStatsParams) error {
+	_, err := q.db.ExecContext(ctx, subtractSampleStats, arg.Removed, arg.UserID, arg.TypeID)
+	return err
 }
 
 const subtractSourceStats = `-- name: SubtractSourceStats :exec

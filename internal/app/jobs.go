@@ -12,6 +12,7 @@ import (
 	"github.com/gauthier-se/verve/internal/backup"
 	"github.com/gauthier-se/verve/internal/clock"
 	"github.com/gauthier-se/verve/internal/config"
+	"github.com/gauthier-se/verve/internal/deletion"
 	"github.com/gauthier-se/verve/internal/ingest"
 	"github.com/gauthier-se/verve/internal/ingest/applexml"
 	"github.com/gauthier-se/verve/internal/ingest/native"
@@ -65,6 +66,7 @@ func registerJobs(registry *jobs.Registry, st store.Store, clk clock.Clock, cfg 
 	applexml.Register(registry, imports)
 
 	ingest.RegisterMerge(registry, ing.merger)
+	deletion.Register(registry, ing.deleter)
 
 	aggregate.Register(registry, st)
 

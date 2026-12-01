@@ -98,21 +98,73 @@ FROM samples
 WHERE user_id = ? AND natural_key = ?
 RETURNING *;
 
--- name: DeleteLastSampleStats :execrows
--- Removes the data availability of a user and type whose last sample was removed.
+-- name: DeleteDrainedSampleStats :execrows
+-- Removes the data availability of a user and type once at least that many of its samples were
+-- removed.
 DELETE
 FROM sample_stats
-WHERE user_id = ? AND type_id = ? AND count <= 1;
+WHERE user_id = sqlc.arg(user_id) AND type_id = sqlc.arg(type_id) AND count <= sqlc.arg(removed);
 
--- name: RemoveSampleStats :exec
--- Counts one removed sample of a user and type, and narrows the first and last start to those of
--- the samples left, which the index on (user_id, type_id, start_at) gives.
+-- name: SubtractSampleStats :exec
+-- Counts removed samples of a user and type, and narrows the first and last start to those of the
+-- samples left, which the index on (user_id, type_id, start_at) gives.
 UPDATE sample_stats
-SET count    = count - 1,
+SET count    = count - sqlc.arg(removed),
     first_at = (SELECT min(s.start_at) FROM samples AS s WHERE s.user_id = sample_stats.user_id AND s.type_id = sample_stats.type_id),
     last_at  = (SELECT max(s.start_at) FROM samples AS s WHERE s.user_id = sample_stats.user_id AND s.type_id = sample_stats.type_id)
 WHERE sample_stats.user_id = sqlc.arg(user_id)
   AND sample_stats.type_id = sqlc.arg(type_id);
+
+-- name: DeleteUserSamplesOfType :many
+-- Removes the first samples of a user and type whose start is in a range, in the order of the index
+-- on (user_id, type_id, start_at), which holds the id, so that a batch reads no more of the index
+-- than it removes.
+DELETE
+FROM samples
+WHERE id IN (SELECT old.id
+             FROM samples AS old
+             WHERE old.user_id = sqlc.arg(user_id)
+               AND old.type_id = sqlc.arg(type_id)
+               AND old.start_at >= sqlc.arg(from_at)
+               AND old.start_at < sqlc.arg(to_at)
+             ORDER BY old.start_at, old.id
+             LIMIT sqlc.arg(batch_size))
+RETURNING *;
+
+-- name: DeleteUserSamplesOfSource :many
+-- Removes the first samples of a source of a user whose start is in a range, in the order of the
+-- index on (user_id, source_id, type_id), which holds the id: by type, then id. The unary plus keeps
+-- the planner off the index on (user_id, type_id, start_at), which would sort the samples of every
+-- source in the range on each batch.
+DELETE
+FROM samples
+WHERE id IN (SELECT old.id
+             FROM samples AS old
+             WHERE old.user_id = sqlc.arg(user_id)
+               AND old.source_id = sqlc.arg(source_id)
+               AND +old.start_at >= sqlc.arg(from_at)
+               AND +old.start_at < sqlc.arg(to_at)
+             ORDER BY old.type_id, old.id
+             LIMIT sqlc.arg(batch_size))
+RETURNING *;
+
+-- name: DeleteUserSamplesOfSourceAndType :many
+-- Removes the first samples of a source and type of a user whose start is in a range, by id, the
+-- order of the index on (user_id, source_id, type_id) for one type. The unary plus keeps the planner
+-- off the index on (user_id, type_id, start_at), which would sort the samples of every source in
+-- the range on each batch.
+DELETE
+FROM samples
+WHERE id IN (SELECT old.id
+             FROM samples AS old
+             WHERE old.user_id = sqlc.arg(user_id)
+               AND old.source_id = sqlc.arg(source_id)
+               AND old.type_id = sqlc.arg(type_id)
+               AND +old.start_at >= sqlc.arg(from_at)
+               AND +old.start_at < sqlc.arg(to_at)
+             ORDER BY old.id
+             LIMIT sqlc.arg(batch_size))
+RETURNING *;
 
 -- name: ListUserSamplesOverlapping :many
 -- The samples of a user and type that start in a range or overlap it, oldest first. A sample that
@@ -136,18 +188,6 @@ INSERT INTO source_stats (user_id, source_id, count)
 VALUES (?, ?, ?)
 ON CONFLICT (user_id, source_id) DO UPDATE
     SET count = count + excluded.count;
-
--- name: DeleteLastSourceStats :execrows
--- Removes the sample count of a source of a user whose last sample was removed.
-DELETE
-FROM source_stats
-WHERE user_id = ? AND source_id = ? AND count <= 1;
-
--- name: RemoveSourceStats :exec
--- Counts one removed sample of a source of a user.
-UPDATE source_stats
-SET count = count - 1
-WHERE user_id = ? AND source_id = ?;
 
 -- name: DeleteUserSourceStats :execrows
 DELETE

@@ -124,6 +124,32 @@ type SamplesQuery struct {
 	Limit int
 }
 
+// Scope is what a deletion of a scope removes (FR-1 of Deletion and block rules): the records of a
+// source, of a type, or of a source and type, whose start is in [From, To). A zero SourceID or
+// TypeID leaves the scope without it, and a zero From or To leaves the range unbounded on that side.
+type Scope struct {
+	SourceID int64
+	TypeID   int64
+	From     time.Time
+	To       time.Time
+}
+
+// Valid reports whether s has a source or a type, and a To after its From when it has both bounds.
+func (s Scope) Valid() bool {
+	if s.SourceID == 0 && s.TypeID == 0 {
+		return false
+	}
+
+	return s.From.IsZero() || s.To.IsZero() || s.To.After(s.From)
+}
+
+// MatchesWorkouts reports whether s can match workouts: a workout has no type, so that only a scope
+// with a source and no type matches workouts, so that what it removes is what its source rule
+// blocks (FR-1 and FR-4 of Deletion and block rules).
+func (s Scope) MatchesWorkouts() bool {
+	return s.SourceID != 0 && s.TypeID == 0
+}
+
 // SampleRowBytes is the average storage of a sample, its row and its index entries together. It was
 // measured once with the dbstat table of SQLite: 178.3 bytes, over the 141,928 samples that the
 // native pipeline stores from the records of a synthetic export (internal/synthexport) of seed 1,
@@ -180,6 +206,11 @@ type SamplesRepository interface {
 	// the counts are removed once no sample is left, so they may count samples already removed
 	// meanwhile. It returns ErrInvalid when limit is below 1.
 	DeleteByUser(ctx context.Context, userID int64, limit int) (int64, error)
+	// DeleteByScope removes at most limit samples of userID that scope matches, and returns them
+	// sorted by id, or an empty list once none is left. The same transaction updates the data availability of their types and the sample counts of their
+	// sources. A source or type that userID does not have matches nothing. It returns ErrInvalid when
+	// limit is below 1 or scope is not Valid.
+	DeleteByScope(ctx context.Context, userID int64, scope Scope, limit int) ([]Sample, error)
 	// SourcesOfType returns the ids of the sources of userID that have samples of the type of typeID,
 	// sorted, or an empty list.
 	SourcesOfType(ctx context.Context, userID, typeID int64) ([]int64, error)

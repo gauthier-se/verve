@@ -2,12 +2,14 @@ package sqlite
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
+	"math"
 	"slices"
 	"time"
 
@@ -221,17 +223,105 @@ func (r samples) DeleteByKey(ctx context.Context, userID int64, key []byte) (sto
 
 		removed = sampleOf(row)
 
-		if err := removeSourceStats(ctx, q, userID, row.SourceID); err != nil {
+		if err := subtractSourceStats(ctx, q, userID, row.SourceID, 1); err != nil {
 			return err
 		}
 
-		return removeSampleStats(ctx, q, userID, row.TypeID)
+		return subtractSampleStats(ctx, q, userID, row.TypeID, 1)
 	})
 	if err != nil {
 		return store.Sample{}, fmt.Errorf("delete sample of user %d by key: %w", userID, err)
 	}
 
 	return removed, nil
+}
+
+// DeleteByScope removes the samples of one batch with the query of the shape of scope, which takes
+// them in the order of the index that it reads, so that a batch never sorts every sample of a large
+// scope. It then subtracts them from the data availability of each of their types and the count of each of their
+// sources, once per type and once per source.
+func (r samples) DeleteByScope(ctx context.Context, userID int64, scope store.Scope, limit int) ([]store.Sample, error) {
+	if limit < 1 || !scope.Valid() {
+		return nil, fmt.Errorf("delete samples of user %d: limit %d, scope %+v: %w", userID, limit, scope, store.ErrInvalid)
+	}
+
+	var removed []store.Sample
+
+	err := r.q.write(ctx, func(q *sqlcgen.Queries) error {
+		rows, err := deleteSamplesOfScope(ctx, q, userID, scope, limit)
+		if err != nil {
+			return err
+		}
+
+		removed = make([]store.Sample, 0, len(rows))
+		byType := map[int64]int64{}
+		bySource := map[int64]int64{}
+
+		for _, row := range rows {
+			removed = append(removed, sampleOf(row))
+			byType[row.TypeID]++
+			bySource[row.SourceID]++
+		}
+
+		for _, typeID := range slices.Sorted(maps.Keys(byType)) {
+			if err := subtractSampleStats(ctx, q, userID, typeID, byType[typeID]); err != nil {
+				return err
+			}
+		}
+
+		for _, sourceID := range slices.Sorted(maps.Keys(bySource)) {
+			if err := subtractSourceStats(ctx, q, userID, sourceID, bySource[sourceID]); err != nil {
+				return err
+			}
+		}
+
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("delete samples of user %d by scope: %w", userID, err)
+	}
+
+	slices.SortFunc(removed, func(a, b store.Sample) int { return cmp.Compare(a.ID, b.ID) })
+
+	return removed, nil
+}
+
+// deleteSamplesOfScope removes at most limit samples of userID that scope matches, through the index
+// that its shape reads: on (user_id, source_id, type_id) for a scope with a source, and on (user_id,
+// type_id, start_at) for a type alone.
+func deleteSamplesOfScope(ctx context.Context, q *sqlcgen.Queries, userID int64, scope store.Scope, limit int) ([]sqlcgen.Sample, error) {
+	fromAt, toAt := scopeMillis(scope)
+
+	switch {
+	case scope.SourceID != 0 && scope.TypeID != 0:
+		return q.DeleteUserSamplesOfSourceAndType(ctx, sqlcgen.DeleteUserSamplesOfSourceAndTypeParams{
+			UserID: userID, SourceID: scope.SourceID, TypeID: scope.TypeID, FromAt: fromAt, ToAt: toAt, BatchSize: int64(limit),
+		})
+	case scope.SourceID != 0:
+		return q.DeleteUserSamplesOfSource(ctx, sqlcgen.DeleteUserSamplesOfSourceParams{
+			UserID: userID, SourceID: scope.SourceID, FromAt: fromAt, ToAt: toAt, BatchSize: int64(limit),
+		})
+	default:
+		return q.DeleteUserSamplesOfType(ctx, sqlcgen.DeleteUserSamplesOfTypeParams{
+			UserID: userID, TypeID: scope.TypeID, FromAt: fromAt, ToAt: toAt, BatchSize: int64(limit),
+		})
+	}
+}
+
+// scopeMillis returns the range of scope in Unix milliseconds, an unbounded side taking the smallest
+// or largest value.
+func scopeMillis(scope store.Scope) (fromAt, toAt int64) {
+	fromAt, toAt = math.MinInt64, math.MaxInt64
+
+	if !scope.From.IsZero() {
+		fromAt = toMillis(scope.From)
+	}
+
+	if !scope.To.IsZero() {
+		toAt = toMillis(scope.To)
+	}
+
+	return fromAt, toAt
 }
 
 // sampleOutcome is what an upsert did with a sample.
@@ -479,15 +569,15 @@ func (r samples) TypesOfSource(ctx context.Context, userID, sourceID int64) ([]i
 	return ids, nil
 }
 
-// removeSourceStats counts one removed sample of the source of sourceID of the user of userID, and
-// removes its count with its last sample.
-func removeSourceStats(ctx context.Context, q *sqlcgen.Queries, userID, sourceID int64) error {
-	gone, err := q.DeleteLastSourceStats(ctx, sqlcgen.DeleteLastSourceStatsParams{UserID: userID, SourceID: sourceID})
+// subtractSourceStats counts removed samples that left the source of sourceID of the user of userID,
+// and removes its count once none is left.
+func subtractSourceStats(ctx context.Context, q *sqlcgen.Queries, userID, sourceID, removed int64) error {
+	gone, err := q.DeleteDrainedSourceStats(ctx, sqlcgen.DeleteDrainedSourceStatsParams{UserID: userID, SourceID: sourceID, Removed: removed})
 	if err != nil || gone > 0 {
 		return err
 	}
 
-	return q.RemoveSourceStats(ctx, sqlcgen.RemoveSourceStatsParams{UserID: userID, SourceID: sourceID})
+	return q.SubtractSourceStats(ctx, sqlcgen.SubtractSourceStatsParams{Removed: removed, UserID: userID, SourceID: sourceID})
 }
 
 func (r samples) ListOfSource(ctx context.Context, userID, sourceID int64, limit int) ([]store.Sample, error) {
@@ -548,7 +638,7 @@ func (r samples) MoveSource(ctx context.Context, userID, fromID, toID int64, mov
 				return err
 			}
 
-			if err := removeSampleStats(ctx, q, userID, row.TypeID); err != nil {
+			if err := subtractSampleStats(ctx, q, userID, row.TypeID, 1); err != nil {
 				return err
 			}
 
@@ -565,14 +655,7 @@ func (r samples) MoveSource(ctx context.Context, userID, fromID, toID int64, mov
 			}
 		}
 
-		left := int64(len(moves))
-
-		gone, err := q.DeleteDrainedSourceStats(ctx, sqlcgen.DeleteDrainedSourceStatsParams{UserID: userID, SourceID: fromID, Removed: left})
-		if err != nil || gone > 0 {
-			return err
-		}
-
-		return q.SubtractSourceStats(ctx, sqlcgen.SubtractSourceStatsParams{Removed: left, UserID: userID, SourceID: fromID})
+		return subtractSourceStats(ctx, q, userID, fromID, int64(len(moves)))
 	})
 	if err != nil {
 		return nil, fmt.Errorf("move samples of source %d of user %d to %d: %w", fromID, userID, toID, err)
@@ -591,13 +674,13 @@ func checkSource(ctx context.Context, q *sqlcgen.Queries, userID, sourceID int64
 	return err
 }
 
-// removeSampleStats counts one removed sample of the type of typeID of the user of userID, and
-// removes its data availability with its last sample.
-func removeSampleStats(ctx context.Context, q *sqlcgen.Queries, userID, typeID int64) error {
-	gone, err := q.DeleteLastSampleStats(ctx, sqlcgen.DeleteLastSampleStatsParams{UserID: userID, TypeID: typeID})
+// subtractSampleStats counts removed samples of the type of typeID of the user of userID, and
+// removes its data availability once none is left.
+func subtractSampleStats(ctx context.Context, q *sqlcgen.Queries, userID, typeID, removed int64) error {
+	gone, err := q.DeleteDrainedSampleStats(ctx, sqlcgen.DeleteDrainedSampleStatsParams{UserID: userID, TypeID: typeID, Removed: removed})
 	if err != nil || gone > 0 {
 		return err
 	}
 
-	return q.RemoveSampleStats(ctx, sqlcgen.RemoveSampleStatsParams{UserID: userID, TypeID: typeID})
+	return q.SubtractSampleStats(ctx, sqlcgen.SubtractSampleStatsParams{Removed: removed, UserID: userID, TypeID: typeID})
 }

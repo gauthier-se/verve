@@ -17,6 +17,7 @@ import (
 	"github.com/gauthier-se/verve/internal/catalog"
 	"github.com/gauthier-se/verve/internal/clock"
 	"github.com/gauthier-se/verve/internal/config"
+	"github.com/gauthier-se/verve/internal/deletion"
 	"github.com/gauthier-se/verve/internal/ingest"
 	"github.com/gauthier-se/verve/internal/ingest/applexml"
 	"github.com/gauthier-se/verve/internal/ingest/native"
@@ -487,4 +488,119 @@ func TestJobs_ImportXMLWaitsForTheOtherImportsOfTheUser(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, store.ImportCounters{Received: 1, Inserted: 1}, got.Report.Total)
 	require.NoFileExists(t, filepath.Join(jt.inboxDir, xmlImp.InboxFile))
+}
+
+// queueDeletion queues the data.delete job of scope for user, as the deletion endpoints do.
+func (jt jobsTest) queueDeletion(t *testing.T, user store.User, scope store.Scope) store.Job {
+	t.Helper()
+
+	var job store.Job
+
+	require.NoError(t, jt.store.WithTx(t.Context(), func(ctx context.Context, tx store.Repositories) error {
+		var err error
+
+		job, err = deletion.Queue(ctx, tx, nil, user.ID, scope)
+
+		return err
+	}))
+
+	return job
+}
+
+// Given a native push of a weight, and then a data.delete job of the weight type of the same user,
+// then the server runs the job after the import, whose serial key it shares: it waits while the
+// import runs, and once the import ended, removes the weight that it stored.
+func TestJobs_DataDeleteWaitsForTheImportAndRemovesWhatItStored(t *testing.T) {
+	t.Parallel()
+
+	jt := newJobsTest(t)
+	ctx := t.Context()
+	alice := jt.mustCreateUser(t, "alice", store.UserActive)
+
+	name := "4e2a9c7b1d5f3a8e0c6b2d4f9a1e7c35"
+	require.NoError(t, os.WriteFile(filepath.Join(jt.inboxDir, name), []byte(`{
+		"format": "verve.ingest.v1",
+		"client": {"name": "Verve for iOS", "version": "1.0.0"},
+		"samples": [{"uuid": "7D3B2C1A-4E5F-4A6B-9C8D-0E1F2A3B4C5D", "type": "HKQuantityTypeIdentifierBodyMass",
+		             "start": "2026-11-10T07:30:00+01:00", "end": "2026-11-10T07:30:00+01:00", "value": 72.4, "unit": "kg",
+		             "source": {"name": "MyFitnessPal"}}]
+	}`), 0o600))
+
+	imp, err := jt.store.Imports().Create(ctx, store.NewImport{UserID: alice.ID, Origin: store.OriginNative, InboxFile: name})
+	require.NoError(t, err)
+
+	importJob, err := native.Job(alice.ID, imp.ID)
+	require.NoError(t, err)
+
+	queuedImport, err := jt.store.Jobs().Enqueue(ctx, importJob)
+	require.NoError(t, err)
+
+	weight, err := jt.store.MetricTypes().GetByKey(ctx, "body_mass")
+	require.NoError(t, err)
+
+	deleteJob := jt.queueDeletion(t, alice, store.Scope{TypeID: weight.ID})
+	require.Equal(t, deletion.KindDelete, deleteJob.Kind)
+	require.Equal(t, ingest.SerialKey(alice.ID), deleteJob.SerialKey)
+	require.Equal(t, alice.ID, deleteJob.UserID)
+
+	// The import runs in another process, which holds the serial key.
+	claimed, _, err := jt.store.Jobs().Claim(ctx, time.Minute)
+	require.NoError(t, err)
+	require.Equal(t, queuedImport.ID, claimed.ID)
+
+	ran, err := jt.worker.Tick(ctx)
+	require.NoError(t, err)
+	require.False(t, ran, "the deletion waits for the import")
+
+	// The process dies: the import is claimed first once its lease expires.
+	jt.clock.Advance(time.Minute + time.Second)
+
+	for {
+		ran, err := jt.worker.Tick(ctx)
+		require.NoError(t, err)
+
+		if !ran {
+			break
+		}
+	}
+
+	got, err := jt.store.Imports().Get(ctx, alice.ID, imp.ID)
+	require.NoError(t, err)
+	require.Equal(t, store.ImportCompleted, got.Status)
+	require.Equal(t, int64(1), got.Report.Total.Inserted)
+
+	job, err := jt.store.Jobs().Get(ctx, deleteJob.ID)
+	require.NoError(t, err)
+	require.Equal(t, store.JobCompleted, job.Status, job.LastError)
+
+	stats, err := jt.store.Samples().Stats(ctx, alice.ID)
+	require.NoError(t, err)
+	require.Empty(t, stats, "the weight that the import stored is removed")
+}
+
+// Given a queued data.delete job of a user, when an admin requests the deletion of the account, then
+// the job is cancelled with the other jobs of the user.
+func TestJobs_DataDeleteIsCancelledByAnAccountDeletion(t *testing.T) {
+	t.Parallel()
+
+	jt := newJobsTest(t)
+	ctx := t.Context()
+
+	admin, err := jt.store.Users().Create(ctx, store.NewUser{Username: "admin", Role: store.RoleAdmin})
+	require.NoError(t, err)
+
+	bob := jt.mustCreateUser(t, "bob", store.UserActive)
+
+	weight, err := jt.store.MetricTypes().GetByKey(ctx, "body_mass")
+	require.NoError(t, err)
+
+	queued := jt.queueDeletion(t, bob, store.Scope{TypeID: weight.ID})
+
+	_, err = auth.NewDeletions(auth.Passwords{}, auth.NewSessions(jt.clock), nil).
+		DeleteAsAdmin(ctx, jt.store, auth.AdminDeletion{ActorID: admin.ID, UserID: bob.ID, Confirmation: "bob"})
+	require.NoError(t, err)
+
+	job, err := jt.store.Jobs().Get(ctx, queued.ID)
+	require.NoError(t, err)
+	require.Equal(t, store.JobCancelled, job.Status)
 }

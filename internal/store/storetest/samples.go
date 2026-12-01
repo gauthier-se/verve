@@ -176,6 +176,7 @@ func RunSamples(t *testing.T, newStore NewStoreFunc) {
 	runSamplesListOverlapping(t, newStore)
 	runSamplesOfSourcesAndTypes(t, newStore)
 	runSamplesMoveSource(t, newStore)
+	runSamplesDeleteByScope(t, newStore)
 }
 
 // runSamplesUpsert runs the cases of the samples stored by an upsert.
@@ -1162,6 +1163,195 @@ func runSamplesMoveSource(t *testing.T, newStore NewStoreFunc) {
 
 		require.Equal(t, before, st.mustListAll(ctx, t, st.user.ID, st.heart.ID, 10))
 		require.Equal(t, map[int64]int64{st.source.ID: 1, st.phone.ID: 1}, st.mustSampleCounts(ctx, t, st.user.ID))
+	})
+}
+
+// scopeSamples stores, for the user of st, heart rates of the watch keyed a, b and c an hour apart
+// from samplesTime, a heart rate of the phone keyed d and a stand hour of the watch keyed e at the
+// time of b, and a heart rate of the other user at that time, and returns the samples of the user
+// by key, as stored.
+func (st samplesTest) scopeSamples(ctx context.Context, t *testing.T) map[string]store.Sample {
+	t.Helper()
+
+	onPhone := st.heartRate("d", samplesTime.Add(time.Hour), 63, store.ConflictIgnore)
+	onPhone.SourceID = st.phone.ID
+
+	stood := st.standHour(samplesTime.Add(time.Hour))
+	stood.NaturalKey = []byte("e")
+
+	st.mustUpsert(ctx, t, st.user.ID,
+		st.heartRate("a", samplesTime, 60, store.ConflictIgnore),
+		st.heartRate("b", samplesTime.Add(time.Hour), 61, store.ConflictIgnore),
+		st.heartRate("c", samplesTime.Add(2*time.Hour), 62, store.ConflictIgnore),
+		onPhone,
+		stood,
+	)
+	st.mustUpsert(ctx, t, st.other.ID, st.foreignHeartRate("a", samplesTime.Add(time.Hour), 70))
+
+	byKey := map[string]store.Sample{}
+
+	for _, typeID := range []int64{st.heart.ID, st.standing.ID} {
+		for _, sample := range st.mustListAll(ctx, t, st.user.ID, typeID, 10) {
+			byKey[string(sample.NaturalKey)] = sample
+		}
+	}
+
+	return byKey
+}
+
+// mustUserSampleKeys returns the natural keys of every sample of userID, sorted.
+func (st samplesTest) mustUserSampleKeys(ctx context.Context, t *testing.T, userID int64) []string {
+	t.Helper()
+
+	var keys []string
+
+	for _, typeID := range []int64{st.heart.ID, st.standing.ID} {
+		keys = append(keys, sampleKeys(st.mustListAll(ctx, t, userID, typeID, 10))...)
+	}
+
+	slices.Sort(keys)
+
+	return keys
+}
+
+// runSamplesDeleteByScope runs the cases of the samples that a deletion of a scope removes (FR-1
+// and FR-7 of Deletion and block rules).
+func runSamplesDeleteByScope(t *testing.T, newStore NewStoreFunc) {
+	t.Helper()
+
+	hour := func(n int) time.Time { return samplesTime.Add(time.Duration(n) * time.Hour) }
+
+	// Given samples of two sources and two types of a user, and a sample of another user, when
+	// DeleteByScope runs with a limit of two until a call removes fewer, then each call removes at
+	// most two samples that the scope matches and returns them as they were, sorted by id: a record
+	// that starts at From is removed, and one that starts at To stays. After each call, the data
+	// availability and the sample counts of the sources are those of the samples left, a type without
+	// samples left having none, and the other user keeps their sample.
+	for _, tc := range []struct {
+		name  string
+		scope func(st samplesTest) store.Scope
+		want  []string
+	}{
+		{"SourceAndType", func(st samplesTest) store.Scope {
+			return store.Scope{SourceID: st.source.ID, TypeID: st.heart.ID}
+		}, []string{"a", "b", "c"}},
+		{"Type", func(st samplesTest) store.Scope {
+			return store.Scope{TypeID: st.heart.ID}
+		}, []string{"a", "b", "c", "d"}},
+		{"Source", func(st samplesTest) store.Scope {
+			return store.Scope{SourceID: st.source.ID}
+		}, []string{"a", "b", "c", "e"}},
+		{"SourceAndTypeInARange", func(st samplesTest) store.Scope {
+			return store.Scope{SourceID: st.source.ID, TypeID: st.heart.ID, From: hour(1), To: hour(2)}
+		}, []string{"b"}},
+		{"TypeInARange", func(st samplesTest) store.Scope {
+			return store.Scope{TypeID: st.heart.ID, From: hour(1), To: hour(2)}
+		}, []string{"b", "d"}},
+		{"TypeFrom", func(st samplesTest) store.Scope {
+			return store.Scope{TypeID: st.heart.ID, From: hour(1)}
+		}, []string{"b", "c", "d"}},
+		{"SourceUntil", func(st samplesTest) store.Scope {
+			return store.Scope{SourceID: st.source.ID, To: hour(1)}
+		}, []string{"a"}},
+		{"SourceInARange", func(st samplesTest) store.Scope {
+			return store.Scope{SourceID: st.source.ID, From: hour(1), To: hour(2)}
+		}, []string{"b", "e"}},
+	} {
+		t.Run("DeleteByScopeRemovesTheSamplesOfThe"+tc.name+"InBatches", func(t *testing.T) {
+			t.Parallel()
+
+			st := newSamplesTest(t, newStore)
+			ctx := t.Context()
+
+			byKey := st.scopeSamples(ctx, t)
+			all := st.mustUserSampleKeys(ctx, t, st.user.ID)
+
+			var removed []string
+
+			for {
+				got, err := st.store.Samples().DeleteByScope(ctx, st.user.ID, tc.scope(st), 2)
+				require.NoError(t, err)
+				require.LessOrEqual(t, len(got), 2)
+				require.True(t, slices.IsSortedFunc(got, func(a, b store.Sample) int { return cmp.Compare(a.ID, b.ID) }))
+
+				for _, sample := range got {
+					require.Equal(t, byKey[string(sample.NaturalKey)], sample)
+					removed = append(removed, string(sample.NaturalKey))
+				}
+
+				for _, user := range []int64{st.user.ID, st.other.ID} {
+					require.Equal(t, st.statsOfTable(ctx, t, user), st.mustStats(ctx, t, user))
+					require.Equal(t, st.sourceCountsOfTable(ctx, t, user), st.mustSampleCounts(ctx, t, user))
+				}
+
+				if len(got) < 2 {
+					break
+				}
+			}
+
+			require.ElementsMatch(t, tc.want, removed)
+
+			left := slices.DeleteFunc(slices.Clone(all), func(key string) bool { return slices.Contains(tc.want, key) })
+			require.Equal(t, left, st.mustUserSampleKeys(ctx, t, st.user.ID))
+			require.Equal(t, []string{"a"}, st.mustUserSampleKeys(ctx, t, st.other.ID))
+		})
+	}
+
+	// Given samples of a user, when DeleteByScope runs for a source or a type that does not exist, a
+	// source of another user, or a range without samples, then it returns no sample and removes
+	// nothing.
+	t.Run("DeleteByScopeOfAScopeThatMatchesNothingRemovesNothing", func(t *testing.T) {
+		t.Parallel()
+
+		st := newSamplesTest(t, newStore)
+		ctx := t.Context()
+
+		st.scopeSamples(ctx, t)
+		all := st.mustUserSampleKeys(ctx, t, st.user.ID)
+		stats := st.mustStats(ctx, t, st.user.ID)
+
+		for _, scope := range []store.Scope{
+			{SourceID: st.foreign.ID + 1000},
+			{TypeID: st.standing.ID + 1000},
+			{SourceID: st.foreign.ID},
+			{SourceID: st.phone.ID, TypeID: st.standing.ID},
+			{TypeID: st.heart.ID, From: hour(3)},
+		} {
+			got, err := st.store.Samples().DeleteByScope(ctx, st.user.ID, scope, 10)
+			require.NoError(t, err)
+			require.Empty(t, got, "scope %+v", scope)
+		}
+
+		require.Equal(t, all, st.mustUserSampleKeys(ctx, t, st.user.ID))
+		require.Equal(t, stats, st.mustStats(ctx, t, st.user.ID))
+	})
+
+	// Given a limit below 1, a scope without source and type, or a To that is not after From, then
+	// DeleteByScope returns ErrInvalid and removes nothing.
+	t.Run("DeleteByScopeRefusesAnInvalidScope", func(t *testing.T) {
+		t.Parallel()
+
+		st := newSamplesTest(t, newStore)
+		ctx := t.Context()
+
+		st.scopeSamples(ctx, t)
+		all := st.mustUserSampleKeys(ctx, t, st.user.ID)
+
+		for _, tc := range []struct {
+			name  string
+			scope store.Scope
+			limit int
+		}{
+			{"LimitBelowOne", store.Scope{TypeID: st.heart.ID}, 0},
+			{"NoSourceAndType", store.Scope{From: hour(0), To: hour(3)}, 10},
+			{"EmptyRange", store.Scope{TypeID: st.heart.ID, From: hour(1), To: hour(1)}, 10},
+			{"ToBeforeFrom", store.Scope{TypeID: st.heart.ID, From: hour(2), To: hour(1)}, 10},
+		} {
+			_, err := st.store.Samples().DeleteByScope(ctx, st.user.ID, tc.scope, tc.limit)
+			require.ErrorIs(t, err, store.ErrInvalid, tc.name)
+		}
+
+		require.Equal(t, all, st.mustUserSampleKeys(ctx, t, st.user.ID))
 	})
 }
 

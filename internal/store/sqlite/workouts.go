@@ -1,6 +1,7 @@
 package sqlite
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -150,6 +151,40 @@ func (r workouts) DeleteByKey(ctx context.Context, userID int64, key []byte) (st
 	if err != nil {
 		return store.Workout{}, fmt.Errorf("delete workout of user %d by key: %w", userID, err)
 	}
+
+	return removed, nil
+}
+
+func (r workouts) DeleteByScope(ctx context.Context, userID int64, scope store.Scope, limit int) ([]store.Workout, error) {
+	if limit < 1 || !scope.Valid() {
+		return nil, fmt.Errorf("delete workouts of user %d: limit %d, scope %+v: %w", userID, limit, scope, store.ErrInvalid)
+	}
+
+	if !scope.MatchesWorkouts() {
+		return []store.Workout{}, nil
+	}
+
+	fromAt, toAt := scopeMillis(scope)
+
+	var removed []store.Workout
+
+	err := r.q.write(ctx, func(q *sqlcgen.Queries) error {
+		rows, err := q.DeleteUserWorkoutsOfSource(ctx, sqlcgen.DeleteUserWorkoutsOfSourceParams{
+			UserID: userID, SourceID: scope.SourceID, FromAt: fromAt, ToAt: toAt, BatchSize: int64(limit),
+		})
+		if err != nil {
+			return err
+		}
+
+		removed, err = workoutsOf(rows)
+
+		return err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("delete workouts of user %d by scope: %w", userID, err)
+	}
+
+	slices.SortFunc(removed, func(a, b store.Workout) int { return cmp.Compare(a.ID, b.ID) })
 
 	return removed, nil
 }

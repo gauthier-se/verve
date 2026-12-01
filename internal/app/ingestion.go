@@ -9,6 +9,7 @@ import (
 	"github.com/gauthier-se/verve/internal/aggregate"
 	"github.com/gauthier-se/verve/internal/catalog"
 	"github.com/gauthier-se/verve/internal/clock"
+	"github.com/gauthier-se/verve/internal/deletion"
 	"github.com/gauthier-se/verve/internal/ingest"
 	"github.com/gauthier-se/verve/internal/store"
 	"github.com/gauthier-se/verve/internal/workouts"
@@ -19,13 +20,15 @@ import (
 // of varints of at most 10 bytes, with their bitmaps, fit in it.
 const routeDecoderMaxMemory = 128 << 20
 
-// ingestion holds what the imports and the merges of sources need: the inbox of the pushes, the
-// files of the incomplete uploads, which complete into the inbox, the pipeline and the merger.
+// ingestion holds what the imports, the merges of sources and the deletions need: the inbox of the
+// pushes, the files of the incomplete uploads, which complete into the inbox, the pipeline, the
+// merger and the deleter.
 type ingestion struct {
 	inbox    *ingest.Inbox
 	uploads  *ingest.Uploads
 	pipeline *ingest.Pipeline
 	merger   *ingest.Merger
+	deleter  *deletion.Deleter
 	enc      *zstd.Encoder
 	dec      *zstd.Decoder
 }
@@ -52,7 +55,8 @@ func newIngestion(st store.Store, shipped *catalog.Catalog, inboxDir, uploadsDir
 	}
 
 	// The recompute jobs are written without waking a worker: the pipeline runs before the worker
-	// exists, and the worker of the import or of the merge claims again as soon as it ends.
+	// exists, and the worker of the import, the merge or the deletion claims again as soon as it
+	// ends.
 	recorder := aggregate.NewRecorder(nil)
 	detector := workouts.NewDetector(activities)
 	inbox := ingest.NewInbox(inboxDir, clk)
@@ -75,6 +79,11 @@ func newIngestion(st store.Store, shipped *catalog.Catalog, inboxDir, uploadsDir
 			DirtyRanges: recorder,
 			Duplicates:  detector,
 			Recompute:   recorder,
+		}),
+		deleter: deletion.NewDeleter(deletion.Config{
+			Store:       st,
+			DirtyRanges: recorder,
+			Duplicates:  detector,
 		}),
 		enc: enc,
 		dec: dec,

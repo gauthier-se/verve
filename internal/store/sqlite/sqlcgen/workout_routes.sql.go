@@ -32,6 +32,46 @@ func (q *Queries) DeleteUserWorkoutRoutes(ctx context.Context, arg DeleteUserWor
 	return result.RowsAffected()
 }
 
+const deleteUserWorkoutRoutesOfSource = `-- name: DeleteUserWorkoutRoutesOfSource :execrows
+DELETE
+FROM workout_routes
+WHERE workout_id IN (SELECT w.id
+                     FROM workouts AS w
+                              JOIN workout_routes AS r ON r.workout_id = w.id
+                     WHERE w.user_id = ?1
+                       AND w.source_id = ?2
+                       AND +w.start_at >= ?3
+                       AND +w.start_at < ?4
+                     ORDER BY w.id
+                     LIMIT ?5)
+`
+
+type DeleteUserWorkoutRoutesOfSourceParams struct {
+	UserID    int64
+	SourceID  int64
+	FromAt    int64
+	ToAt      int64
+	BatchSize int64
+}
+
+// Removes the routes of the first workouts with a route of a source of a user whose start is in a
+// range, by workout id, the order of the index on workouts (user_id, source_id). The unary plus keeps
+// the planner off the index on workouts (user_id, start_at), which would sort the workouts of every
+// source in the range on each batch.
+func (q *Queries) DeleteUserWorkoutRoutesOfSource(ctx context.Context, arg DeleteUserWorkoutRoutesOfSourceParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteUserWorkoutRoutesOfSource,
+		arg.UserID,
+		arg.SourceID,
+		arg.FromAt,
+		arg.ToAt,
+		arg.BatchSize,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const getUserWorkoutRoute = `-- name: GetUserWorkoutRoute :one
 SELECT workout_id, user_id, encoded, min_lat, min_lon, max_lat, max_lon, distance, point_count, polyline
 FROM workout_routes
