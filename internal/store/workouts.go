@@ -173,6 +173,12 @@ type WorkoutsRepository interface {
 	// workouts it removed. It returns ErrInvalid when limit is below 1.
 	DeleteByUser(ctx context.Context, userID int64, limit int) (int64, error)
 
+	// DeleteByScope removes at most limit workouts of userID that scope matches, by id, with their
+	// routes, and returns them sorted by id, or an empty list once none is left. A scope with a type
+	// matches no workout. Their duplicates stay as they are: the caller evaluates them again. It
+	// returns ErrInvalid when limit is below 1 or scope is not Valid.
+	DeleteByScope(ctx context.Context, userID int64, scope Scope, limit int) ([]Workout, error)
+
 	// SetRoute stores route as the route of the workout of workoutID of userID, replacing the one it
 	// had: a workout has at most one route. It returns ErrNotFound when userID has no such workout,
 	// and ErrInvalid, writing nothing, when the route has an empty encoding, a point count below 1, a
@@ -191,6 +197,11 @@ type WorkoutsRepository interface {
 	// DeleteRoutesByUser removes at most limit routes of userID, leaving their workouts, and returns
 	// how many it removed. It returns ErrInvalid when limit is below 1.
 	DeleteRoutesByUser(ctx context.Context, userID int64, limit int) (int64, error)
+
+	// DeleteRoutesByScope removes at most limit routes of the workouts of userID that scope matches,
+	// by workout id, leaving the workouts, and returns how many it removed. It returns ErrInvalid
+	// when limit is below 1 or scope is not Valid.
+	DeleteRoutesByScope(ctx context.Context, userID int64, scope Scope, limit int) (int64, error)
 
 	// ListStarting returns every workout of userID whose start is in [from, to), duplicates
 	// included, by start then id.

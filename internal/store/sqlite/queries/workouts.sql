@@ -151,3 +151,20 @@ WHERE user_id = sqlc.arg(user_id)
   AND id = sqlc.arg(id)
   AND source_id = sqlc.arg(source_id)
 RETURNING *;
+
+-- name: DeleteUserWorkoutsOfSource :many
+-- Removes the first workouts of a source of a user whose start is in a range, by id, the order of
+-- the index on (user_id, source_id), which holds the id, and their routes by their foreign key. The
+-- unary plus keeps the planner off the index on (user_id, start_at), which would sort the workouts of
+-- every source in the range on each batch.
+DELETE
+FROM workouts
+WHERE id IN (SELECT old.id
+             FROM workouts AS old
+             WHERE old.user_id = sqlc.arg(user_id)
+               AND old.source_id = sqlc.arg(source_id)
+               AND +old.start_at >= sqlc.arg(from_at)
+               AND +old.start_at < sqlc.arg(to_at)
+             ORDER BY old.id
+             LIMIT sqlc.arg(batch_size))
+RETURNING *;

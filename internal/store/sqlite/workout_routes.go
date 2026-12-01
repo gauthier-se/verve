@@ -129,6 +129,35 @@ func (r workouts) DeleteRoutesByUser(ctx context.Context, userID int64, limit in
 	return deleted, nil
 }
 
+func (r workouts) DeleteRoutesByScope(ctx context.Context, userID int64, scope store.Scope, limit int) (int64, error) {
+	if limit < 1 || !scope.Valid() {
+		return 0, fmt.Errorf("delete routes of user %d: limit %d, scope %+v: %w", userID, limit, scope, store.ErrInvalid)
+	}
+
+	if scope.TypeID != 0 {
+		return 0, nil
+	}
+
+	fromAt, toAt := scopeMillis(scope)
+
+	var deleted int64
+
+	err := r.q.write(ctx, func(q *sqlcgen.Queries) error {
+		var err error
+
+		deleted, err = q.DeleteUserWorkoutRoutesOfSource(ctx, sqlcgen.DeleteUserWorkoutRoutesOfSourceParams{
+			UserID: userID, SourceID: scope.SourceID, FromAt: fromAt, ToAt: toAt, BatchSize: int64(limit),
+		})
+
+		return err
+	})
+	if err != nil {
+		return 0, fmt.Errorf("delete routes of user %d by scope: %w", userID, err)
+	}
+
+	return deleted, nil
+}
+
 // checkRoute returns ErrInvalid when route has a field that the store refuses.
 func checkRoute(route store.WorkoutRoute) error {
 	box := route.Box
