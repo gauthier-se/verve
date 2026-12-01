@@ -140,6 +140,38 @@ func movedRecordKey(rule store.BlockRule, toID int64) []byte {
 	}, toID)
 }
 
+// BlockedSample returns the record of the record rule that blocks s, a stored sample, such as one
+// that a deletion removed (FR-3 of Deletion and block rules): its natural key and the fields that its
+// key is computed from, copied from s, so that a merge can compute the key again. A stored sample
+// does not keep whether it is a pre-aggregated point: it is one when its key is the key of a point.
+func BlockedSample(s store.Sample) store.BlockedRecord {
+	return store.BlockedRecord{
+		Kind:          store.RecordSample,
+		NaturalKey:    s.NaturalKey,
+		Start:         s.Start,
+		End:           s.End,
+		Value:         s.Value,
+		Category:      s.Category,
+		UUID:          s.UUID,
+		Origin:        s.Origin,
+		PreAggregated: s.UUID == "" && bytes.Equal(sampleKey(s, true), s.NaturalKey),
+	}
+}
+
+// BlockedWorkout returns the record of the record rule that blocks w, a stored workout: its natural
+// key and the fields that its key is computed from, copied from w.
+func BlockedWorkout(w store.Workout) store.BlockedRecord {
+	return store.BlockedRecord{
+		Kind:       store.RecordWorkout,
+		NaturalKey: w.NaturalKey,
+		Activity:   w.Activity,
+		Start:      w.Start,
+		End:        w.End,
+		UUID:       w.ExternalID,
+		Origin:     w.Origin,
+	}
+}
+
 // sampleUUIDKey returns the natural key of the sample of uuid, whatever its origin.
 func sampleUUIDKey(uuid string) []byte {
 	var k key

@@ -90,11 +90,11 @@ func (e *deletionEnv) mustDelete(t *testing.T, target deletion.Target, block boo
 	return counts
 }
 
-// queuedDeletions returns the payloads of the data.delete jobs of the user that wait to run.
+// queuedDeletions returns the payloads of the data.delete jobs of the user that did not run yet.
 func (e *deletionEnv) queuedDeletions(t *testing.T) []deletion.Payload {
 	t.Helper()
 
-	list, err := e.store.Jobs().ListByStatus(t.Context(), store.JobQueued, store.PageRequest{Limit: 100})
+	list, err := e.store.Jobs().ActiveJobs(t.Context(), ingest.SerialKey(e.user.ID))
 	require.NoError(t, err)
 
 	payloads := []deletion.Payload{}
