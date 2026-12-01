@@ -159,6 +159,28 @@ type Extent struct {
 	End   time.Time
 }
 
+// Widen returns the extent of the records of e and of other, which have none in common.
+func (e Extent) Widen(other Extent) Extent {
+	switch {
+	case other.Count == 0:
+		return e
+	case e.Count == 0:
+		return other
+	}
+
+	widened := Extent{Count: e.Count + other.Count, Start: e.Start, End: e.End}
+
+	if other.Start.Before(widened.Start) {
+		widened.Start = other.Start
+	}
+
+	if other.End.After(widened.End) {
+		widened.End = other.End
+	}
+
+	return widened
+}
+
 // SampleRowBytes is the average storage of a sample, its row and its index entries together. It was
 // measured once with the dbstat table of SQLite: 178.3 bytes, over the 141,928 samples that the
 // native pipeline stores from the records of a synthetic export (internal/synthexport) of seed 1,

@@ -86,8 +86,8 @@ func storedTime(t time.Time) time.Time {
 type dataDeletionBody struct {
 	ScopeFields
 
-	SampleIDs  []int64 `json:"sampleIds,omitempty" maxItems:"5000" example:"[1042]" doc:"The ids of samples of the current user to delete, with workoutIds 1 to 5,000 ids in total. An id listed twice counts once, and an id that names no sample of the user is skipped."`
-	WorkoutIDs []int64 `json:"workoutIds,omitempty" maxItems:"5000" example:"[]" doc:"The ids of workouts of the current user to delete, each with its route. An id listed twice counts once, and an id that names no workout of the user is skipped."`
+	SampleIDs  []int64 `json:"sampleIds,omitempty" example:"[1042]" doc:"The ids of samples of the current user to delete, with workoutIds the ids of 1 to 5,000 records in total, an id listed twice counting once. An id that names no sample of the user is skipped."`
+	WorkoutIDs []int64 `json:"workoutIds,omitempty" example:"[]" doc:"The ids of workouts of the current user to delete, each with its route. An id listed twice counts once, and an id that names no workout of the user is skipped."`
 	Block      *bool   `json:"block,omitempty" default:"true" doc:"Blocks what the deletion removes from future imports, true by default: a record rule for each record removed, or the rule of the level of the scope with its time range. The preview ignores it."`
 }
 
@@ -97,17 +97,19 @@ type dataDeletionInput struct {
 }
 
 // Resolve checks that the body holds exactly one target, so that Huma reports it with the other
-// invalid fields: from 1 to 5,000 ids, or a valid scope.
+// invalid fields: ids of 1 to 5,000 records, an id listed twice counting once, or a valid scope.
 func (in *dataDeletionInput) Resolve(huma.Context) []error {
 	body := in.Body
-	ids := len(body.SampleIDs) + len(body.WorkoutIDs)
+	records := deletion.Target{SampleIDs: body.SampleIDs, WorkoutIDs: body.WorkoutIDs}.Records()
 
 	switch {
-	case ids > 0 && body.IsSet():
+	case records > 0 && body.IsSet():
 		return []error{&huma.ErrorDetail{Message: "expected ids or a scope, not both", Location: "body"}}
-	case ids > deletion.MaxRecords:
-		return []error{&huma.ErrorDetail{Message: "expected at most 5000 ids", Location: "body", Value: ids}}
-	case ids > 0:
+	case records > deletion.MaxRecords:
+		return []error{&huma.ErrorDetail{
+			Message: fmt.Sprintf("expected at most %d distinct ids", deletion.MaxRecords), Location: "body", Value: records,
+		}}
+	case records > 0:
 		return nil
 	case body.IsSet():
 		return body.Validate()
@@ -116,7 +118,8 @@ func (in *dataDeletionInput) Resolve(huma.Context) []error {
 	}
 }
 
-// target returns the target of the body of in, its scope resolved in repos.
+// target returns the target of the body of in, its scope resolved in repos. A range that its
+// millisecond precision empties answers 422, as Resolve answers a to that is not after from.
 func (in *dataDeletionInput) target(ctx context.Context, repos store.Repositories) (deletion.Target, error) {
 	if !in.Body.IsSet() {
 		return deletion.Target{SampleIDs: in.Body.SampleIDs, WorkoutIDs: in.Body.WorkoutIDs}, nil
@@ -127,7 +130,14 @@ func (in *dataDeletionInput) target(ctx context.Context, repos store.Repositorie
 		return deletion.Target{}, err
 	}
 
-	return deletion.Target{Scope: scope}, nil
+	target := deletion.Target{Scope: scope}
+	if !target.Valid() {
+		return deletion.Target{}, huma.NewError(http.StatusUnprocessableEntity, "", &huma.ErrorDetail{
+			Message: "expected a time after from, at the millisecond", Location: "body.to", Value: in.Body.To,
+		})
+	}
+
+	return target, nil
 }
 
 // DeletionCounts is what a deletion removed, or what its scope matched.
@@ -259,17 +269,15 @@ func registerDataDeletion(api huma.API, deps APIDeps, deleter *deletion.Deleter)
 	})
 }
 
-// deletionError returns the problem of err, an error of a deletion or of its preview: 409
-// merge_in_progress for a source in a merge, 404 for a source that the user does not have, and 422
-// for a target that passed the schema but not the deletion.
+// deletionError returns the problem of err, an error of a deletion or of its preview of a target
+// that the body validation passed: 409 merge_in_progress for a source in a merge, and 404 for a
+// source that the user does not have. Any other error is a server error.
 func deletionError(err error) error {
 	switch {
 	case errors.Is(err, ingest.ErrMergeInProgress):
 		return codedProblem(http.StatusConflict, ingest.ErrMergeInProgress)
 	case errors.Is(err, store.ErrNotFound):
 		return huma.NewError(http.StatusNotFound, "")
-	case errors.Is(err, store.ErrInvalid):
-		return huma.NewError(http.StatusUnprocessableEntity, "")
 	default:
 		return err
 	}

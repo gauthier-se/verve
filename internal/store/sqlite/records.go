@@ -32,27 +32,6 @@ func extentOf(count, firstStart, lastEnd int64) store.Extent {
 	return store.Extent{Count: count, Start: fromMillis(firstStart), End: fromMillis(lastEnd)}
 }
 
-// widenExtent returns the extent of the records of a and of b, which have none in common.
-func widenExtent(a, b store.Extent) store.Extent {
-	switch {
-	case a.Count == 0:
-		return b
-	case b.Count == 0:
-		return a
-	}
-
-	start, end := a.Start, a.End
-	if b.Start.Before(start) {
-		start = b.Start
-	}
-
-	if b.End.After(end) {
-		end = b.End
-	}
-
-	return store.Extent{Count: a.Count + b.Count, Start: start, End: end}
-}
-
 // DeleteByIDs removes the samples of each chunk of ids, then subtracts them from the data
 // availability of each of their types and the count of each of their sources, once per type and once
 // per source.
@@ -95,7 +74,7 @@ func (r samples) ExtentOfIDs(ctx context.Context, userID int64, ids []int64) (st
 			return store.Extent{}, fmt.Errorf("measure samples of user %d by ids: %w", userID, err)
 		}
 
-		extent = widenExtent(extent, extentOf(row.Count, row.FirstStart, row.LastEnd))
+		extent = extent.Widen(extentOf(row.Count, row.FirstStart, row.LastEnd))
 	}
 
 	return extent, nil
@@ -184,7 +163,7 @@ func (r workouts) ExtentOfIDs(ctx context.Context, userID int64, ids []int64) (s
 			return store.Extent{}, fmt.Errorf("measure workouts of user %d by ids: %w", userID, err)
 		}
 
-		extent = widenExtent(extent, extentOf(row.Count, row.FirstStart, row.LastEnd))
+		extent = extent.Widen(extentOf(row.Count, row.FirstStart, row.LastEnd))
 	}
 
 	return extent, nil

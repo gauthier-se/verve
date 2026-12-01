@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/gauthier-se/verve/internal/audit"
@@ -29,16 +30,27 @@ func (t Target) IsScope() bool {
 	return t.Scope != store.Scope{}
 }
 
-// Valid reports whether t holds exactly one target: from 1 to MaxRecords ids, as listed, or a Valid
+// Records returns the number of records that the ids of t name, an id listed twice counting once:
+// a sample id and a workout id name different records.
+func (t Target) Records() int {
+	return distinct(t.SampleIDs) + distinct(t.WorkoutIDs)
+}
+
+// distinct returns the number of distinct ids of ids.
+func distinct(ids []int64) int {
+	return len(slices.Compact(slices.Sorted(slices.Values(ids))))
+}
+
+// Valid reports whether t holds exactly one target: ids of 1 to MaxRecords records, or a Valid
 // scope.
 func (t Target) Valid() bool {
-	ids := len(t.SampleIDs) + len(t.WorkoutIDs)
+	records := t.Records()
 
 	if t.IsScope() {
-		return ids == 0 && t.Scope.Valid()
+		return records == 0 && t.Scope.Valid()
 	}
 
-	return ids >= 1 && ids <= MaxRecords
+	return records >= 1 && records <= MaxRecords
 }
 
 // Counts is what a deletion of records removed, or what the scope of a deletion matched when it was
@@ -228,23 +240,13 @@ func (d *Deleter) Preview(ctx context.Context, userID int64, target Target) (Pre
 		return Preview{}, fmt.Errorf("preview deletion of user %d: %w", userID, err)
 	}
 
-	preview := Preview{Counts: Counts{Samples: ext.samples.Count, Workouts: ext.workouts.Count}}
+	period := ext.samples.Widen(ext.workouts)
 
-	for _, e := range []store.Extent{ext.samples, ext.workouts} {
-		if e.Count == 0 {
-			continue
-		}
-
-		if preview.Start.IsZero() || e.Start.Before(preview.Start) {
-			preview.Start = e.Start
-		}
-
-		if e.End.After(preview.End) {
-			preview.End = e.End
-		}
-	}
-
-	return preview, nil
+	return Preview{
+		Counts: Counts{Samples: ext.samples.Count, Workouts: ext.workouts.Count},
+		Start:  period.Start,
+		End:    period.End,
+	}, nil
 }
 
 // extentsOfIDs returns the extents of the records of userID among the ids of target, read through

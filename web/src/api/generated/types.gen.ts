@@ -315,7 +315,7 @@ export type DataDeletionBody = {
      */
     from?: string;
     /**
-     * The ids of samples of the current user to delete, with workoutIds 1 to 5,000 ids in total. An id listed twice counts once, and an id that names no sample of the user is skipped.
+     * The ids of samples of the current user to delete, with workoutIds the ids of 1 to 5,000 records in total, an id listed twice counting once. An id that names no sample of the user is skipped.
      */
     sampleIds?: Array<number> | null;
     /**
