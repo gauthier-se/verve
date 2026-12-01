@@ -28,6 +28,10 @@ const (
 	workoutsInRange = 2500
 	routesInRange   = 250
 	recordsBefore   = 3000
+	// extraPagesBound is the most pages that a batch after the first may read more than the same
+	// batch without records before the range: a constant, far below recordsBefore, which a batch
+	// that reads the records before the range again exceeds.
+	extraPagesBound = 100
 )
 
 // pagePadding is the metadata of each record before the range: large enough that each such record
@@ -268,10 +272,10 @@ func deleteRangedScope(t *testing.T, scope func(source store.Source, heart store
 
 // Given a scope with a source and a time range over a source with many records before the range,
 // first in the order of the indexes, when the job data.delete removes it, then each batch that
-// removes a full batch after the first of its kind reads at most a tenth of the records before the
-// range more than the same batch over a database of the same size whose records before the range
-// are of another source: it reads a bounded number of records out of the range, where it read every
-// record before the range again. The first batch of each kind goes past the records before the
+// removes a full batch after the first of its kind reads at most extraPagesBound pages more than the
+// same batch over a database of the same size whose records before the range are of another source:
+// it reads a bounded number of records out of the range, where it read every record before the range
+// again. The first batch of each kind goes past the records before the
 // range, once per run, which shows that the measure sees them.
 func TestDeleteScope_BatchesOfARangedSourceReadABoundedNumberOfRecordsOutOfTheRange(t *testing.T) {
 	t.Parallel()
@@ -323,7 +327,7 @@ func TestDeleteScope_BatchesOfARangedSourceReadABoundedNumberOfRecordsOutOfTheRa
 
 				middle++
 
-				require.LessOrEqual(t, extra, recordsBefore/10,
+				require.LessOrEqual(t, extra, extraPagesBound,
 					"batch %d, of %d %s, read %d pages, against %d without records before the range",
 					i, batch.removed, batch.kind, batch.pages, baseline[i].pages)
 			}
