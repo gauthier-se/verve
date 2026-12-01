@@ -177,6 +177,8 @@ func RunSamples(t *testing.T, newStore NewStoreFunc) {
 	runSamplesOfSourcesAndTypes(t, newStore)
 	runSamplesMoveSource(t, newStore)
 	runSamplesDeleteByScope(t, newStore)
+	runSamplesDeleteByIDs(t, newStore)
+	runSamplesExtent(t, newStore)
 }
 
 // runSamplesUpsert runs the cases of the samples stored by an upsert.
@@ -1363,4 +1365,212 @@ func sampleKeys(samples []store.Sample) []string {
 	}
 
 	return keys
+}
+
+// scopeExtent returns the extent of the samples of byKey of keys: their number, the first start and
+// the last end, or the zero extent for no key.
+func scopeExtent(byKey map[string]store.Sample, keys ...string) store.Extent {
+	var extent store.Extent
+
+	for _, key := range keys {
+		sample := byKey[key]
+
+		if extent.Count == 0 || sample.Start.Before(extent.Start) {
+			extent.Start = sample.Start
+		}
+
+		if extent.Count == 0 || sample.End.After(extent.End) {
+			extent.End = sample.End
+		}
+
+		extent.Count++
+	}
+
+	return extent
+}
+
+// mustForeignSampleID returns the id of the sample of the other user of st that scopeSamples stores.
+func (st samplesTest) mustForeignSampleID(ctx context.Context, t *testing.T) int64 {
+	t.Helper()
+
+	foreign := st.mustListAll(ctx, t, st.other.ID, st.heart.ID, 10)
+	require.Len(t, foreign, 1)
+
+	return foreign[0].ID
+}
+
+// runSamplesDeleteByIDs runs the cases of the samples that a deletion of records removes (FR-1 of
+// Deletion and block rules).
+func runSamplesDeleteByIDs(t *testing.T, newStore NewStoreFunc) {
+	t.Helper()
+
+	// Given samples of a user and a sample of another user, when DeleteByIDs runs with ids of the
+	// user, one listed twice, the id of the sample of the other user and an id of no sample, then it
+	// removes the samples of the user among the ids and returns them once each as they were, sorted
+	// by id, skipping the other ids. The data availability and the sample counts of the sources are
+	// those of the samples left, and the other user keeps their sample. A second call removes
+	// nothing.
+	t.Run("DeleteByIDsRemovesTheSamplesOfTheUserAmongTheIDs", func(t *testing.T) {
+		t.Parallel()
+
+		st := newSamplesTest(t, newStore)
+		ctx := t.Context()
+
+		byKey := st.scopeSamples(ctx, t)
+		ids := []int64{byKey["e"].ID, byKey["a"].ID, byKey["e"].ID, st.mustForeignSampleID(ctx, t), byKey["e"].ID + 1000}
+
+		got, err := st.store.Samples().DeleteByIDs(ctx, st.user.ID, ids)
+		require.NoError(t, err)
+		require.Equal(t, []store.Sample{byKey["a"], byKey["e"]}, got)
+
+		require.Equal(t, []string{"b", "c", "d"}, st.mustUserSampleKeys(ctx, t, st.user.ID))
+		require.Equal(t, []string{"a"}, st.mustUserSampleKeys(ctx, t, st.other.ID))
+
+		for _, user := range []int64{st.user.ID, st.other.ID} {
+			require.Equal(t, st.statsOfTable(ctx, t, user), st.mustStats(ctx, t, user))
+			require.Equal(t, st.sourceCountsOfTable(ctx, t, user), st.mustSampleCounts(ctx, t, user))
+		}
+
+		got, err = st.store.Samples().DeleteByIDs(ctx, st.user.ID, ids)
+		require.NoError(t, err)
+		require.Empty(t, got)
+
+		got, err = st.store.Samples().DeleteByIDs(ctx, st.user.ID, nil)
+		require.NoError(t, err)
+		require.Empty(t, got)
+	})
+
+	// Given more ids than one query binds, an id of the user listed first and last among ids of no
+	// sample, when DeleteByIDs runs, then it removes the sample once and returns it once.
+	t.Run("DeleteByIDsOfManyIDsRemovesEachSampleOnce", func(t *testing.T) {
+		t.Parallel()
+
+		st := newSamplesTest(t, newStore)
+		ctx := t.Context()
+
+		byKey := st.scopeSamples(ctx, t)
+		ids := manyIDs(byKey["b"].ID, byKey["e"].ID+1000)
+
+		got, err := st.store.Samples().DeleteByIDs(ctx, st.user.ID, ids)
+		require.NoError(t, err)
+		require.Equal(t, []store.Sample{byKey["b"]}, got)
+		require.Equal(t, st.statsOfTable(ctx, t, st.user.ID), st.mustStats(ctx, t, st.user.ID))
+		require.Equal(t, st.sourceCountsOfTable(ctx, t, st.user.ID), st.mustSampleCounts(ctx, t, st.user.ID))
+	})
+}
+
+// manyIDs returns 5,000 ids: id, first and last, and ids of no record from unknown on.
+func manyIDs(id, unknown int64) []int64 {
+	ids := []int64{id}
+	for i := range int64(4998) {
+		ids = append(ids, unknown+i)
+	}
+
+	return append(ids, id)
+}
+
+// runSamplesExtent runs the cases of what a deletion would remove of the samples, which its preview
+// shows (FR-2 of Deletion and block rules).
+func runSamplesExtent(t *testing.T, newStore NewStoreFunc) {
+	t.Helper()
+
+	hour := func(n int) time.Time { return samplesTime.Add(time.Duration(n) * time.Hour) }
+
+	// Given samples of a user, one starting first and ending last, and a sample of another user, when
+	// ExtentOfIDs runs with ids of the user, one listed twice, the id of the sample of the other user
+	// and an id of no sample, then it counts the samples of the user among the ids once each, with
+	// the first start and the last end, and removes nothing. Without a sample, it is the zero extent.
+	t.Run("ExtentOfIDsCountsTheSamplesOfTheUserAmongTheIDs", func(t *testing.T) {
+		t.Parallel()
+
+		st := newSamplesTest(t, newStore)
+		ctx := t.Context()
+
+		byKey := st.scopeSamples(ctx, t)
+
+		long := st.heartRate("long", hour(-1), 58, store.ConflictIgnore)
+		long.End = hour(5)
+		st.mustUpsert(ctx, t, st.user.ID, long)
+
+		for _, sample := range st.mustListAll(ctx, t, st.user.ID, st.heart.ID, 10) {
+			byKey[string(sample.NaturalKey)] = sample
+		}
+
+		all := st.mustUserSampleKeys(ctx, t, st.user.ID)
+		foreign := st.mustForeignSampleID(ctx, t)
+
+		for _, tc := range []struct {
+			name string
+			ids  []int64
+			want store.Extent
+		}{
+			{"Some", []int64{byKey["c"].ID, byKey["b"].ID, byKey["c"].ID, foreign, byKey["e"].ID + 1000}, scopeExtent(byKey, "b", "c")},
+			{"FirstStartAndLastEnd", []int64{byKey["c"].ID, byKey["long"].ID}, scopeExtent(byKey, "c", "long")},
+			{"Many", manyIDs(byKey["d"].ID, byKey["e"].ID+1000), scopeExtent(byKey, "d")},
+			{"None", []int64{foreign, byKey["e"].ID + 1000}, store.Extent{}},
+			{"Empty", nil, store.Extent{}},
+		} {
+			got, err := st.store.Samples().ExtentOfIDs(ctx, st.user.ID, tc.ids)
+			require.NoError(t, err, tc.name)
+			require.Equal(t, tc.want, got, tc.name)
+		}
+
+		require.True(t, byKey["long"].End.After(byKey["c"].End), "the long sample ends last")
+		require.Equal(t, all, st.mustUserSampleKeys(ctx, t, st.user.ID))
+	})
+
+	// Given samples of two sources and two types of a user, and a sample of another user, when
+	// ExtentOfScope runs, then it counts the samples that the scope matches, those that DeleteByScope
+	// removes, with the first start and the last end, and removes nothing. A scope that matches
+	// nothing, a source of another user or a source or type that does not exist included, gives the
+	// zero extent.
+	t.Run("ExtentOfScopeCountsTheSamplesThatTheScopeMatches", func(t *testing.T) {
+		t.Parallel()
+
+		st := newSamplesTest(t, newStore)
+		ctx := t.Context()
+
+		byKey := st.scopeSamples(ctx, t)
+		all := st.mustUserSampleKeys(ctx, t, st.user.ID)
+
+		for _, tc := range []struct {
+			name  string
+			scope store.Scope
+			want  store.Extent
+		}{
+			{"SourceAndType", store.Scope{SourceID: st.source.ID, TypeID: st.heart.ID}, scopeExtent(byKey, "a", "b", "c")},
+			{"Type", store.Scope{TypeID: st.heart.ID}, scopeExtent(byKey, "a", "b", "c", "d")},
+			{"Source", store.Scope{SourceID: st.source.ID}, scopeExtent(byKey, "a", "b", "c", "e")},
+			{"TypeInARange", store.Scope{TypeID: st.heart.ID, From: hour(1), To: hour(2)}, scopeExtent(byKey, "b", "d")},
+			{"SourceUntil", store.Scope{SourceID: st.source.ID, To: hour(1)}, scopeExtent(byKey, "a")},
+			{"SourceAndTypeFrom", store.Scope{SourceID: st.source.ID, TypeID: st.heart.ID, From: hour(1)}, scopeExtent(byKey, "b", "c")},
+			{"Nothing", store.Scope{TypeID: st.heart.ID, From: hour(3)}, store.Extent{}},
+			{"SourceOfAnotherUser", store.Scope{SourceID: st.foreign.ID}, store.Extent{}},
+			{"UnknownSource", store.Scope{SourceID: st.foreign.ID + 1000}, store.Extent{}},
+			{"UnknownType", store.Scope{TypeID: st.standing.ID + 1000}, store.Extent{}},
+		} {
+			got, err := st.store.Samples().ExtentOfScope(ctx, st.user.ID, tc.scope)
+			require.NoError(t, err, tc.name)
+			require.Equal(t, tc.want, got, tc.name)
+		}
+
+		require.Equal(t, all, st.mustUserSampleKeys(ctx, t, st.user.ID))
+	})
+
+	// Given a scope without source and type, or a To that is not after From, then ExtentOfScope
+	// returns ErrInvalid.
+	t.Run("ExtentOfScopeRefusesAnInvalidScope", func(t *testing.T) {
+		t.Parallel()
+
+		st := newSamplesTest(t, newStore)
+
+		for _, scope := range []store.Scope{
+			{From: hour(0), To: hour(3)},
+			{TypeID: st.heart.ID, From: hour(1), To: hour(1)},
+			{TypeID: st.heart.ID, From: hour(2), To: hour(1)},
+		} {
+			_, err := st.store.Samples().ExtentOfScope(t.Context(), st.user.ID, scope)
+			require.ErrorIs(t, err, store.ErrInvalid, "scope %+v", scope)
+		}
+	})
 }
