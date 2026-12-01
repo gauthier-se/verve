@@ -2,11 +2,13 @@
 
 - **Status:** Planned
 - **Milestone:** M1
-- **Related:** [Ingestion pipeline](ingestion-pipeline.md), [API tokens](api-tokens.md), [Deduplication and source priority](data-deduplication-and-source-priority.md), [Notifications](notifications.md)
+- **Related:** [Ingestion pipeline](ingestion-pipeline.md), [API tokens](api-tokens.md), [Deduplication and source priority](data-deduplication-and-source-priority.md), [Storage and aggregates](data-storage-and-aggregates.md), [Notifications](notifications.md)
 
 ## Summary
 
 Continuous sync through the [Health Auto Export](https://apps.apple.com/app/id1115567069) iOS app, whose REST API automations POST JSON to a URL on a schedule. Verve exposes a dedicated endpoint that accepts the app's JSON export format version 2 and converts it into normalized records for the shared pipeline.
+
+The format comes from the [help center of the app](https://help.healthyapps.dev/en/health-auto-export/export-format). What it leaves out comes from open source receivers of the app, listed in [Sources of the format](#sources-of-the-format). Where those are thin, the rules below either hold whatever the app sends, or fail the import with a message that names what they met, rather than store wrong data.
 
 ## User stories
 
@@ -22,76 +24,148 @@ Continuous sync through the [Health Auto Export](https://apps.apple.com/app/id11
 - Summarized (aggregated) and unsummarized metric data.
 - Batch requests.
 - Recommended automation setup documentation.
-- Sync freshness tracking per user.
+- Sync freshness tracking per user and automation.
 
 ### Out of scope
 
-- Export format version 1 (rejected with a clear error asking to switch to version 2).
-- CSV export format.
+- Export format version 1 (its import fails with a message asking to switch to version 2).
+- CSV export format (answered with `415`).
 - `ecg`, `medications`, `stateOfMind` sections (counted as unsupported).
+- Summarized sleep (counted as unsupported, see FR-6).
 
 ## Functional requirements
 
-- **FR-1**: Endpoint `POST /api/v1/ingest/health-auto-export`, authenticated with an `ingest` token in the `Authorization` header configured in the app.
-- **FR-2**: The token is checked before the body is read. The body is streamed to the inbox (bounded by `VERVE_MAX_INGEST_BODY`) and the server responds `202 Accepted` quickly, because the app's background tasks only have about 30 seconds.
-- **FR-3**: Headers sent by the app are recorded on the import: `automation-name`, `automation-id`, `automation-aggregation`, `automation-period`, `session-id`. Batched requests sharing a `session-id` are grouped in the import history.
-- **FR-4**: Body structure: a top-level `data` object with arrays per data type. Dates use `yyyy-MM-dd HH:mm:ss Z`.
-- **FR-5**: Metrics: each metric has `name` (snake_case, for example `step_count`, `active_energy`, `heart_rate`, `weight_body_mass`), `units` and `data` points. The adapter maps names to catalog types through a mapping table maintained in the catalog.
+- **FR-1**: Endpoint `POST /api/v1/ingest/health-auto-export`, for a session or a token with the `ingest` scope, as the native push `POST /api/v1/ingest` ([Ingestion pipeline](ingestion-pipeline.md), Data and API notes). The app sends the token in the `Authorization` header configured in the automation.
+- **FR-2**: The request behaves as the native push: the token is checked before the body is read, the body is streamed to the inbox, bounded by `VERVE_MAX_INGEST_BODY` (`413` when larger), `507` answers a full disk, and the server responds `202 Accepted` with the queued import, of origin `hae`, and its job `import.hae`, because the app's background tasks only have about 30 seconds. The request never parses the body.
+  - A `Content-Type` other than `application/json` answers `415` with the code `unsupported_media_type` before the body is read, so that an automation set to CSV fails at once in the app.
+  - Version 1 differs from version 2 in workouts only: a workout with `activeEnergy`, a route point with `lat`, or a workout without `id`. Since those can come hundreds of megabytes into the body, the job detects them, not the request: the import fails without retry at the first workout in version 1 shape, with a sample error message that tells to set Export Version to 2 in the automation. What earlier batches stored stays.
+- **FR-3**: The request records the headers of the app on the `client` of the import, before its job runs: `{"name": "Health Auto Export", "automationId": "...", "automationName": "...", "aggregation": "...", "period": "...", "sessionId": "..."}`, from `automation-id`, `automation-name`, `automation-aggregation`, `automation-period` and `session-id`, each left out when its header is missing and cut to 128 characters.
+  - Each request is an import of its own, with its own inbox file, job and report. Batched requests sharing a `sessionId` are grouped in the import history (UX notes). Whether the requests of one batched run share `session-id` is not established, and the grouping holds either way: an import whose `sessionId` no neighbor shares is a row of its own.
+- **FR-4**: Body structure: a top-level `data` object with arrays per data type: `metrics`, `workouts`, `symptoms`, `cycleTracking`, `heartRateNotifications`, `ecg`, `medications`, `stateOfMind`, each present only when the automation selected it and it has data. Dates use `yyyy-MM-dd HH:mm:ss Z` (`2024-02-06 14:30:00 -0800`), except where FR-12 says otherwise.
+- **FR-5**: Metrics: each metric has `name` (snake_case, for example `step_count`, `active_energy`, `heart_rate`, `weight_body_mass`), `units` and `data` points. The adapter maps names to catalog types through the `hae` names of the catalog:
+  - each type of `internal/catalog/catalog.yaml` lists under `hae` the names that the app gives it: metric names, symptom and cycle tracking names, and heart rate notification identifiers. Each value of a category type lists under `hae` the names of the app for it: sleep values, severities, cycle tracking values. Each activity type of `internal/catalog/activities.yaml` lists under `hae` the workout names of the app (`Outdoor Run`). A test checks that no name is listed twice in one list,
+  - a name that the catalog does not list is counted as `unsupported` under the name as received, with a sample error message that names it, and never creates an uncurated type ([Storage and aggregates](data-storage-and-aggregates.md) FR-2): every name of the app stands for a HealthKit type, so an uncurated type would split one that the catalog knows by its identifier (`walking_running_distance` next to `distance_walking_running`). Adding the name to the catalog later starts storing it,
+  - a category value that the catalog does not list for its type is invalid, as for any origin.
 - **FR-6**: Data point shapes handled:
 
   | Shape | Handling |
   |---|---|
-  | `qty`, `date`, optional `source` | Quantity sample |
-  | `heart_rate`: `Min`, `Avg`, `Max` | Pre-aggregated sample with value `Avg`, plus min and max |
-  | `blood_pressure`: `systolic`, `diastolic` | Two samples (systolic, diastolic) |
-  | `sleep_analysis` unsummarized: `startDate`, `endDate`, `value` | Category samples with stage (Awake, Core, Deep, REM, Asleep unspecified, In Bed) |
-  | `sleep_analysis` summarized: per-day totals | Stored as daily sleep totals only, with a warning in the report that stages need the unsummarized setting |
-  | `blood_glucose` with `mealTime`, `insulin_delivery` with `reason`, `handwashing` and `toothbrushing` with `value` | Quantity samples with the extra field in metadata |
+  | `qty`, `date`, optional `start`, `end` and `source` | Quantity sample (FR-7 and FR-9 give its interval and source) |
+  | `heart_rate`: `Min`, `Avg`, `Max` | Summarized: pre-aggregated point of value `Avg`, with min and max. Unsummarized: a raw sample of value `Avg` when `Min`, `Avg` and `Max` are equal, a pre-aggregated point on its source otherwise. A point without `Avg` is invalid |
+  | `blood_pressure`: `systolic`, `diastolic` | Two samples (`blood_pressure_systolic`, `blood_pressure_diastolic`) of the same interval |
+  | `sleep_analysis` unsummarized: `value` with `start` and `end`, or `startDate` and `endDate` | `sleep_analysis` category sample over that interval, of the value mapped by FR-5: `Awake` to `awake`, `In Bed` to `in_bed`, `Core` to `asleep_core`, `Deep` to `asleep_deep`, `REM` to `asleep_rem`, `Asleep` and `Unspecified` to `asleep_unspecified` |
+  | `sleep_analysis` summarized: `totalSleep`, `asleep`, `core`, `deep`, `rem`, `awake`, `inBed` in hours, `sleepStart`, `sleepEnd`, `inBedStart`, `inBedEnd` | Not stored: counted as `unsupported` under `sleep_analysis`, with a sample error message that tells to turn Summarize Data off in the sleep automation |
+  | `blood_glucose` with `mealTime`, `insulin_delivery` with `reason`, `handwashing` and `toothbrushing` with `value` | Quantity samples with the extra field in metadata, under its name in the payload |
 
-- **FR-7**: Summarized data: when the app summarizes metrics, each point represents a time bucket (minute, hour, day...) taken from `automation-aggregation`. The adapter sets the end of the interval from that grouping. Points are attached to a per-user synthetic source "Health Auto Export (summarized)" of kind `aggregated`, because HealthKit already deduplicated them across devices. The original `source` string is kept in metadata.
-- **FR-8**: Summarized points are upserted on `(user, type, synthetic source, start, end)`: a bucket sent again with a new value (for example the current hour, resent at the next sync) replaces the previous value.
-- **FR-9**: Unsummarized points use the regular natural key and the source given in `source`. When `source` is missing (possible on iOS 27 and later for cumulative and heart rate data), they are attached to a per-user source "Unknown (Health Auto Export)".
-- **FR-10**: Workouts (version 2): `id`, `name`, `start`, `end`, `duration`, `location`, `isIndoor`, `distance`, `activeEnergyBurned`, `totalEnergy`, `intensity`, `elevationUp`, `elevationDown`, `temperature`, `humidity`, speed and heart rate summaries, `metadata`. Workouts are idempotent on `(user, origin, id)`, see [Deduplication and source priority](data-deduplication-and-source-priority.md) FR-1.
-- **FR-11**: Workout time series: `heartRateData` and `heartRateRecovery` items are stored as heart rate samples (pre-aggregated per grouping) on the workout's source. `stepCount` and other arrays are stored as samples of their types. `route` points (`latitude`, `longitude`, `altitude`, `speed`, `course`, accuracies, `timestamp`) become the workout route.
-- **FR-12**: Symptoms, cycle tracking and heart rate notifications are stored as category samples of their catalog types.
-- **FR-13**: Each user has a "last successful sync" timestamp per automation (by `automation-id`). The [Notifications](notifications.md) feature uses it for the "sync stale" event.
-- **FR-14**: The setup guide in the app recommends these automations, all with format JSON, export version 2, date range "Since Last Sync", batch requests on, and the `Authorization: Bearer <token>` header:
+  - Sleep is read by the shape of its points, whatever `automation-aggregation` says: the summarized shape gives no time to any stage, so stored segments would be invented, and would meet the XML sleep of the same night on the [Sleep page](page-sleep.md).
+  - A point of another shape, such as `sexual_activity` with its counts per protection, is invalid, with a sample error message that names the metric.
+- **FR-7**: Summarized data: a request is summarized when `automation-aggregation`, whatever its case, names a grouping of this table. `Default`, which every workouts automation sends whatever its time grouping, and a missing header make it unsummarized (FR-9). Another value fails the import without retry, with a sample error message that names it, since storing an interval of the wrong length on the summarized source would count it next to the raw samples of the same hours.
+
+  | `automation-aggregation` | Length of a point |
+  |---|---|
+  | `Seconds` | 1 second |
+  | `Minutes` | 1 minute |
+  | `Hours` | 1 hour |
+  | `Days` | 1 calendar day in the time zone of the user, a day point being dated at local midnight |
+  | `Weeks` | 7 calendar days, as `Days` |
+  | `Months` | 1 calendar month, as `Days` |
+  | `Years` | 1 calendar year, as `Days` |
+
+  - A point takes its `start` and `end` when it has both, and otherwise the interval from `date` of the length of the grouping.
+  - Points of a summarized request are pre-aggregated, attached to the per-user synthetic source "Health Auto Export (summarized)" of kind `aggregated`, because HealthKit already deduplicated them across devices. The `source` string of the point, such as `Apple Watch`, is kept in its metadata as `{"source": "..."}`.
+  - Sleep and the sections of FR-12 are read by the shape of their items, whatever the header.
+- **FR-8**: Summarized points are upserted on `(user, type, synthetic source, start, end)`: a bucket sent again with a new value (for example the current hour, resent at the next sync) replaces the previous value, min and max ([Deduplication and source priority](data-deduplication-and-source-priority.md) FR-1).
+- **FR-9**: Unsummarized points take their `start` and `end` when they have both, and otherwise `date` as an instant, the regular natural key and the source given in `source`.
+  - A record without source, possible on iOS 27 and later for cumulative and heart rate data, and always for a cycle tracking item, is attached to the per-user source "Unknown (Health Auto Export)", whose kind is detected as for any source ([Deduplication and source priority](data-deduplication-and-source-priority.md) FR-2).
+  - A `source` string is the name of the source, without device model. A `source` object, as workouts and heart rate notifications carry, gives its `name` as the name and its `identifier` as the bundle id.
+- **FR-10**: Workouts (version 2) map to the stored workout of [Storage and aggregates](data-storage-and-aggregates.md) FR-4:
+
+  | Field | Stored as |
+  |---|---|
+  | `id` | External id: workouts are idempotent on `(user, origin, id)`, see [Deduplication and source priority](data-deduplication-and-source-priority.md) FR-1 |
+  | `name` | Activity type, through the `hae` names of the activity type catalog (FR-5). An unlisted name is stored as `other` with a warning, as storage FR-4 does |
+  | `start`, `end`, `duration` | Start, end, duration in seconds |
+  | `source` | Source, as in FR-9 |
+  | `location` | Location type: `Indoor`, `Outdoor`, `Pool` and `Open Water` to `indoor`, `outdoor`, `pool` and `open_water`, anything else to `unknown` |
+  | `isIndoor` | Indoor flag |
+  | `distance`, `activeEnergyBurned`, `totalEnergy`, `elevationUp`, `elevationDown` | Distance, active energy, total energy, elevation gain and loss, converted by the pipeline (FR-2 stage 2) |
+  | `heartRate.avg` and `heartRate.max`, or else `avgHeartRate` and `maxHeartRate` | Average and max heart rate |
+  | `temperature`, `humidity`, `intensity` | The metadata entries `HKWeatherTemperature`, `HKWeatherHumidity` and `HKAverageMETs` that an XML workout has, each a string of its quantity and unit, as the XML export writes them |
+  | `metadata` | The other entries of its metadata |
+
+  The other fields of the help center (speeds, cadences, swimming fields, effort scores, `splits`) are left out. `events`, `segments` and `laps`, whose shape nothing establishes, are left out too, and the workout stores no events.
+- **FR-11**: Workout time series:
+  - an array of a discrete type becomes pre-aggregated points of that type on the source of the workout, each an instant at its `date`, with `Min`, `Avg` and `Max` for heart rate items and the value of `qty` for the others: `heartRateData` and `heartRateRecovery` as `heart_rate`, `cyclingCadence`, `cyclingPower` and `cyclingSpeed`. They are instants because the header of a workouts automation never names the grouping of its series. An hourly metrics automation leaves the minute heart rate of a workout nowhere else,
+  - an array of a cumulative type is not stored and counted nowhere: `stepCount`, `activeEnergy`, `basalEnergy`, `walkingAndRunningDistance`, `cyclingDistance`, `swimDistance`, `swimStroke`. They are the HealthKit samples that the metrics automation and the XML import bring, on the same source, since a name without device model matches the XML source of that name ([Deduplication and source priority](data-deduplication-and-source-priority.md) FR-2). The value of a raw sample is in its natural key (dedup FR-1), so a reading converted from another unit would be a new sample, counted twice in the hours of the workout,
+  - `route` points (`latitude`, `longitude`, `altitude`, `speed`, `course`, `horizontalAccuracy`, `verticalAccuracy`, `timestamp`) become the workout route.
+- **FR-12**: Symptoms, cycle tracking and heart rate notifications are stored as category samples of their catalog types, through the `hae` names of FR-5:
+  - a symptom (`name`, `severity`, `start`, `end`, `cycleStart`, `userEntered`, `source`) is a sample of the type of its `name`, of the value of its `severity`, from `start` to `end`, with the metadata entry `HKMenstrualCycleStart` of value `1` when `cycleStart` is true,
+  - a cycle tracking item (`name`, `value`, `start`, `end`, `isCycleStart`) is a sample of the type of its `name`, of the value of its `value`, an empty value standing for the only value of its type, with `HKMenstrualCycleStart` when `isCycleStart` is true. It has no source (FR-9),
+  - a heart rate notification (`heartNotification`, `start`, `end`, `threshold`, `source`, `heartRateData`) is a sample of the event type of its `heartNotification`, from `start` to `end`, with `threshold` in its metadata. Its `heartRateData`, dated in Unix epoch seconds, is not stored, since the heart rate metric brings those readings,
+  - each item of `ecg`, `medications` and `stateOfMind` is counted as `unsupported` under the identifier that [Storage and aggregates](data-storage-and-aggregates.md) FR-1 lists for it, `HKDataTypeIdentifierElectrocardiogram`, `HKMedicationDoseEventTypeIdentifierMedicationDoseEvent` and `HKDataTypeIdentifierStateOfMind`, as an XML import counts them.
+- **FR-13**: Each user has the freshness of each automation, by `automation-id`, in `hae_automations` (Data and API notes):
+  - the transaction that creates the import of a request with an `automation-id` creates or updates its row, with the name of the request and `lastRequestAt`. The transaction that completes its import sets `lastCompletedAt`, and `lastDataAt` when the import received at least one record. A request without `automation-id` updates no row,
+  - `lastDataAt` is apart from `lastCompletedAt` because a locked iPhone sends empty payloads that complete, while an automation of rare events completes without data and is not stale. The `sync.stale` event of [Notifications](notifications.md) reads `lastDataAt`,
+  - a user can forget an automation removed from the app, so that it stops looking stale. A later request of that automation creates its row again.
+- **FR-14**: The setup guide, `docs/guides/health-auto-export.md`, which the "Connect Health Auto Export" wizard follows, recommends these automations, all with the REST API destination, Export Format JSON, Export Version 2, Date Range "Since Last Sync", Batch Requests on, and the header `Authorization: Bearer <token>`. It names the settings as the app does:
 
   | Automation | Data | Settings | Cadence |
   |---|---|---|---|
-  | Verve metrics | Health Metrics, all except sleep analysis | Summarize data on, grouped by hour | Every hour |
-  | Verve sleep | Health Metrics, sleep analysis only | Summarize data off | Daily, mid-morning |
-  | Verve workouts | Workouts, with route and heart rate data | Heart rate grouped by minute | Every few hours |
+  | Verve metrics | Health Metrics, all except sleep analysis | Summarize Data on, Time Grouping hours | Every hour |
+  | Verve sleep | Health Metrics, sleep analysis only | Summarize Data off | Daily, mid-morning |
+  | Verve workouts | Workouts, with route data and workout metrics | Workout Metrics time grouping minutes | Every few hours |
   | Verve events | Symptoms, cycle tracking, heart rate notifications | Default | Daily |
 
-- **FR-15**: The guide explains trade-offs: hourly grouping keeps payloads small but limits intraday resolution; minute grouping for heart rate gives finer charts with larger payloads.
+- **FR-15**: The guide explains trade-offs: hourly grouping keeps payloads small but limits intraday resolution; minute grouping for workout metrics gives finer workout charts with larger payloads; summarized sleep is not stored (FR-6).
 
 ## UX notes
 
 - "Connect Health Auto Export" wizard: create token, show URL and header, show the recommended automations, then wait for the first request and confirm "First data received".
-- Sync status widget in settings and on the Today page (see [Today page](page-today.md)): last sync per automation, with warning colors.
+- Sync status widget in settings and on the Today page (see [Today page](page-today.md)): last data per automation, with warning colors.
+- The imports page ([Ingestion pipeline](ingestion-pipeline.md), UX notes) shows the automation name of a Health Auto Export import as its client, and shows consecutive imports of one `sessionId` as one row with the sum of their counters, which expands to each import.
 
 ## Data and API notes
 
-- Catalog mapping table between Health Auto Export metric names and HealthKit identifiers, covered by tests with fixture payloads.
-- Units are taken from the payload (`units`) because the app lets users choose unit preferences.
+- Types and activity types: the `hae` names of `internal/catalog/catalog.yaml` and `internal/catalog/activities.yaml` (FR-5), covered by tests with the fixture payloads.
+- Units: the `units` of the payload, since the app lets users choose unit preferences, matched against the [Units table](../architecture.md#units) as for any origin. Before the pipeline, the adapter translates the strings of the app that HealthKit writes otherwise: `bpm` to `count/min`, `mph` to `mi/hr` and `kmph` to `km/hr`. A `%` value is a percent, from 0 to 100, divided by 100 before the pipeline, since HealthKit and the pipeline write percentages as fractions. An unknown unit is invalid, as for any origin.
+- `hae_automations`: user (`ON DELETE CASCADE`), automation id as received, name, `last_request_at`, `last_completed_at`, `last_data_at`, with the primary key `(user_id, automation_id)`. Account deletion removes the rows with the user.
+- Endpoints:
+  - `GET /api/v1/ingest/health-auto-export/automations` lists the automations of the user, newest request first, for a session or a token with the `read` scope. An automation has `id`, `name`, `lastRequestAt`, and `lastCompletedAt` and `lastDataAt`, each left out until set.
+  - `DELETE /api/v1/ingest/health-auto-export/automations/{id}` forgets an automation, for a session, and answers `204`. An id that the user does not have answers 404 `not_found`.
+- Job kind `import.hae`, with the payload and the serial key of every import job ([Ingestion pipeline](ingestion-pipeline.md), Data and API notes).
+- Fixtures: synthetic payloads in `internal/ingest/healthautoexport/testdata`, written from the help center and the sources below: summarized and unsummarized metrics, unsummarized and summarized sleep, workouts with routes and series, events, a batched run of several requests, and a version 1 workout.
+
+### Sources of the format
+
+No request of the app is captured for Verve. Beyond the [help center](https://help.healthyapps.dev/en/health-auto-export/export-format), the facts come from open source receivers of the app, as of 2026-12:
+
+- [zdrowskit `src/http_ingest.py`](https://github.com/Alchemication/zdrowskit/blob/main/src/http_ingest.py), written against app version 20261023.1: `automation-aggregation` is `Hours` or `Days` for a metrics automation, and `Default` for every workouts automation whatever its Minutes or Seconds setting. `automation-id` and `session-id` are UUIDs, and `automation-period` is always sent. A day grouping dates its points at local midnight. Its unit table accepts `bpm`, `mph` and `kmph`, and stores percentages as percents.
+- [amide `app/health/parse.py`](https://github.com/Xsatc77/amide/blob/main/app/health/parse.py) matches the grouping values whatever their case.
+- [mattppal/tools samples](https://github.com/mattppal/tools/tree/main/tools/activity/samples): an unsummarized sleep point carries `start`, `end`, `startDate` and `endDate` with the same times. A workout carries `source` as `{"name": "...", "identifier": "com.apple.health.<uuid>"}`, both `heartRate` and `avgHeartRate` and `maxHeartRate`, and route points with the fields of the help center.
+- [bem-estar fixture](https://github.com/luiz-izidoro/bem-estar/blob/main/tests/fixtures/hae_v2_sample.json): `heart_rate` in `bpm`.
+
+Not established: whether the requests of one batched run share `session-id`, the keys of an unsummarized `heart_rate` or `step_count` point, whether the app writes percentages as percents for every metric, and the shape of workout `events`, `segments` and `laps`. The percent rule is the only one of these that stores data on a guess: the first real payload confirms it.
 
 ## Edge cases
 
-- iPhone locked when the automation runs: HealthKit is unavailable and the app sends nothing or an empty payload. "Since Last Sync" fills the gap on the next run.
+- iPhone locked when the automation runs: HealthKit is unavailable and the app sends nothing or an empty payload, whose import completes without data and leaves `lastDataAt` as it was (FR-13). "Since Last Sync" fills the gap on the next run.
 - Payloads of several hundred megabytes after a long gap: streamed to disk, then processed.
-- The same data received summarized (Health Auto Export) and raw (XML import) for the same hours: handled by per-bucket source selection, no double counting.
+- The same data received summarized (Health Auto Export) and raw (XML import) for the same hours: handled by per-bucket source selection, the `aggregated` source winning by default, no double counting.
+- The same workout through an XML import and Health Auto Export: two workouts of the same source, flagged as duplicates ([Deduplication and source priority](data-deduplication-and-source-priority.md) FR-11).
 - Duplicate deliveries by the app's retries: absorbed by idempotency.
-- Version 1 payload (detected by `lat`/`lon` route fields or `activeEnergy` in workouts): rejected with `422` and a message explaining how to switch to version 2.
+- Version 1 payload: the request answers `202`, and the import fails at its first version 1 workout with a message explaining how to switch to version 2 (FR-2).
+- A new grouping of the app, a new metric name or a new unit: the import fails or counts the records as unsupported or invalid, with a message that names what it met, until Verve learns it (FR-5, FR-7).
 
 ## Acceptance criteria
 
 - [ ] Fixture payloads (summarized, unsummarized, workouts with routes, batched) import correctly.
 - [ ] Resending a summarized hour with a larger value updates it instead of duplicating it.
 - [ ] The endpoint responds in under 2 seconds for a 100 MB payload on a Raspberry Pi 4 (processing continues asynchronously).
-- [ ] Combining an XML import and Health Auto Export data for the same period does not double count steps.
+- [ ] Combining an XML import and Health Auto Export data for the same period does not double count steps or workouts.
+- [ ] A version 1 payload, a CSV body and an unknown grouping each fail with a message that tells what to change in the automation.
 
 ## Future ideas
 
 - Support for `stateOfMind` and `medications` sections.
+- Support for summarized sleep, as night totals without stages.
 - Automatic detection of a misconfigured automation (for example summarized sleep) with a suggestion in the UI.

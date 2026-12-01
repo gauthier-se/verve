@@ -52,7 +52,7 @@ Nights are assembled from sleep analysis samples, attributed to the wake-up date
 
 ## Edge cases
 
-- Health Auto Export configured with summarized sleep: nights have totals but no hypnogram, and the page shows a hint to switch the automation to unsummarized sleep.
+- Health Auto Export configured with summarized sleep: summarized sleep is not stored ([Health Auto Export endpoint](ingestion-health-auto-export.md) FR-6), so no night comes from it, and the import report tells to switch the automation to unsummarized sleep.
 - Shift workers sleeping during the day: the sleep window preference handles it.
 - Daylight saving time nights of 7 or 9 clock hours: durations computed in real elapsed time.
 - Overlapping stage samples from the same source: the later sample wins for the overlapping interval.
