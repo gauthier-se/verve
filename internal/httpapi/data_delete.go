@@ -50,9 +50,10 @@ func (s ScopeFields) Validate() []error {
 	return errs
 }
 
-// scopeOf returns the scope of s, a valid scope, its type found by key in repos and its bounds in UTC
-// at the millisecond precision of stored times. An unknown type key answers 404. The source is
-// checked by deletion.CheckScope, in the transaction of the change.
+// scopeOf returns the scope of s, a scope that Validate passes, its type found by key in repos and its
+// bounds in UTC at the millisecond precision of stored times. An unknown type key answers 404, and a
+// range that its millisecond precision empties 422, as Validate answers a to that is not after from.
+// The source is checked by deletion.CheckScope, in the transaction of the change.
 func scopeOf(ctx context.Context, repos store.Repositories, s ScopeFields) (store.Scope, error) {
 	scope := store.Scope{SourceID: s.SourceID, From: storedTime(s.From), To: storedTime(s.To)}
 
@@ -67,6 +68,12 @@ func scopeOf(ctx context.Context, repos store.Repositories, s ScopeFields) (stor
 		}
 
 		scope.TypeID = metricType.ID
+	}
+
+	if !scope.Valid() {
+		return store.Scope{}, huma.NewError(http.StatusUnprocessableEntity, "", &huma.ErrorDetail{
+			Message: "expected a time after from, at the millisecond", Location: "body.to", Value: s.To,
+		})
 	}
 
 	return scope, nil
@@ -118,8 +125,7 @@ func (in *dataDeletionInput) Resolve(huma.Context) []error {
 	}
 }
 
-// target returns the target of the body of in, its scope resolved in repos. A range that its
-// millisecond precision empties answers 422, as Resolve answers a to that is not after from.
+// target returns the target of the body of in, its scope resolved in repos by scopeOf.
 func (in *dataDeletionInput) target(ctx context.Context, repos store.Repositories) (deletion.Target, error) {
 	if !in.Body.IsSet() {
 		return deletion.Target{SampleIDs: in.Body.SampleIDs, WorkoutIDs: in.Body.WorkoutIDs}, nil
@@ -130,14 +136,7 @@ func (in *dataDeletionInput) target(ctx context.Context, repos store.Repositorie
 		return deletion.Target{}, err
 	}
 
-	target := deletion.Target{Scope: scope}
-	if !target.Valid() {
-		return deletion.Target{}, huma.NewError(http.StatusUnprocessableEntity, "", &huma.ErrorDetail{
-			Message: "expected a time after from, at the millisecond", Location: "body.to", Value: in.Body.To,
-		})
-	}
-
-	return target, nil
+	return deletion.Target{Scope: scope}, nil
 }
 
 // DeletionCounts is what a deletion removed, or what its scope matched.
@@ -269,11 +268,14 @@ func registerDataDeletion(api huma.API, deps APIDeps, deleter *deletion.Deleter)
 	})
 }
 
-// deletionError returns the problem of err, an error of a deletion or of its preview of a target
-// that the body validation passed: 409 merge_in_progress for a source in a merge, and 404 for a
-// source that the user does not have. Any other error is a server error.
+// deletionError returns the problem of err, an error of a deletion, of its preview or of the creation
+// of a rule, of a scope that the body validation passed: 409 merge_in_progress for a source in a
+// merge, 409 block_rule_exists for a rule equal to one that the user has, and 404 for a source that
+// the user does not have. Any other error is a server error.
 func deletionError(err error) error {
 	switch {
+	case errors.Is(err, deletion.ErrRuleExists):
+		return codedProblem(http.StatusConflict, deletion.ErrRuleExists)
 	case errors.Is(err, ingest.ErrMergeInProgress):
 		return codedProblem(http.StatusConflict, ingest.ErrMergeInProgress)
 	case errors.Is(err, store.ErrNotFound):

@@ -3,8 +3,8 @@
 import { type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { acceptInvitation, cancelImport, changePassword, createAdminBackup, createFirstAdmin, createInvitation, createPasswordResetLink, createToken, createUpload, deleteAccount, deleteData, deleteUpload, deleteUser, downloadAdminBackup, getCurrentUser, getImport, getMeta, getMetricSeries, getMetricSources, getPreferences, getSetupStatus, inspectInvitation, listAccountAuditEvents, listAdminAuditEvents, listAdminBackups, listAdminJobs, listAdminUsers, listImports, listMetrics, listMetricSamples, listSessions, listSources, listTokens, login, logout, mergeSources, type Options, previewDataDeletion, pushNative, resetPassword, revokeOtherSessions, revokeSession, revokeToken, setMetricSources, setUserRole, setUserStatus, updatePreferences, updateSource, writeUpload } from '../sdk.gen';
-import type { AcceptInvitationData, AcceptInvitationError, AcceptInvitationResponse, CancelImportData, CancelImportError, CancelImportResponse, ChangePasswordData, ChangePasswordError, ChangePasswordResponse, CreateAdminBackupData, CreateAdminBackupError, CreateAdminBackupResponse, CreateFirstAdminData, CreateFirstAdminError, CreateFirstAdminResponse, CreateInvitationData, CreateInvitationError, CreateInvitationResponse, CreatePasswordResetLinkData, CreatePasswordResetLinkError, CreatePasswordResetLinkResponse, CreateTokenData, CreateTokenError, CreateTokenResponse, CreateUploadData, CreateUploadError, DeleteAccountData, DeleteAccountError, DeleteDataData, DeleteDataError, DeleteDataResponse, DeleteUploadData, DeleteUploadError, DeleteUploadResponse, DeleteUserData, DeleteUserError, DeleteUserResponse, DownloadAdminBackupData, DownloadAdminBackupError, DownloadAdminBackupResponse, GetCurrentUserData, GetCurrentUserError, GetCurrentUserResponse, GetImportData, GetImportError, GetImportResponse, GetMetaData, GetMetaError, GetMetaResponse, GetMetricSeriesData, GetMetricSeriesError, GetMetricSeriesResponse, GetMetricSourcesData, GetMetricSourcesError, GetMetricSourcesResponse, GetPreferencesData, GetPreferencesError, GetPreferencesResponse, GetSetupStatusData, GetSetupStatusError, GetSetupStatusResponse, InspectInvitationData, InspectInvitationError, InspectInvitationResponse, ListAccountAuditEventsData, ListAccountAuditEventsError, ListAccountAuditEventsResponse, ListAdminAuditEventsData, ListAdminAuditEventsError, ListAdminAuditEventsResponse, ListAdminBackupsData, ListAdminBackupsError, ListAdminBackupsResponse, ListAdminJobsData, ListAdminJobsError, ListAdminJobsResponse, ListAdminUsersData, ListAdminUsersError, ListAdminUsersResponse, ListImportsData, ListImportsError, ListImportsResponse, ListMetricSamplesData, ListMetricSamplesError, ListMetricSamplesResponse, ListMetricsData, ListMetricsError, ListMetricsResponse, ListSessionsData, ListSessionsError, ListSessionsResponse, ListSourcesData, ListSourcesError, ListSourcesResponse, ListTokensData, ListTokensError, ListTokensResponse, LoginData, LoginError, LoginResponse, LogoutData, LogoutError, LogoutResponse, MergeSourcesData, MergeSourcesError, PreviewDataDeletionData, PreviewDataDeletionError, PreviewDataDeletionResponse, PushNativeData, PushNativeError, PushNativeResponse, ResetPasswordData, ResetPasswordError, ResetPasswordResponse, RevokeOtherSessionsData, RevokeOtherSessionsError, RevokeOtherSessionsResponse, RevokeSessionData, RevokeSessionError, RevokeSessionResponse, RevokeTokenData, RevokeTokenError, RevokeTokenResponse, SetMetricSourcesData, SetMetricSourcesError, SetMetricSourcesResponse, SetUserRoleData, SetUserRoleError, SetUserRoleResponse, SetUserStatusData, SetUserStatusError, SetUserStatusResponse, UpdatePreferencesData, UpdatePreferencesError, UpdatePreferencesResponse, UpdateSourceData, UpdateSourceError, UpdateSourceResponse, WriteUploadData, WriteUploadError, WriteUploadResponse } from '../types.gen';
+import { acceptInvitation, cancelImport, changePassword, createAdminBackup, createBlockRule, createFirstAdmin, createInvitation, createPasswordResetLink, createToken, createUpload, deleteAccount, deleteData, deleteUpload, deleteUser, downloadAdminBackup, getCurrentUser, getImport, getMeta, getMetricSeries, getMetricSources, getPreferences, getSetupStatus, inspectInvitation, listAccountAuditEvents, listAdminAuditEvents, listAdminBackups, listAdminJobs, listAdminUsers, listBlockRules, listImports, listMetrics, listMetricSamples, listSessions, listSources, listTokens, login, logout, mergeSources, type Options, previewDataDeletion, pushNative, resetPassword, revokeOtherSessions, revokeSession, revokeToken, setMetricSources, setUserRole, setUserStatus, updatePreferences, updateSource, writeUpload } from '../sdk.gen';
+import type { AcceptInvitationData, AcceptInvitationError, AcceptInvitationResponse, CancelImportData, CancelImportError, CancelImportResponse, ChangePasswordData, ChangePasswordError, ChangePasswordResponse, CreateAdminBackupData, CreateAdminBackupError, CreateAdminBackupResponse, CreateBlockRuleData, CreateBlockRuleError, CreateBlockRuleResponse, CreateFirstAdminData, CreateFirstAdminError, CreateFirstAdminResponse, CreateInvitationData, CreateInvitationError, CreateInvitationResponse, CreatePasswordResetLinkData, CreatePasswordResetLinkError, CreatePasswordResetLinkResponse, CreateTokenData, CreateTokenError, CreateTokenResponse, CreateUploadData, CreateUploadError, DeleteAccountData, DeleteAccountError, DeleteDataData, DeleteDataError, DeleteDataResponse, DeleteUploadData, DeleteUploadError, DeleteUploadResponse, DeleteUserData, DeleteUserError, DeleteUserResponse, DownloadAdminBackupData, DownloadAdminBackupError, DownloadAdminBackupResponse, GetCurrentUserData, GetCurrentUserError, GetCurrentUserResponse, GetImportData, GetImportError, GetImportResponse, GetMetaData, GetMetaError, GetMetaResponse, GetMetricSeriesData, GetMetricSeriesError, GetMetricSeriesResponse, GetMetricSourcesData, GetMetricSourcesError, GetMetricSourcesResponse, GetPreferencesData, GetPreferencesError, GetPreferencesResponse, GetSetupStatusData, GetSetupStatusError, GetSetupStatusResponse, InspectInvitationData, InspectInvitationError, InspectInvitationResponse, ListAccountAuditEventsData, ListAccountAuditEventsError, ListAccountAuditEventsResponse, ListAdminAuditEventsData, ListAdminAuditEventsError, ListAdminAuditEventsResponse, ListAdminBackupsData, ListAdminBackupsError, ListAdminBackupsResponse, ListAdminJobsData, ListAdminJobsError, ListAdminJobsResponse, ListAdminUsersData, ListAdminUsersError, ListAdminUsersResponse, ListBlockRulesData, ListBlockRulesError, ListBlockRulesResponse, ListImportsData, ListImportsError, ListImportsResponse, ListMetricSamplesData, ListMetricSamplesError, ListMetricSamplesResponse, ListMetricsData, ListMetricsError, ListMetricsResponse, ListSessionsData, ListSessionsError, ListSessionsResponse, ListSourcesData, ListSourcesError, ListSourcesResponse, ListTokensData, ListTokensError, ListTokensResponse, LoginData, LoginError, LoginResponse, LogoutData, LogoutError, LogoutResponse, MergeSourcesData, MergeSourcesError, PreviewDataDeletionData, PreviewDataDeletionError, PreviewDataDeletionResponse, PushNativeData, PushNativeError, PushNativeResponse, ResetPasswordData, ResetPasswordError, ResetPasswordResponse, RevokeOtherSessionsData, RevokeOtherSessionsError, RevokeOtherSessionsResponse, RevokeSessionData, RevokeSessionError, RevokeSessionResponse, RevokeTokenData, RevokeTokenError, RevokeTokenResponse, SetMetricSourcesData, SetMetricSourcesError, SetMetricSourcesResponse, SetUserRoleData, SetUserRoleError, SetUserRoleResponse, SetUserStatusData, SetUserStatusError, SetUserStatusResponse, UpdatePreferencesData, UpdatePreferencesError, UpdatePreferencesResponse, UpdateSourceData, UpdateSourceError, UpdateSourceResponse, WriteUploadData, WriteUploadError, WriteUploadResponse } from '../types.gen';
 
 /**
  * Delete the account of the current user
@@ -680,6 +680,77 @@ export const getCurrentUserOptions = (options?: Options<GetCurrentUserData>) => 
     },
     queryKey: getCurrentUserQueryKey(options)
 });
+
+export const listBlockRulesQueryKey = (options?: Options<ListBlockRulesData>) => createQueryKey('listBlockRules', options);
+
+/**
+ * List the block rules
+ *
+ * Returns the block rules of the current user, newest first by creation, with the number of records that each dropped from imports since its creation. A record rule comes from a deletion of records, one per record removed.
+ */
+export const listBlockRulesOptions = (options?: Options<ListBlockRulesData>) => queryOptions<ListBlockRulesResponse, ListBlockRulesError, ListBlockRulesResponse, ReturnType<typeof listBlockRulesQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listBlockRules({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listBlockRulesQueryKey(options)
+});
+
+export const listBlockRulesInfiniteQueryKey = (options?: Options<ListBlockRulesData>): QueryKey<Options<ListBlockRulesData>> => createQueryKey('listBlockRules', options, true);
+
+/**
+ * List the block rules
+ *
+ * Returns the block rules of the current user, newest first by creation, with the number of records that each dropped from imports since its creation. A record rule comes from a deletion of records, one per record removed.
+ */
+export const listBlockRulesInfiniteOptions = (options?: Options<ListBlockRulesData>) => {
+    const opts = infiniteQueryOptions<ListBlockRulesResponse, ListBlockRulesError, InfiniteData<ListBlockRulesResponse>, QueryKey<Options<ListBlockRulesData>>, string | Pick<QueryKey<Options<ListBlockRulesData>>[0], 'body' | 'headers' | 'path' | 'query'>>(
+    // @ts-ignore
+    {
+        queryFn: async ({ pageParam, queryKey, signal }) => {
+            // @ts-ignore
+            const page: Pick<QueryKey<Options<ListBlockRulesData>>[0], 'body' | 'headers' | 'path' | 'query'> = typeof pageParam === 'object' ? pageParam : {
+                query: {
+                    cursor: pageParam
+                }
+            };
+            const params = createInfiniteParams(queryKey, page);
+            const { data } = await listBlockRules({
+                ...options,
+                ...params,
+                signal,
+                throwOnError: true
+            });
+            return data;
+        },
+        queryKey: listBlockRulesInfiniteQueryKey(options)
+    });
+    return opts as Omit<typeof opts, 'initialData'>;
+};
+
+/**
+ * Create a block rule
+ *
+ * Creates a rule that drops from future imports what a scope matches, a source, a type or both and a time range, and answers 201 with the rule, of origin `manual`. The scope is validated as one of POST /api/v1/data/delete, and a rule equal to one that the user has answers 409 `block_rule_exists`. A body larger than 4 KiB answers 413.
+ */
+export const createBlockRuleMutation = (options?: Partial<Options<CreateBlockRuleData>>): UseMutationOptions<CreateBlockRuleResponse, CreateBlockRuleError, Options<CreateBlockRuleData>> => {
+    const mutationOptions: UseMutationOptions<CreateBlockRuleResponse, CreateBlockRuleError, Options<CreateBlockRuleData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await createBlockRule({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
 
 /**
  * Delete data
