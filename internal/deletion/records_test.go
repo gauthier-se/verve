@@ -453,7 +453,7 @@ func TestDelete_RefusesAnInvalidTarget(t *testing.T) {
 	}{
 		{"Neither", deletion.Target{}},
 		{"Both", deletion.Target{SampleIDs: []int64{weight}, Scope: store.Scope{TypeID: env.weight.ID}}},
-		{"TooManyIDs", deletion.Target{SampleIDs: make([]int64, 4001), WorkoutIDs: make([]int64, 1000)}},
+		{"TooManyIDs", deletion.Target{SampleIDs: distinctIDs(weight, 4001), WorkoutIDs: distinctIDs(1, 1000)}},
 		{"RangeOnly", deletion.Target{Scope: store.Scope{From: day(0), To: day(1)}}},
 		{"ToNotAfterFrom", deletion.Target{Scope: store.Scope{TypeID: env.weight.ID, From: day(1), To: day(1)}}},
 	} {
@@ -463,4 +463,34 @@ func TestDelete_RefusesAnInvalidTarget(t *testing.T) {
 
 	require.Empty(t, env.rules(t))
 	require.Equal(t, []string{"steps app", "weight app 1", "weight app 2", "weight watch"}, env.sampleKeys(t, env.user))
+}
+
+// distinctIDs returns n ids from first on, each once.
+func distinctIDs(first int64, n int) []int64 {
+	ids := make([]int64, 0, n)
+	for i := range int64(n) {
+		ids = append(ids, first+i)
+	}
+
+	return ids
+}
+
+// Given 5,000 distinct ids, one of them listed again, then the deletion takes them: an id listed
+// twice counts once toward the limit, and a sample id and a workout id are different records.
+func TestDelete_RecordsCountAnIDListedTwiceOnceTowardTheLimit(t *testing.T) {
+	t.Parallel()
+
+	env := newDeletionEnv(t)
+	appRun := env.seed(t)
+
+	weight := env.sampleID(t, env.user, "weight app 1")
+	sampleIDs := append(distinctIDs(weight, 4000), weight)
+	workoutIDs := append(distinctIDs(appRun, 1000), appRun)
+
+	target := deletion.Target{SampleIDs: sampleIDs, WorkoutIDs: workoutIDs}
+	require.True(t, target.Valid())
+	require.Equal(t, deletion.Counts{Samples: 4, Workouts: 2}, env.mustDelete(t, target, false))
+
+	target.WorkoutIDs = append(target.WorkoutIDs, appRun+1000)
+	require.False(t, target.Valid(), "5,001 distinct ids")
 }

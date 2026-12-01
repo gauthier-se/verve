@@ -172,15 +172,15 @@ func (d dataDeleteTest) post(t *testing.T, path, body string) *httptest.Response
 	return accountRequest(t, d.handler, http.MethodPost, path, body, d.aliceCookie)
 }
 
-// ids returns ids as a JSON array.
-func ids(values ...int64) string {
+// jsonIDs returns values as a JSON array.
+func jsonIDs(values ...int64) string {
 	data, _ := json.Marshal(values)
 
 	return string(data)
 }
 
-// at returns t as RFC 3339.
-func at(t time.Time) string {
+// rfc3339 returns t as RFC 3339.
+func rfc3339(t time.Time) string {
 	return t.Format(time.RFC3339)
 }
 
@@ -195,7 +195,7 @@ func TestDataDelete_RecordsAreRemovedInTheRequestAndCounted(t *testing.T) {
 
 	first := d.aliceWeights[0]
 	body := fmt.Sprintf(`{"sampleIds":%s,"workoutIds":%s}`,
-		ids(first, first, d.bobWeight, d.bobWeight+1000), ids(d.aliceRun.ID, d.aliceRun.ID+1000))
+		jsonIDs(first, first, d.bobWeight, d.bobWeight+1000), jsonIDs(d.aliceRun.ID, d.aliceRun.ID+1000))
 
 	rec := d.post(t, dataDeletePath, body)
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
@@ -221,13 +221,35 @@ func TestDataDelete_RecordsAreRemovedInTheRequestAndCounted(t *testing.T) {
 	require.JSONEq(t, `{"samples":0,"workouts":0}`, rec.Body.String(), "removed ids are skipped")
 }
 
+// Given 5,001 listed ids, one of them twice, then the deletion takes them: an id listed twice counts
+// once toward the limit of 5,000.
+func TestDataDelete_RecordsCountAnIDListedTwiceOnce(t *testing.T) {
+	t.Parallel()
+
+	d := newDataDeleteTest(t)
+
+	listed := []int64{d.aliceWeights[0]}
+	for i := range int64(4999) {
+		listed = append(listed, d.aliceRun.ID+1000+i)
+	}
+
+	listed = append(listed, d.aliceWeights[0])
+
+	for _, path := range []string{dataPreviewPath, dataDeletePath} {
+		rec := d.post(t, path, fmt.Sprintf(`{"sampleIds":%s}`, jsonIDs(listed...)))
+		require.Equal(t, http.StatusOK, rec.Code, path+": "+rec.Body.String())
+	}
+
+	require.Equal(t, d.aliceWeights[1:], d.weightIDs(t, d.alice))
+}
+
 // Given a deletion of records with block false, then no rule is created.
 func TestDataDelete_RecordsWithoutBlockCreateNoRule(t *testing.T) {
 	t.Parallel()
 
 	d := newDataDeleteTest(t)
 
-	rec := d.post(t, dataDeletePath, fmt.Sprintf(`{"sampleIds":%s,"block":false}`, ids(d.aliceWeights[0])))
+	rec := d.post(t, dataDeletePath, fmt.Sprintf(`{"sampleIds":%s,"block":false}`, jsonIDs(d.aliceWeights[0])))
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 	require.JSONEq(t, `{"samples":1,"workouts":0}`, rec.Body.String())
 	require.Empty(t, d.rules(t))
@@ -241,7 +263,7 @@ func TestDataDelete_ScopeQueuesItsJobAndAnswers202WithWhatItMatched(t *testing.T
 	d := newDataDeleteTest(t)
 
 	body := fmt.Sprintf(`{"sourceId":%d,"type":"body_mass","from":%q,"to":%q}`,
-		d.aliceSource.ID, at(deleteHour.Add(time.Hour)), at(deleteHour.Add(3*time.Hour)))
+		d.aliceSource.ID, rfc3339(deleteHour.Add(time.Hour)), rfc3339(deleteHour.Add(3*time.Hour)))
 
 	rec := d.post(t, dataDeletePath, body)
 	require.Equal(t, http.StatusAccepted, rec.Code, rec.Body.String())
@@ -256,7 +278,7 @@ func TestDataDelete_ScopeQueuesItsJobAndAnswers202WithWhatItMatched(t *testing.T
 	jobs := d.deletionJobs(t)
 	require.Len(t, jobs, 1)
 	require.JSONEq(t, fmt.Sprintf(`{"sourceId":%d,"typeId":%d,"from":%q,"to":%q}`, d.aliceSource.ID, d.weight.ID,
-		at(deleteHour.Add(time.Hour)), at(deleteHour.Add(3*time.Hour))), string(jobs[0].Payload))
+		rfc3339(deleteHour.Add(time.Hour)), rfc3339(deleteHour.Add(3*time.Hour))), string(jobs[0].Payload))
 
 	rec = d.post(t, dataDeletePath, fmt.Sprintf(`{"sourceId":%d}`, d.aliceSource.ID))
 	require.Equal(t, http.StatusAccepted, rec.Code, rec.Body.String())
@@ -273,7 +295,7 @@ func TestDataDeletePreview_AnswersTheCountsAndThePeriodAndChangesNothing(t *test
 	before := d.state(t)
 
 	period := func(start, end time.Time) string {
-		return fmt.Sprintf(`"period":{"start":%q,"end":%q}`, at(start), at(end))
+		return fmt.Sprintf(`"period":{"start":%q,"end":%q}`, rfc3339(start), rfc3339(end))
 	}
 
 	for _, tc := range []struct {
@@ -284,7 +306,7 @@ func TestDataDeletePreview_AnswersTheCountsAndThePeriodAndChangesNothing(t *test
 		{
 			name: "Records",
 			body: fmt.Sprintf(`{"sampleIds":%s,"workoutIds":%s,"block":true}`,
-				ids(d.aliceWeights[2], d.aliceWeights[2], d.bobWeight), ids(d.aliceRun.ID)),
+				jsonIDs(d.aliceWeights[2], d.aliceWeights[2], d.bobWeight), jsonIDs(d.aliceRun.ID)),
 			want: `{"samples":1,"workouts":1,` + period(deleteHour.Add(-time.Hour), deleteHour.Add(2*time.Hour+time.Minute)) + `}`,
 		},
 		{
@@ -294,17 +316,17 @@ func TestDataDeletePreview_AnswersTheCountsAndThePeriodAndChangesNothing(t *test
 		},
 		{
 			name: "TypeInARange",
-			body: fmt.Sprintf(`{"type":"body_mass","from":%q,"to":%q}`, at(deleteHour), at(deleteHour.Add(time.Hour))),
+			body: fmt.Sprintf(`{"type":"body_mass","from":%q,"to":%q}`, rfc3339(deleteHour), rfc3339(deleteHour.Add(time.Hour))),
 			want: `{"samples":1,"workouts":0,` + period(deleteHour, deleteHour.Add(time.Minute)) + `}`,
 		},
 		{
 			name: "Nothing",
-			body: fmt.Sprintf(`{"type":"body_mass","from":%q}`, at(deleteHour.Add(5*time.Hour))),
+			body: fmt.Sprintf(`{"type":"body_mass","from":%q}`, rfc3339(deleteHour.Add(5*time.Hour))),
 			want: `{"samples":0,"workouts":0}`,
 		},
 		{
 			name: "UnknownIDs",
-			body: fmt.Sprintf(`{"workoutIds":%s}`, ids(d.aliceRun.ID+1000)),
+			body: fmt.Sprintf(`{"workoutIds":%s}`, jsonIDs(d.aliceRun.ID+1000)),
 			want: `{"samples":0,"workouts":0}`,
 		},
 	} {
@@ -344,15 +366,16 @@ func TestDataDelete_RefusesAnInvalidBody(t *testing.T) {
 		status int
 		code   string
 	}{
-		{"IDsAndScope", fmt.Sprintf(`{"sampleIds":%s,"type":"body_mass"}`, ids(d.aliceWeights[0])), http.StatusUnprocessableEntity, "validation_failed"},
-		{"IDsAndRange", fmt.Sprintf(`{"workoutIds":%s,"from":%q}`, ids(d.aliceRun.ID), at(deleteHour)), http.StatusUnprocessableEntity, "validation_failed"},
+		{"IDsAndScope", fmt.Sprintf(`{"sampleIds":%s,"type":"body_mass"}`, jsonIDs(d.aliceWeights[0])), http.StatusUnprocessableEntity, "validation_failed"},
+		{"IDsAndRange", fmt.Sprintf(`{"workoutIds":%s,"from":%q}`, jsonIDs(d.aliceRun.ID), rfc3339(deleteHour)), http.StatusUnprocessableEntity, "validation_failed"},
 		{"Neither", `{"block":true}`, http.StatusUnprocessableEntity, "validation_failed"},
 		{"EmptyIDs", `{"sampleIds":[],"workoutIds":[]}`, http.StatusUnprocessableEntity, "validation_failed"},
-		{"TooManyIDs", fmt.Sprintf(`{"sampleIds":%s}`, ids(tooMany...)), http.StatusUnprocessableEntity, "validation_failed"},
-		{"TooManyIDsTogether", fmt.Sprintf(`{"sampleIds":%s,"workoutIds":%s}`, ids(tooMany[:4000]...), ids(tooMany[:1001]...)), http.StatusUnprocessableEntity, "validation_failed"},
-		{"RangeWithoutSourceAndType", fmt.Sprintf(`{"from":%q,"to":%q}`, at(deleteHour), at(deleteHour.Add(time.Hour))), http.StatusUnprocessableEntity, "validation_failed"},
-		{"ToEqualToFrom", fmt.Sprintf(`{"type":"body_mass","from":%q,"to":%q}`, at(deleteHour), at(deleteHour)), http.StatusUnprocessableEntity, "validation_failed"},
-		{"ToBeforeFrom", fmt.Sprintf(`{"sourceId":%d,"from":%q,"to":%q}`, d.aliceSource.ID, at(deleteHour), at(deleteHour.Add(-time.Hour))), http.StatusUnprocessableEntity, "validation_failed"},
+		{"TooManyIDs", fmt.Sprintf(`{"sampleIds":%s}`, jsonIDs(tooMany...)), http.StatusUnprocessableEntity, "validation_failed"},
+		{"TooManyIDsTogether", fmt.Sprintf(`{"sampleIds":%s,"workoutIds":%s}`, jsonIDs(tooMany[:4000]...), jsonIDs(tooMany[:1001]...)), http.StatusUnprocessableEntity, "validation_failed"},
+		{"RangeWithoutSourceAndType", fmt.Sprintf(`{"from":%q,"to":%q}`, rfc3339(deleteHour), rfc3339(deleteHour.Add(time.Hour))), http.StatusUnprocessableEntity, "validation_failed"},
+		{"ToEqualToFrom", fmt.Sprintf(`{"type":"body_mass","from":%q,"to":%q}`, rfc3339(deleteHour), rfc3339(deleteHour)), http.StatusUnprocessableEntity, "validation_failed"},
+		{"ToEqualToFromAtTheMillisecond", `{"type":"body_mass","from":"2026-11-10T07:00:00.0001Z","to":"2026-11-10T07:00:00.0009Z"}`, http.StatusUnprocessableEntity, "validation_failed"},
+		{"ToBeforeFrom", fmt.Sprintf(`{"sourceId":%d,"from":%q,"to":%q}`, d.aliceSource.ID, rfc3339(deleteHour), rfc3339(deleteHour.Add(-time.Hour))), http.StatusUnprocessableEntity, "validation_failed"},
 		{"UnknownType", `{"type":"no_such_type"}`, http.StatusNotFound, "not_found"},
 		{"SourceOfAnotherUser", fmt.Sprintf(`{"sourceId":%d}`, d.bobSource.ID), http.StatusNotFound, "not_found"},
 		{"UnknownSource", fmt.Sprintf(`{"sourceId":%d,"type":"body_mass"}`, d.bobSource.ID+1000), http.StatusNotFound, "not_found"},
@@ -378,7 +401,7 @@ func TestDataDelete_RequiresASessionAndTheCSRFChecks(t *testing.T) {
 
 	d := newDataDeleteTest(t)
 	token, _ := d.mustCreateToken(t, d.alice, time.Time{}, store.ScopeRead, store.ScopeIngest)
-	body := fmt.Sprintf(`{"sampleIds":%s}`, ids(d.aliceWeights[0]))
+	body := fmt.Sprintf(`{"sampleIds":%s}`, jsonIDs(d.aliceWeights[0]))
 	before := d.state(t)
 
 	for _, path := range []string{dataDeletePath, dataPreviewPath} {
@@ -418,11 +441,11 @@ func TestDataDelete_RecordsDataDeletedWithTheClientOfTheRequest(t *testing.T) {
 	rec := d.post(t, dataPreviewPath, fmt.Sprintf(`{"sourceId":%d}`, d.aliceSource.ID))
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 
-	rec = d.post(t, dataDeletePath, fmt.Sprintf(`{"sampleIds":%s,"workoutIds":%s}`, ids(d.aliceWeights[0]), ids(d.aliceRun.ID)))
+	rec = d.post(t, dataDeletePath, fmt.Sprintf(`{"sampleIds":%s,"workoutIds":%s}`, jsonIDs(d.aliceWeights[0]), jsonIDs(d.aliceRun.ID)))
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 
 	rec = d.post(t, dataDeletePath, fmt.Sprintf(`{"sourceId":%d,"type":"body_mass","from":%q,"block":false}`,
-		d.aliceSource.ID, at(deleteHour.Add(time.Hour))))
+		d.aliceSource.ID, rfc3339(deleteHour.Add(time.Hour))))
 	require.Equal(t, http.StatusAccepted, rec.Code, rec.Body.String())
 
 	rec = d.post(t, dataDeletePath, `{"type":"body_mass","to":"2026-11-10T10:00:00+01:00"}`)
@@ -436,7 +459,7 @@ func TestDataDelete_RecordsDataDeletedWithTheClientOfTheRequest(t *testing.T) {
 		recordedEvent{
 			Type: "data.deleted", ActorID: d.alice.ID, ClientIP: "203.0.113.7", UserAgent: userAgent,
 			Payload: fmt.Sprintf(`{"target":"scope","sourceId":%d,"type":"body_mass","from":%q,"block":false,"samples":2,"workouts":0}`,
-				d.aliceSource.ID, at(deleteHour.Add(time.Hour))),
+				d.aliceSource.ID, rfc3339(deleteHour.Add(time.Hour))),
 		},
 		recordedEvent{
 			Type: "data.deleted", ActorID: d.alice.ID, ClientIP: "203.0.113.7", UserAgent: userAgent,
