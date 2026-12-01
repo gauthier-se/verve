@@ -198,6 +198,8 @@ func RunWorkouts(t *testing.T, newStore NewStoreFunc) {
 	runWorkoutsDuplicates(t, newStore)
 	runWorkoutsMoveSource(t, newStore)
 	runWorkoutsDeleteByScope(t, newStore)
+	runWorkoutsDeleteByIDs(t, newStore)
+	runWorkoutsExtent(t, newStore)
 }
 
 // runWorkoutsUpsert runs the cases of the workouts stored by an upsert.
@@ -1107,5 +1109,196 @@ func runWorkoutsDeleteByScope(t *testing.T, newStore NewStoreFunc) {
 		}
 
 		require.Equal(t, all, st.mustWorkoutKeys(ctx, t, st.user.ID))
+	})
+}
+
+// workoutsExtent returns the extent of the workouts of byKey of keys: their number, the first start
+// and the last end, or the zero extent for no key.
+func workoutsExtent(byKey map[string]store.Workout, keys ...string) store.Extent {
+	var extent store.Extent
+
+	for _, key := range keys {
+		workout := byKey[key]
+
+		if extent.Count == 0 || workout.Start.Before(extent.Start) {
+			extent.Start = workout.Start
+		}
+
+		if extent.Count == 0 || workout.End.After(extent.End) {
+			extent.End = workout.End
+		}
+
+		extent.Count++
+	}
+
+	return extent
+}
+
+// mustForeignWorkoutID returns the id of the workout of the other user of st that scopeWorkouts
+// stores.
+func (st workoutsTest) mustForeignWorkoutID(ctx context.Context, t *testing.T) int64 {
+	t.Helper()
+
+	foreign := st.mustListAll(ctx, t, st.other.ID)
+	require.Len(t, foreign, 1)
+
+	return foreign[0].ID
+}
+
+// runWorkoutsDeleteByIDs runs the cases of the workouts that a deletion of records removes (FR-1 of
+// Deletion and block rules).
+func runWorkoutsDeleteByIDs(t *testing.T, newStore NewStoreFunc) {
+	t.Helper()
+
+	// Given workouts of a user, one with a route, and a workout with a route of another user, when
+	// DeleteByIDs runs with ids of the user, one listed twice, the id of the workout of the other
+	// user and an id of no workout, then it removes the workouts of the user among the ids with their
+	// routes and returns them once each as they were, sorted by id, skipping the other ids. The other
+	// user keeps their workout and its route. A second call removes nothing.
+	t.Run("DeleteByIDsRemovesTheWorkoutsOfTheUserAmongTheIDsWithTheirRoutes", func(t *testing.T) {
+		t.Parallel()
+
+		st := newWorkoutsTest(t, newStore)
+		ctx := t.Context()
+
+		byKey := st.scopeWorkouts(ctx, t)
+		foreign := st.mustForeignWorkoutID(ctx, t)
+		ids := []int64{byKey["d"].ID, byKey["a"].ID, byKey["d"].ID, foreign, byKey["d"].ID + 1000}
+
+		got, err := st.store.Workouts().DeleteByIDs(ctx, st.user.ID, ids)
+		require.NoError(t, err)
+		require.Equal(t, []store.Workout{byKey["a"], byKey["d"]}, got)
+
+		require.Equal(t, []string{"b", "c"}, st.mustWorkoutKeys(ctx, t, st.user.ID))
+
+		_, err = st.store.Workouts().GetRoute(ctx, st.user.ID, byKey["a"].ID)
+		require.ErrorIs(t, err, store.ErrNotFound, "the route goes with its workout")
+		require.Equal(t, parisRoute(), st.mustGetRoute(ctx, t, st.other.ID, foreign))
+
+		got, err = st.store.Workouts().DeleteByIDs(ctx, st.user.ID, ids)
+		require.NoError(t, err)
+		require.Empty(t, got)
+
+		got, err = st.store.Workouts().DeleteByIDs(ctx, st.user.ID, nil)
+		require.NoError(t, err)
+		require.Empty(t, got)
+	})
+
+	// Given more ids than one query binds, an id of the user listed first and last among ids of no
+	// workout, when DeleteByIDs runs, then it removes the workout once and returns it once.
+	t.Run("DeleteByIDsOfManyIDsRemovesEachWorkoutOnce", func(t *testing.T) {
+		t.Parallel()
+
+		st := newWorkoutsTest(t, newStore)
+		ctx := t.Context()
+
+		byKey := st.scopeWorkouts(ctx, t)
+
+		got, err := st.store.Workouts().DeleteByIDs(ctx, st.user.ID, manyIDs(byKey["b"].ID, byKey["d"].ID+1000))
+		require.NoError(t, err)
+		require.Equal(t, []store.Workout{byKey["b"]}, got)
+	})
+}
+
+// runWorkoutsExtent runs the cases of what a deletion would remove of the workouts, which its
+// preview shows (FR-2 of Deletion and block rules).
+func runWorkoutsExtent(t *testing.T, newStore NewStoreFunc) {
+	t.Helper()
+
+	hour := func(n int) time.Time { return workoutsTime.Add(time.Duration(n) * time.Hour) }
+
+	// Given workouts of a user, one starting first and ending last, and a workout of another user,
+	// when ExtentOfIDs runs with ids of the user, one listed twice, the id of the workout of the
+	// other user and an id of no workout, then it counts the workouts of the user among the ids once
+	// each, with the first start and the last end, and removes nothing. Without a workout, it is the
+	// zero extent.
+	t.Run("ExtentOfIDsCountsTheWorkoutsOfTheUserAmongTheIDs", func(t *testing.T) {
+		t.Parallel()
+
+		st := newWorkoutsTest(t, newStore)
+		ctx := t.Context()
+
+		byKey := st.scopeWorkouts(ctx, t)
+
+		long := st.run("long", hour(-1))
+		long.End = hour(5)
+		stored := st.mustUpsert(ctx, t, st.user.ID, long)
+		byKey["long"] = st.mustGet(ctx, t, st.user.ID, stored.ID)
+
+		all := st.mustWorkoutKeys(ctx, t, st.user.ID)
+		foreign := st.mustForeignWorkoutID(ctx, t)
+
+		for _, tc := range []struct {
+			name string
+			ids  []int64
+			want store.Extent
+		}{
+			{"Some", []int64{byKey["c"].ID, byKey["b"].ID, byKey["c"].ID, foreign, byKey["long"].ID + 1000}, workoutsExtent(byKey, "b", "c")},
+			{"FirstStartAndLastEnd", []int64{byKey["c"].ID, byKey["long"].ID}, workoutsExtent(byKey, "c", "long")},
+			{"Many", manyIDs(byKey["d"].ID, byKey["long"].ID+1000), workoutsExtent(byKey, "d")},
+			{"None", []int64{foreign, byKey["long"].ID + 1000}, store.Extent{}},
+			{"Empty", nil, store.Extent{}},
+		} {
+			got, err := st.store.Workouts().ExtentOfIDs(ctx, st.user.ID, tc.ids)
+			require.NoError(t, err, tc.name)
+			require.Equal(t, tc.want, got, tc.name)
+		}
+
+		require.True(t, byKey["long"].End.After(byKey["c"].End), "the long run ends last")
+		require.Equal(t, all, st.mustWorkoutKeys(ctx, t, st.user.ID))
+	})
+
+	// Given workouts of two sources of a user and a workout of another user, when ExtentOfScope runs,
+	// then it counts the workouts that the scope matches, those that DeleteByScope removes, with the
+	// first start and the last end, and removes nothing. A scope with a type, which no workout has,
+	// and a scope that matches nothing give the zero extent.
+	t.Run("ExtentOfScopeCountsTheWorkoutsThatTheScopeMatches", func(t *testing.T) {
+		t.Parallel()
+
+		st := newWorkoutsTest(t, newStore)
+		ctx := t.Context()
+
+		byKey := st.scopeWorkouts(ctx, t)
+		all := st.mustWorkoutKeys(ctx, t, st.user.ID)
+
+		heart, err := st.store.MetricTypes().EnsureUncurated(ctx, "HKQuantityTypeIdentifierHeartRate", catalog.KindQuantity, "count/min")
+		require.NoError(t, err)
+
+		for _, tc := range []struct {
+			name  string
+			scope store.Scope
+			want  store.Extent
+		}{
+			{"Source", store.Scope{SourceID: st.source.ID}, workoutsExtent(byKey, "a", "b", "c")},
+			{"SourceInARange", store.Scope{SourceID: st.source.ID, From: hour(1), To: hour(2)}, workoutsExtent(byKey, "b")},
+			{"SourceFrom", store.Scope{SourceID: st.source.ID, From: hour(1)}, workoutsExtent(byKey, "b", "c")},
+			{"SourceAndType", store.Scope{SourceID: st.source.ID, TypeID: heart.ID}, store.Extent{}},
+			{"Type", store.Scope{TypeID: heart.ID}, store.Extent{}},
+			{"Nothing", store.Scope{SourceID: st.source.ID, From: hour(3)}, store.Extent{}},
+			{"SourceOfAnotherUser", store.Scope{SourceID: st.foreign.ID}, store.Extent{}},
+		} {
+			got, err := st.store.Workouts().ExtentOfScope(ctx, st.user.ID, tc.scope)
+			require.NoError(t, err, tc.name)
+			require.Equal(t, tc.want, got, tc.name)
+		}
+
+		require.Equal(t, all, st.mustWorkoutKeys(ctx, t, st.user.ID))
+	})
+
+	// Given a scope without source and type, or a To that is not after From, then ExtentOfScope
+	// returns ErrInvalid.
+	t.Run("ExtentOfScopeRefusesAnInvalidScope", func(t *testing.T) {
+		t.Parallel()
+
+		st := newWorkoutsTest(t, newStore)
+
+		for _, scope := range []store.Scope{
+			{From: hour(0), To: hour(3)},
+			{SourceID: st.source.ID, From: hour(1), To: hour(1)},
+			{SourceID: st.source.ID, From: hour(2), To: hour(1)},
+		} {
+			_, err := st.store.Workouts().ExtentOfScope(t.Context(), st.user.ID, scope)
+			require.ErrorIs(t, err, store.ErrInvalid, "scope %+v", scope)
+		}
 	})
 }

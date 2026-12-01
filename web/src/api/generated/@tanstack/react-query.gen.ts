@@ -3,8 +3,8 @@
 import { type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { acceptInvitation, cancelImport, changePassword, createAdminBackup, createFirstAdmin, createInvitation, createPasswordResetLink, createToken, createUpload, deleteAccount, deleteUpload, deleteUser, downloadAdminBackup, getCurrentUser, getImport, getMeta, getMetricSeries, getMetricSources, getPreferences, getSetupStatus, inspectInvitation, listAccountAuditEvents, listAdminAuditEvents, listAdminBackups, listAdminJobs, listAdminUsers, listImports, listMetrics, listMetricSamples, listSessions, listSources, listTokens, login, logout, mergeSources, type Options, pushNative, resetPassword, revokeOtherSessions, revokeSession, revokeToken, setMetricSources, setUserRole, setUserStatus, updatePreferences, updateSource, writeUpload } from '../sdk.gen';
-import type { AcceptInvitationData, AcceptInvitationError, AcceptInvitationResponse, CancelImportData, CancelImportError, CancelImportResponse, ChangePasswordData, ChangePasswordError, ChangePasswordResponse, CreateAdminBackupData, CreateAdminBackupError, CreateAdminBackupResponse, CreateFirstAdminData, CreateFirstAdminError, CreateFirstAdminResponse, CreateInvitationData, CreateInvitationError, CreateInvitationResponse, CreatePasswordResetLinkData, CreatePasswordResetLinkError, CreatePasswordResetLinkResponse, CreateTokenData, CreateTokenError, CreateTokenResponse, CreateUploadData, CreateUploadError, DeleteAccountData, DeleteAccountError, DeleteUploadData, DeleteUploadError, DeleteUploadResponse, DeleteUserData, DeleteUserError, DeleteUserResponse, DownloadAdminBackupData, DownloadAdminBackupError, DownloadAdminBackupResponse, GetCurrentUserData, GetCurrentUserError, GetCurrentUserResponse, GetImportData, GetImportError, GetImportResponse, GetMetaData, GetMetaError, GetMetaResponse, GetMetricSeriesData, GetMetricSeriesError, GetMetricSeriesResponse, GetMetricSourcesData, GetMetricSourcesError, GetMetricSourcesResponse, GetPreferencesData, GetPreferencesError, GetPreferencesResponse, GetSetupStatusData, GetSetupStatusError, GetSetupStatusResponse, InspectInvitationData, InspectInvitationError, InspectInvitationResponse, ListAccountAuditEventsData, ListAccountAuditEventsError, ListAccountAuditEventsResponse, ListAdminAuditEventsData, ListAdminAuditEventsError, ListAdminAuditEventsResponse, ListAdminBackupsData, ListAdminBackupsError, ListAdminBackupsResponse, ListAdminJobsData, ListAdminJobsError, ListAdminJobsResponse, ListAdminUsersData, ListAdminUsersError, ListAdminUsersResponse, ListImportsData, ListImportsError, ListImportsResponse, ListMetricSamplesData, ListMetricSamplesError, ListMetricSamplesResponse, ListMetricsData, ListMetricsError, ListMetricsResponse, ListSessionsData, ListSessionsError, ListSessionsResponse, ListSourcesData, ListSourcesError, ListSourcesResponse, ListTokensData, ListTokensError, ListTokensResponse, LoginData, LoginError, LoginResponse, LogoutData, LogoutError, LogoutResponse, MergeSourcesData, MergeSourcesError, PushNativeData, PushNativeError, PushNativeResponse, ResetPasswordData, ResetPasswordError, ResetPasswordResponse, RevokeOtherSessionsData, RevokeOtherSessionsError, RevokeOtherSessionsResponse, RevokeSessionData, RevokeSessionError, RevokeSessionResponse, RevokeTokenData, RevokeTokenError, RevokeTokenResponse, SetMetricSourcesData, SetMetricSourcesError, SetMetricSourcesResponse, SetUserRoleData, SetUserRoleError, SetUserRoleResponse, SetUserStatusData, SetUserStatusError, SetUserStatusResponse, UpdatePreferencesData, UpdatePreferencesError, UpdatePreferencesResponse, UpdateSourceData, UpdateSourceError, UpdateSourceResponse, WriteUploadData, WriteUploadError, WriteUploadResponse } from '../types.gen';
+import { acceptInvitation, cancelImport, changePassword, createAdminBackup, createFirstAdmin, createInvitation, createPasswordResetLink, createToken, createUpload, deleteAccount, deleteData, deleteUpload, deleteUser, downloadAdminBackup, getCurrentUser, getImport, getMeta, getMetricSeries, getMetricSources, getPreferences, getSetupStatus, inspectInvitation, listAccountAuditEvents, listAdminAuditEvents, listAdminBackups, listAdminJobs, listAdminUsers, listImports, listMetrics, listMetricSamples, listSessions, listSources, listTokens, login, logout, mergeSources, type Options, previewDataDeletion, pushNative, resetPassword, revokeOtherSessions, revokeSession, revokeToken, setMetricSources, setUserRole, setUserStatus, updatePreferences, updateSource, writeUpload } from '../sdk.gen';
+import type { AcceptInvitationData, AcceptInvitationError, AcceptInvitationResponse, CancelImportData, CancelImportError, CancelImportResponse, ChangePasswordData, ChangePasswordError, ChangePasswordResponse, CreateAdminBackupData, CreateAdminBackupError, CreateAdminBackupResponse, CreateFirstAdminData, CreateFirstAdminError, CreateFirstAdminResponse, CreateInvitationData, CreateInvitationError, CreateInvitationResponse, CreatePasswordResetLinkData, CreatePasswordResetLinkError, CreatePasswordResetLinkResponse, CreateTokenData, CreateTokenError, CreateTokenResponse, CreateUploadData, CreateUploadError, DeleteAccountData, DeleteAccountError, DeleteDataData, DeleteDataError, DeleteDataResponse, DeleteUploadData, DeleteUploadError, DeleteUploadResponse, DeleteUserData, DeleteUserError, DeleteUserResponse, DownloadAdminBackupData, DownloadAdminBackupError, DownloadAdminBackupResponse, GetCurrentUserData, GetCurrentUserError, GetCurrentUserResponse, GetImportData, GetImportError, GetImportResponse, GetMetaData, GetMetaError, GetMetaResponse, GetMetricSeriesData, GetMetricSeriesError, GetMetricSeriesResponse, GetMetricSourcesData, GetMetricSourcesError, GetMetricSourcesResponse, GetPreferencesData, GetPreferencesError, GetPreferencesResponse, GetSetupStatusData, GetSetupStatusError, GetSetupStatusResponse, InspectInvitationData, InspectInvitationError, InspectInvitationResponse, ListAccountAuditEventsData, ListAccountAuditEventsError, ListAccountAuditEventsResponse, ListAdminAuditEventsData, ListAdminAuditEventsError, ListAdminAuditEventsResponse, ListAdminBackupsData, ListAdminBackupsError, ListAdminBackupsResponse, ListAdminJobsData, ListAdminJobsError, ListAdminJobsResponse, ListAdminUsersData, ListAdminUsersError, ListAdminUsersResponse, ListImportsData, ListImportsError, ListImportsResponse, ListMetricSamplesData, ListMetricSamplesError, ListMetricSamplesResponse, ListMetricsData, ListMetricsError, ListMetricsResponse, ListSessionsData, ListSessionsError, ListSessionsResponse, ListSourcesData, ListSourcesError, ListSourcesResponse, ListTokensData, ListTokensError, ListTokensResponse, LoginData, LoginError, LoginResponse, LogoutData, LogoutError, LogoutResponse, MergeSourcesData, MergeSourcesError, PreviewDataDeletionData, PreviewDataDeletionError, PreviewDataDeletionResponse, PushNativeData, PushNativeError, PushNativeResponse, ResetPasswordData, ResetPasswordError, ResetPasswordResponse, RevokeOtherSessionsData, RevokeOtherSessionsError, RevokeOtherSessionsResponse, RevokeSessionData, RevokeSessionError, RevokeSessionResponse, RevokeTokenData, RevokeTokenError, RevokeTokenResponse, SetMetricSourcesData, SetMetricSourcesError, SetMetricSourcesResponse, SetUserRoleData, SetUserRoleError, SetUserRoleResponse, SetUserStatusData, SetUserStatusError, SetUserStatusResponse, UpdatePreferencesData, UpdatePreferencesError, UpdatePreferencesResponse, UpdateSourceData, UpdateSourceError, UpdateSourceResponse, WriteUploadData, WriteUploadError, WriteUploadResponse } from '../types.gen';
 
 /**
  * Delete the account of the current user
@@ -680,6 +680,44 @@ export const getCurrentUserOptions = (options?: Options<GetCurrentUserData>) => 
     },
     queryKey: getCurrentUserQueryKey(options)
 });
+
+/**
+ * Delete data
+ *
+ * Deletes samples and workouts of the current user, one of two targets. With `sampleIds` and `workoutIds`, 1 to 5,000 ids in total, the records are removed in the request, a workout with its route, and it answers 200 with what it removed, an id that names no record of the user skipped. With a scope, a source, a type or both and a time range, it queues the job that removes the records of the scope, which waits for the imports of the user, and answers 202 with what the scope matched then. With `block`, true by default, the deletion blocks what it removes from future imports. A body with both targets or neither answers 422, an unknown type or a source of another user 404, a source in a merge in progress 409 `merge_in_progress`, and a body larger than 128 KiB 413.
+ */
+export const deleteDataMutation = (options?: Partial<Options<DeleteDataData>>): UseMutationOptions<DeleteDataResponse, DeleteDataError, Options<DeleteDataData>> => {
+    const mutationOptions: UseMutationOptions<DeleteDataResponse, DeleteDataError, Options<DeleteDataData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await deleteData({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Preview a deletion of data
+ *
+ * Answers what POST /api/v1/data/delete would remove now for the same body, with the period of those records, and changes nothing. It ignores `block`, and answers the errors of a deletion.
+ */
+export const previewDataDeletionMutation = (options?: Partial<Options<PreviewDataDeletionData>>): UseMutationOptions<PreviewDataDeletionResponse, PreviewDataDeletionError, Options<PreviewDataDeletionData>> => {
+    const mutationOptions: UseMutationOptions<PreviewDataDeletionResponse, PreviewDataDeletionError, Options<PreviewDataDeletionData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await previewDataDeletion({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
 
 export const listImportsQueryKey = (options?: Options<ListImportsData>) => createQueryKey('listImports', options);
 

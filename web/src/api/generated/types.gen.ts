@@ -305,6 +305,37 @@ export type CurrentUser = {
     username: string;
 };
 
+export type DataDeletionBody = {
+    /**
+     * Blocks what the deletion removes from future imports, true by default: a record rule for each record removed, or the rule of the level of the scope with its time range. The preview ignores it.
+     */
+    block?: boolean;
+    /**
+     * The first start of the records of the scope, included, in RFC 3339. Left out, the range is unbounded before.
+     */
+    from?: string;
+    /**
+     * The ids of samples of the current user to delete, with workoutIds the ids of 1 to 5,000 records in total, an id listed twice counting once. An id that names no sample of the user is skipped.
+     */
+    sampleIds?: Array<number> | null;
+    /**
+     * The id of a source of the current user: the scope holds its records, those of its aliases included. With a source and no type, the scope also holds its workouts.
+     */
+    sourceId?: number;
+    /**
+     * The end of the range on the start of the records, excluded, in RFC 3339, after from. Left out, the range is unbounded after.
+     */
+    to?: string;
+    /**
+     * The key of a metric type: the scope holds its samples.
+     */
+    type?: string;
+    /**
+     * The ids of workouts of the current user to delete, each with its route. An id listed twice counts once, and an id that names no workout of the user is skipped.
+     */
+    workoutIds?: Array<number> | null;
+};
+
 export type DeleteAccountInputBody = {
     /**
      * The password of the user.
@@ -317,6 +348,43 @@ export type DeleteUserInputBody = {
      * The exact username of the user, as the admin typed it to confirm.
      */
     confirmation: string;
+};
+
+export type DeletionCounts = {
+    /**
+     * The number of samples.
+     */
+    samples: number;
+    /**
+     * The number of workouts.
+     */
+    workouts: number;
+};
+
+export type DeletionPeriod = {
+    /**
+     * The last end of the records, in UTC.
+     */
+    end: string;
+    /**
+     * The first start of the records, in UTC.
+     */
+    start: string;
+};
+
+export type DeletionPreview = {
+    /**
+     * The first start and the last end of the records, left out when there is none.
+     */
+    period?: DeletionPeriod;
+    /**
+     * The number of samples.
+     */
+    samples: number;
+    /**
+     * The number of workouts.
+     */
+    workouts: number;
 };
 
 export type ErrorDetail = {
@@ -2139,6 +2207,100 @@ export type GetCurrentUserResponses = {
 };
 
 export type GetCurrentUserResponse = GetCurrentUserResponses[keyof GetCurrentUserResponses];
+
+export type DeleteDataData = {
+    body: DataDeletionBody;
+    path?: never;
+    query?: never;
+    url: '/api/v1/data/delete';
+};
+
+export type DeleteDataErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Request Entity Too Large
+     */
+    413: Problem;
+    /**
+     * Unprocessable Entity
+     */
+    422: Problem;
+    /**
+     * Internal Server Error
+     */
+    500: Problem;
+};
+
+export type DeleteDataError = DeleteDataErrors[keyof DeleteDataErrors];
+
+export type DeleteDataResponses = {
+    /**
+     * OK
+     */
+    200: DeletionCounts;
+    /**
+     * The job of the scope is queued: the counts are those that the scope matched.
+     */
+    202: DeletionCounts;
+};
+
+export type DeleteDataResponse = DeleteDataResponses[keyof DeleteDataResponses];
+
+export type PreviewDataDeletionData = {
+    body: DataDeletionBody;
+    path?: never;
+    query?: never;
+    url: '/api/v1/data/delete/preview';
+};
+
+export type PreviewDataDeletionErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Request Entity Too Large
+     */
+    413: Problem;
+    /**
+     * Unprocessable Entity
+     */
+    422: Problem;
+    /**
+     * Internal Server Error
+     */
+    500: Problem;
+};
+
+export type PreviewDataDeletionError = PreviewDataDeletionErrors[keyof PreviewDataDeletionErrors];
+
+export type PreviewDataDeletionResponses = {
+    /**
+     * OK
+     */
+    200: DeletionPreview;
+};
+
+export type PreviewDataDeletionResponse = PreviewDataDeletionResponses[keyof PreviewDataDeletionResponses];
 
 export type ListImportsData = {
     body?: never;

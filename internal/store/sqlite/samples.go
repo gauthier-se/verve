@@ -254,28 +254,11 @@ func (r samples) DeleteByScope(ctx context.Context, userID int64, scope store.Sc
 		}
 
 		removed = make([]store.Sample, 0, len(rows))
-		byType := map[int64]int64{}
-		bySource := map[int64]int64{}
-
 		for _, row := range rows {
 			removed = append(removed, sampleOf(row))
-			byType[row.TypeID]++
-			bySource[row.SourceID]++
 		}
 
-		for _, typeID := range slices.Sorted(maps.Keys(byType)) {
-			if err := subtractSampleStats(ctx, q, userID, typeID, byType[typeID]); err != nil {
-				return err
-			}
-		}
-
-		for _, sourceID := range slices.Sorted(maps.Keys(bySource)) {
-			if err := subtractSourceStats(ctx, q, userID, sourceID, bySource[sourceID]); err != nil {
-				return err
-			}
-		}
-
-		return nil
+		return subtractRemovedSamples(ctx, q, userID, rows)
 	})
 	if err != nil {
 		return nil, fmt.Errorf("delete samples of user %d by scope: %w", userID, err)
@@ -284,6 +267,33 @@ func (r samples) DeleteByScope(ctx context.Context, userID int64, scope store.Sc
 	slices.SortFunc(removed, func(a, b store.Sample) int { return cmp.Compare(a.ID, b.ID) })
 
 	return removed, nil
+}
+
+// subtractRemovedSamples subtracts rows, removed samples of the user of userID, from the data
+// availability of each of their types and the count of each of their sources, once per type and
+// once per source.
+func subtractRemovedSamples(ctx context.Context, q *sqlcgen.Queries, userID int64, rows []sqlcgen.Sample) error {
+	byType := map[int64]int64{}
+	bySource := map[int64]int64{}
+
+	for _, row := range rows {
+		byType[row.TypeID]++
+		bySource[row.SourceID]++
+	}
+
+	for _, typeID := range slices.Sorted(maps.Keys(byType)) {
+		if err := subtractSampleStats(ctx, q, userID, typeID, byType[typeID]); err != nil {
+			return err
+		}
+	}
+
+	for _, sourceID := range slices.Sorted(maps.Keys(bySource)) {
+		if err := subtractSourceStats(ctx, q, userID, sourceID, bySource[sourceID]); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 // deleteSamplesOfScope removes at most limit samples of userID that scope matches, through the index

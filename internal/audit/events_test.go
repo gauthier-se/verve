@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -48,6 +49,10 @@ func eventsByConstructor() map[string]Event {
 		"ImportCompleted":          ImportCompleted(7, 42, store.OriginNative, store.ImportCounters{Received: 3}),
 		"ImportFailed":             ImportFailed(7, 42, store.OriginNative, store.ImportCounters{Invalid: 1}),
 		"ImportCancelled":          ImportCancelled(7, 42, store.OriginNative, store.ImportCounters{}),
+		"DataDeleted": DataDeleted(7, DeletedData{
+			Scope: &DeletedScope{SourceID: 3, Type: "body_mass", From: time.Date(2019, 1, 1, 0, 0, 0, 0, time.UTC)},
+			Block: true, Samples: 1284,
+		}),
 	}
 }
 
@@ -674,4 +679,63 @@ func TestImportEnded(t *testing.T) {
 	require.Equal(t, "import.completed", TypeImportCompleted)
 	require.Equal(t, "import.failed", TypeImportFailed)
 	require.Equal(t, "import.cancelled", TypeImportCancelled)
+}
+
+// Given a deletion of records or of a scope, then data.deleted has the user as actor, no subject,
+// and the target and its counts in the payload, a member of the scope left out when it has none, its
+// bounds as RFC 3339 instants in UTC, and never the ids of records or values. It is never
+// aggregated.
+func TestDataDeleted(t *testing.T) {
+	t.Parallel()
+
+	paris := time.FixedZone("CET", 3600)
+
+	tests := []struct {
+		name    string
+		deleted DeletedData
+		want    string
+	}{
+		{
+			name:    "Records",
+			deleted: DeletedData{Block: true, Samples: 3},
+			want:    `{"target":"records","block":true,"samples":3,"workouts":0}`,
+		},
+		{
+			name: "Scope",
+			deleted: DeletedData{
+				Scope: &DeletedScope{
+					SourceID: 3, Type: "body_mass",
+					From: time.Date(2019, 1, 1, 1, 0, 0, 0, paris), To: time.Date(2022, 1, 1, 0, 0, 0, 0, time.UTC),
+				},
+				Block: true, Samples: 1284,
+			},
+			want: `{"target":"scope","sourceId":3,"type":"body_mass","from":"2019-01-01T00:00:00Z",` +
+				`"to":"2022-01-01T00:00:00Z","block":true,"samples":1284,"workouts":0}`,
+		},
+		{
+			name:    "SourceWithoutBlock",
+			deleted: DeletedData{Scope: &DeletedScope{SourceID: 3}, Samples: 10, Workouts: 2},
+			want:    `{"target":"scope","sourceId":3,"block":false,"samples":10,"workouts":2}`,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			event := DataDeleted(7, tt.deleted)
+
+			require.Equal(t, TypeDataDeleted, event.eventType)
+			require.Equal(t, int64(7), event.actorID)
+			require.Zero(t, event.subjectID)
+			require.False(t, event.aggregateOnClientIP)
+			require.Empty(t, event.aggregationKey)
+
+			data, err := json.Marshal(event.payload)
+			require.NoError(t, err)
+			require.JSONEq(t, tt.want, string(data))
+		})
+	}
+
+	require.Equal(t, "data.deleted", TypeDataDeleted)
 }

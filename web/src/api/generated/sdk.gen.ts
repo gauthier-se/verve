@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AcceptInvitationData, AcceptInvitationErrors, AcceptInvitationResponses, CancelImportData, CancelImportErrors, CancelImportResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CreateAdminBackupData, CreateAdminBackupErrors, CreateAdminBackupResponses, CreateFirstAdminData, CreateFirstAdminErrors, CreateFirstAdminResponses, CreateInvitationData, CreateInvitationErrors, CreateInvitationResponses, CreatePasswordResetLinkData, CreatePasswordResetLinkErrors, CreatePasswordResetLinkResponses, CreateTokenData, CreateTokenErrors, CreateTokenResponses, CreateUploadData, CreateUploadErrors, CreateUploadResponses, DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, DeleteUploadData, DeleteUploadErrors, DeleteUploadResponses, DeleteUserData, DeleteUserErrors, DeleteUserResponses, DescribeUploadsData, DescribeUploadsErrors, DescribeUploadsResponses, DownloadAdminBackupData, DownloadAdminBackupErrors, DownloadAdminBackupResponses, GetCurrentUserData, GetCurrentUserErrors, GetCurrentUserResponses, GetImportData, GetImportErrors, GetImportResponses, GetMetaData, GetMetaErrors, GetMetaResponses, GetMetricSeriesData, GetMetricSeriesErrors, GetMetricSeriesResponses, GetMetricSourcesData, GetMetricSourcesErrors, GetMetricSourcesResponses, GetPreferencesData, GetPreferencesErrors, GetPreferencesResponses, GetSetupStatusData, GetSetupStatusErrors, GetSetupStatusResponses, GetUploadOffsetData, GetUploadOffsetErrors, GetUploadOffsetResponses, InspectInvitationData, InspectInvitationErrors, InspectInvitationResponses, ListAccountAuditEventsData, ListAccountAuditEventsErrors, ListAccountAuditEventsResponses, ListAdminAuditEventsData, ListAdminAuditEventsErrors, ListAdminAuditEventsResponses, ListAdminBackupsData, ListAdminBackupsErrors, ListAdminBackupsResponses, ListAdminJobsData, ListAdminJobsErrors, ListAdminJobsResponses, ListAdminUsersData, ListAdminUsersErrors, ListAdminUsersResponses, ListImportsData, ListImportsErrors, ListImportsResponses, ListMetricSamplesData, ListMetricSamplesErrors, ListMetricSamplesResponses, ListMetricsData, ListMetricsErrors, ListMetricsResponses, ListSessionsData, ListSessionsErrors, ListSessionsResponses, ListSourcesData, ListSourcesErrors, ListSourcesResponses, ListTokensData, ListTokensErrors, ListTokensResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, MergeSourcesData, MergeSourcesErrors, MergeSourcesResponses, PushNativeData, PushNativeErrors, PushNativeResponses, ResetPasswordData, ResetPasswordErrors, ResetPasswordResponses, RevokeOtherSessionsData, RevokeOtherSessionsErrors, RevokeOtherSessionsResponses, RevokeSessionData, RevokeSessionErrors, RevokeSessionResponses, RevokeTokenData, RevokeTokenErrors, RevokeTokenResponses, SetMetricSourcesData, SetMetricSourcesErrors, SetMetricSourcesResponses, SetUserRoleData, SetUserRoleErrors, SetUserRoleResponses, SetUserStatusData, SetUserStatusErrors, SetUserStatusResponses, UpdatePreferencesData, UpdatePreferencesErrors, UpdatePreferencesResponses, UpdateSourceData, UpdateSourceErrors, UpdateSourceResponses, WriteUploadData, WriteUploadErrors, WriteUploadResponses } from './types.gen';
+import type { AcceptInvitationData, AcceptInvitationErrors, AcceptInvitationResponses, CancelImportData, CancelImportErrors, CancelImportResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CreateAdminBackupData, CreateAdminBackupErrors, CreateAdminBackupResponses, CreateFirstAdminData, CreateFirstAdminErrors, CreateFirstAdminResponses, CreateInvitationData, CreateInvitationErrors, CreateInvitationResponses, CreatePasswordResetLinkData, CreatePasswordResetLinkErrors, CreatePasswordResetLinkResponses, CreateTokenData, CreateTokenErrors, CreateTokenResponses, CreateUploadData, CreateUploadErrors, CreateUploadResponses, DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, DeleteDataData, DeleteDataErrors, DeleteDataResponses, DeleteUploadData, DeleteUploadErrors, DeleteUploadResponses, DeleteUserData, DeleteUserErrors, DeleteUserResponses, DescribeUploadsData, DescribeUploadsErrors, DescribeUploadsResponses, DownloadAdminBackupData, DownloadAdminBackupErrors, DownloadAdminBackupResponses, GetCurrentUserData, GetCurrentUserErrors, GetCurrentUserResponses, GetImportData, GetImportErrors, GetImportResponses, GetMetaData, GetMetaErrors, GetMetaResponses, GetMetricSeriesData, GetMetricSeriesErrors, GetMetricSeriesResponses, GetMetricSourcesData, GetMetricSourcesErrors, GetMetricSourcesResponses, GetPreferencesData, GetPreferencesErrors, GetPreferencesResponses, GetSetupStatusData, GetSetupStatusErrors, GetSetupStatusResponses, GetUploadOffsetData, GetUploadOffsetErrors, GetUploadOffsetResponses, InspectInvitationData, InspectInvitationErrors, InspectInvitationResponses, ListAccountAuditEventsData, ListAccountAuditEventsErrors, ListAccountAuditEventsResponses, ListAdminAuditEventsData, ListAdminAuditEventsErrors, ListAdminAuditEventsResponses, ListAdminBackupsData, ListAdminBackupsErrors, ListAdminBackupsResponses, ListAdminJobsData, ListAdminJobsErrors, ListAdminJobsResponses, ListAdminUsersData, ListAdminUsersErrors, ListAdminUsersResponses, ListImportsData, ListImportsErrors, ListImportsResponses, ListMetricSamplesData, ListMetricSamplesErrors, ListMetricSamplesResponses, ListMetricsData, ListMetricsErrors, ListMetricsResponses, ListSessionsData, ListSessionsErrors, ListSessionsResponses, ListSourcesData, ListSourcesErrors, ListSourcesResponses, ListTokensData, ListTokensErrors, ListTokensResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, MergeSourcesData, MergeSourcesErrors, MergeSourcesResponses, PreviewDataDeletionData, PreviewDataDeletionErrors, PreviewDataDeletionResponses, PushNativeData, PushNativeErrors, PushNativeResponses, ResetPasswordData, ResetPasswordErrors, ResetPasswordResponses, RevokeOtherSessionsData, RevokeOtherSessionsErrors, RevokeOtherSessionsResponses, RevokeSessionData, RevokeSessionErrors, RevokeSessionResponses, RevokeTokenData, RevokeTokenErrors, RevokeTokenResponses, SetMetricSourcesData, SetMetricSourcesErrors, SetMetricSourcesResponses, SetUserRoleData, SetUserRoleErrors, SetUserRoleResponses, SetUserStatusData, SetUserStatusErrors, SetUserStatusResponses, UpdatePreferencesData, UpdatePreferencesErrors, UpdatePreferencesResponses, UpdateSourceData, UpdateSourceErrors, UpdateSourceResponses, WriteUploadData, WriteUploadErrors, WriteUploadResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -414,6 +414,44 @@ export const getCurrentUser = <ThrowOnError extends boolean = false>(options?: O
         }],
     url: '/api/v1/auth/me',
     ...options
+});
+
+/**
+ * Delete data
+ *
+ * Deletes samples and workouts of the current user, one of two targets. With `sampleIds` and `workoutIds`, 1 to 5,000 ids in total, the records are removed in the request, a workout with its route, and it answers 200 with what it removed, an id that names no record of the user skipped. With a scope, a source, a type or both and a time range, it queues the job that removes the records of the scope, which waits for the imports of the user, and answers 202 with what the scope matched then. With `block`, true by default, the deletion blocks what it removes from future imports. A body with both targets or neither answers 422, an unknown type or a source of another user 404, a source in a merge in progress 409 `merge_in_progress`, and a body larger than 128 KiB 413.
+ */
+export const deleteData = <ThrowOnError extends boolean = false>(options: Options<DeleteDataData, ThrowOnError>): RequestResult<DeleteDataResponses, DeleteDataErrors, ThrowOnError> => (options.client ?? client).post<DeleteDataResponses, DeleteDataErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'verve_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/data/delete',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Preview a deletion of data
+ *
+ * Answers what POST /api/v1/data/delete would remove now for the same body, with the period of those records, and changes nothing. It ignores `block`, and answers the errors of a deletion.
+ */
+export const previewDataDeletion = <ThrowOnError extends boolean = false>(options: Options<PreviewDataDeletionData, ThrowOnError>): RequestResult<PreviewDataDeletionResponses, PreviewDataDeletionErrors, ThrowOnError> => (options.client ?? client).post<PreviewDataDeletionResponses, PreviewDataDeletionErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'verve_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/data/delete/preview',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });
 
 /**

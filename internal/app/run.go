@@ -114,6 +114,7 @@ func run(ctx context.Context, cfg config.Config, logger *slog.Logger, stderr io.
 		Jobs:           worker,
 		Backups:        newBackups(cfg, clk),
 		Catalog:        shipped,
+		Activities:     ing.activities,
 		Inbox:          ing.inbox,
 		MaxIngestBody:  int64(cfg.MaxIngestBody),
 		Uploads:        ing.uploads,

@@ -24,13 +24,16 @@ const routeDecoderMaxMemory = 128 << 20
 // pushes, the files of the incomplete uploads, which complete into the inbox, the pipeline, the
 // merger and the deleter.
 type ingestion struct {
-	inbox    *ingest.Inbox
-	uploads  *ingest.Uploads
-	pipeline *ingest.Pipeline
-	merger   *ingest.Merger
-	deleter  *deletion.Deleter
-	enc      *zstd.Encoder
-	dec      *zstd.Decoder
+	// activities is the activity type catalog of the pipeline, which the API also groups duplicate
+	// workouts with.
+	activities *catalog.Activities
+	inbox      *ingest.Inbox
+	uploads    *ingest.Uploads
+	pipeline   *ingest.Pipeline
+	merger     *ingest.Merger
+	deleter    *deletion.Deleter
+	enc        *zstd.Encoder
+	dec        *zstd.Decoder
 }
 
 // newIngestion returns the ingestion of st, whose metric types are those of shipped, with the
@@ -62,8 +65,9 @@ func newIngestion(st store.Store, shipped *catalog.Catalog, inboxDir, uploadsDir
 	inbox := ingest.NewInbox(inboxDir, clk)
 
 	return &ingestion{
-		inbox:   inbox,
-		uploads: ingest.NewUploads(uploadsDir, inbox, clk),
+		activities: activities,
+		inbox:      inbox,
+		uploads:    ingest.NewUploads(uploadsDir, inbox, clk),
 		pipeline: ingest.NewPipeline(ingest.Config{
 			Store:       st,
 			Catalog:     shipped,

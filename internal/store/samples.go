@@ -150,6 +150,37 @@ func (s Scope) MatchesWorkouts() bool {
 	return s.SourceID != 0 && s.TypeID == 0
 }
 
+// Extent is what a deletion would remove of a kind of records (FR-2 of Deletion and block rules):
+// their number, and their period, the first start and the last end, in UTC with millisecond
+// precision. The period is zero when Count is 0.
+type Extent struct {
+	Count int64
+	Start time.Time
+	End   time.Time
+}
+
+// Widen returns the extent of the records of e and of other, which have none in common.
+func (e Extent) Widen(other Extent) Extent {
+	switch {
+	case other.Count == 0:
+		return e
+	case e.Count == 0:
+		return other
+	}
+
+	widened := Extent{Count: e.Count + other.Count, Start: e.Start, End: e.End}
+
+	if other.Start.Before(widened.Start) {
+		widened.Start = other.Start
+	}
+
+	if other.End.After(widened.End) {
+		widened.End = other.End
+	}
+
+	return widened
+}
+
 // SampleRowBytes is the average storage of a sample, its row and its index entries together. It was
 // measured once with the dbstat table of SQLite: 178.3 bytes, over the 141,928 samples that the
 // native pipeline stores from the records of a synthetic export (internal/synthexport) of seed 1,
@@ -211,6 +242,16 @@ type SamplesRepository interface {
 	// sources. A source or type that userID does not have matches nothing. It returns ErrInvalid when
 	// limit is below 1 or scope is not Valid.
 	DeleteByScope(ctx context.Context, userID int64, scope Scope, limit int) ([]Sample, error)
+	// DeleteByIDs removes the samples of userID whose id is among ids, an id listed twice once, and
+	// returns them sorted by id. An id of no sample of userID is skipped. The same transaction
+	// updates the data availability of their types and the sample counts of their sources.
+	DeleteByIDs(ctx context.Context, userID int64, ids []int64) ([]Sample, error)
+	// ExtentOfIDs returns the extent of the samples of userID whose id is among ids, each counted
+	// once, an id of no sample of userID skipped.
+	ExtentOfIDs(ctx context.Context, userID int64, ids []int64) (Extent, error)
+	// ExtentOfScope returns the extent of the samples of userID that scope matches, those that
+	// DeleteByScope removes. It returns ErrInvalid when scope is not Valid.
+	ExtentOfScope(ctx context.Context, userID int64, scope Scope) (Extent, error)
 	// SourcesOfType returns the ids of the sources of userID that have samples of the type of typeID,
 	// sorted, or an empty list.
 	SourcesOfType(ctx context.Context, userID, typeID int64) ([]int64, error)

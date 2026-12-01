@@ -1,5 +1,5 @@
-// Package deletion removes the data that a user asks to delete (Deletion and block rules): the
-// records of a scope, as the job data.delete.
+// Package deletion removes the data that a user asks to delete (Deletion and block rules): records
+// in the request that asks for it, and the records of a scope as the job data.delete.
 package deletion
 
 import (
@@ -87,6 +87,9 @@ func Queue(ctx context.Context, tx store.Repositories, queue ingest.JobQueue, us
 // Config configures a Deleter.
 type Config struct {
 	Store store.Store
+	// Queue queues the jobs data.delete of the deletions of a scope, writing them to the store
+	// without waking a worker when nil.
+	Queue ingest.JobQueue
 	// DirtyRanges records the ranges of the samples that each batch removes, ingest.NoDirtyRanges
 	// when nil.
 	DirtyRanges ingest.DirtyRanges
@@ -189,16 +192,30 @@ func (d *Deleter) removeSamples(ctx context.Context, tx store.Repositories, user
 		return false, fmt.Errorf("remove samples: %w", err)
 	}
 
+	if err := d.recordDirty(ctx, tx, userID, removed); err != nil {
+		return false, err
+	}
+
+	return len(removed) < sampleBatchSize, nil
+}
+
+// recordDirty records through tx the ranges of removed, samples of userID, as dirty, which queues
+// the recomputation of their aggregates.
+func (d *Deleter) recordDirty(ctx context.Context, tx store.Repositories, userID int64, removed []store.Sample) error {
+	if len(removed) == 0 {
+		return nil
+	}
+
 	dirty := make([]ingest.DirtyRange, 0, len(removed))
 	for _, s := range removed {
 		dirty = append(dirty, ingest.DirtyRange{TypeID: s.TypeID, From: s.Start, To: s.End})
 	}
 
 	if err := d.cfg.DirtyRanges.Record(ctx, tx, userID, dirty); err != nil {
-		return false, fmt.Errorf("record dirty ranges: %w", err)
+		return fmt.Errorf("record dirty ranges: %w", err)
 	}
 
-	return len(removed) < sampleBatchSize, nil
+	return nil
 }
 
 // removeRoutes removes a batch of the routes of the workouts of scope.
@@ -219,16 +236,28 @@ func (d *Deleter) removeWorkouts(ctx context.Context, tx store.Repositories, use
 		return false, fmt.Errorf("remove workouts: %w", err)
 	}
 
-	if len(removed) > 0 {
-		changes := make([]ingest.WorkoutChange, 0, len(removed))
-		for _, w := range removed {
-			changes = append(changes, ingest.WorkoutChange{ID: w.ID, Start: w.Start, End: w.End})
-		}
-
-		if err := d.cfg.Duplicates.Evaluate(ctx, tx, userID, changes); err != nil {
-			return false, fmt.Errorf("evaluate duplicate workouts: %w", err)
-		}
+	if err := d.evaluateDuplicates(ctx, tx, userID, removed); err != nil {
+		return false, err
 	}
 
 	return len(removed) < workoutBatchSize, nil
+}
+
+// evaluateDuplicates evaluates again through tx the duplicate groups of removed, workouts of userID,
+// so that the next workout of the group of a removed kept workout becomes kept.
+func (d *Deleter) evaluateDuplicates(ctx context.Context, tx store.Repositories, userID int64, removed []store.Workout) error {
+	if len(removed) == 0 {
+		return nil
+	}
+
+	changes := make([]ingest.WorkoutChange, 0, len(removed))
+	for _, w := range removed {
+		changes = append(changes, ingest.WorkoutChange{ID: w.ID, Start: w.Start, End: w.End})
+	}
+
+	if err := d.cfg.Duplicates.Evaluate(ctx, tx, userID, changes); err != nil {
+		return fmt.Errorf("evaluate duplicate workouts: %w", err)
+	}
+
+	return nil
 }

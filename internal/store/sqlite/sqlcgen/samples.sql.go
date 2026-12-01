@@ -302,6 +302,71 @@ func (q *Queries) DeleteUserSamples(ctx context.Context, arg DeleteUserSamplesPa
 	return result.RowsAffected()
 }
 
+const deleteUserSamplesByIDs = `-- name: DeleteUserSamplesByIDs :many
+DELETE
+FROM samples
+WHERE user_id = ?1
+  AND id IN (/*SLICE:ids*/?)
+RETURNING id, user_id, type_id, source_id, start_at, end_at, utc_offset, value, min, max, category, origin, import_id, uuid, natural_key, metadata
+`
+
+type DeleteUserSamplesByIDsParams struct {
+	UserID int64
+	Ids    []int64
+}
+
+// Removes the samples of a user among ids, found by their primary key.
+func (q *Queries) DeleteUserSamplesByIDs(ctx context.Context, arg DeleteUserSamplesByIDsParams) ([]Sample, error) {
+	query := deleteUserSamplesByIDs
+	var queryParams []interface{}
+	queryParams = append(queryParams, arg.UserID)
+	if len(arg.Ids) > 0 {
+		for _, v := range arg.Ids {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:ids*/?", strings.Repeat(",?", len(arg.Ids))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Sample
+	for rows.Next() {
+		var i Sample
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.TypeID,
+			&i.SourceID,
+			&i.StartAt,
+			&i.EndAt,
+			&i.UtcOffset,
+			&i.Value,
+			&i.Min,
+			&i.Max,
+			&i.Category,
+			&i.Origin,
+			&i.ImportID,
+			&i.Uuid,
+			&i.NaturalKey,
+			&i.Metadata,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const deleteUserSamplesOfSource = `-- name: DeleteUserSamplesOfSource :many
 DELETE
 FROM samples
@@ -541,6 +606,162 @@ func (q *Queries) DeleteUserSourceStats(ctx context.Context, arg DeleteUserSourc
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const extentOfUserSamplesByIDs = `-- name: ExtentOfUserSamplesByIDs :one
+SELECT count(*)                                     AS count,
+       CAST(coalesce(min(start_at), 0) AS INTEGER) AS first_start,
+       CAST(coalesce(max(end_at), 0) AS INTEGER)   AS last_end
+FROM samples
+WHERE user_id = ?1
+  AND id IN (/*SLICE:ids*/?)
+`
+
+type ExtentOfUserSamplesByIDsParams struct {
+	UserID int64
+	Ids    []int64
+}
+
+type ExtentOfUserSamplesByIDsRow struct {
+	Count      int64
+	FirstStart int64
+	LastEnd    int64
+}
+
+// The number of the samples of a user among ids, with their first start and last end, 0 without
+// samples.
+func (q *Queries) ExtentOfUserSamplesByIDs(ctx context.Context, arg ExtentOfUserSamplesByIDsParams) (ExtentOfUserSamplesByIDsRow, error) {
+	query := extentOfUserSamplesByIDs
+	var queryParams []interface{}
+	queryParams = append(queryParams, arg.UserID)
+	if len(arg.Ids) > 0 {
+		for _, v := range arg.Ids {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:ids*/?", strings.Repeat(",?", len(arg.Ids))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
+	}
+	row := q.db.QueryRowContext(ctx, query, queryParams...)
+	var i ExtentOfUserSamplesByIDsRow
+	err := row.Scan(&i.Count, &i.FirstStart, &i.LastEnd)
+	return i, err
+}
+
+const extentOfUserSamplesOfSource = `-- name: ExtentOfUserSamplesOfSource :one
+SELECT count(*)                                     AS count,
+       CAST(coalesce(min(start_at), 0) AS INTEGER) AS first_start,
+       CAST(coalesce(max(end_at), 0) AS INTEGER)   AS last_end
+FROM samples
+WHERE user_id = ?1
+  AND source_id = ?2
+  AND +start_at >= ?3
+  AND +start_at < ?4
+`
+
+type ExtentOfUserSamplesOfSourceParams struct {
+	UserID   int64
+	SourceID int64
+	FromAt   int64
+	ToAt     int64
+}
+
+type ExtentOfUserSamplesOfSourceRow struct {
+	Count      int64
+	FirstStart int64
+	LastEnd    int64
+}
+
+// The samples of a source of a user whose start is in a range, as DeleteUserSamplesOfSource finds
+// them, through the index on (user_id, source_id, type_id).
+func (q *Queries) ExtentOfUserSamplesOfSource(ctx context.Context, arg ExtentOfUserSamplesOfSourceParams) (ExtentOfUserSamplesOfSourceRow, error) {
+	row := q.db.QueryRowContext(ctx, extentOfUserSamplesOfSource,
+		arg.UserID,
+		arg.SourceID,
+		arg.FromAt,
+		arg.ToAt,
+	)
+	var i ExtentOfUserSamplesOfSourceRow
+	err := row.Scan(&i.Count, &i.FirstStart, &i.LastEnd)
+	return i, err
+}
+
+const extentOfUserSamplesOfSourceAndType = `-- name: ExtentOfUserSamplesOfSourceAndType :one
+SELECT count(*)                                     AS count,
+       CAST(coalesce(min(start_at), 0) AS INTEGER) AS first_start,
+       CAST(coalesce(max(end_at), 0) AS INTEGER)   AS last_end
+FROM samples
+WHERE user_id = ?1
+  AND source_id = ?2
+  AND type_id = ?3
+  AND +start_at >= ?4
+  AND +start_at < ?5
+`
+
+type ExtentOfUserSamplesOfSourceAndTypeParams struct {
+	UserID   int64
+	SourceID int64
+	TypeID   int64
+	FromAt   int64
+	ToAt     int64
+}
+
+type ExtentOfUserSamplesOfSourceAndTypeRow struct {
+	Count      int64
+	FirstStart int64
+	LastEnd    int64
+}
+
+// The samples of a source and type of a user whose start is in a range, as
+// DeleteUserSamplesOfSourceAndType finds them, through the index on (user_id, source_id, type_id).
+func (q *Queries) ExtentOfUserSamplesOfSourceAndType(ctx context.Context, arg ExtentOfUserSamplesOfSourceAndTypeParams) (ExtentOfUserSamplesOfSourceAndTypeRow, error) {
+	row := q.db.QueryRowContext(ctx, extentOfUserSamplesOfSourceAndType,
+		arg.UserID,
+		arg.SourceID,
+		arg.TypeID,
+		arg.FromAt,
+		arg.ToAt,
+	)
+	var i ExtentOfUserSamplesOfSourceAndTypeRow
+	err := row.Scan(&i.Count, &i.FirstStart, &i.LastEnd)
+	return i, err
+}
+
+const extentOfUserSamplesOfType = `-- name: ExtentOfUserSamplesOfType :one
+SELECT count(*)                                     AS count,
+       CAST(coalesce(min(start_at), 0) AS INTEGER) AS first_start,
+       CAST(coalesce(max(end_at), 0) AS INTEGER)   AS last_end
+FROM samples
+WHERE user_id = ?1
+  AND type_id = ?2
+  AND start_at >= ?3
+  AND start_at < ?4
+`
+
+type ExtentOfUserSamplesOfTypeParams struct {
+	UserID int64
+	TypeID int64
+	FromAt int64
+	ToAt   int64
+}
+
+type ExtentOfUserSamplesOfTypeRow struct {
+	Count      int64
+	FirstStart int64
+	LastEnd    int64
+}
+
+// The samples of a user and type whose start is in a range, as DeleteUserSamplesOfType finds them.
+func (q *Queries) ExtentOfUserSamplesOfType(ctx context.Context, arg ExtentOfUserSamplesOfTypeParams) (ExtentOfUserSamplesOfTypeRow, error) {
+	row := q.db.QueryRowContext(ctx, extentOfUserSamplesOfType,
+		arg.UserID,
+		arg.TypeID,
+		arg.FromAt,
+		arg.ToAt,
+	)
+	var i ExtentOfUserSamplesOfTypeRow
+	err := row.Scan(&i.Count, &i.FirstStart, &i.LastEnd)
+	return i, err
 }
 
 const insertSample = `-- name: InsertSample :one
