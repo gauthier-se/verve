@@ -134,7 +134,7 @@ func (r workouts) DeleteRoutesByScope(ctx context.Context, userID int64, scope s
 		return 0, fmt.Errorf("delete routes of user %d: limit %d, scope %+v: %w", userID, limit, scope, store.ErrInvalid)
 	}
 
-	if scope.TypeID != 0 {
+	if !scope.MatchesWorkouts() {
 		return 0, nil
 	}
 

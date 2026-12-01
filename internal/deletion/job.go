@@ -20,9 +20,9 @@ const KindDelete = "data.delete"
 // The most records of a kind that one transaction of the job removes, as account deletion does, so
 // that the job never holds the writer for long: routes are the largest rows.
 const (
-	SampleBatchSize  = 1000
-	RouteBatchSize   = 100
-	WorkoutBatchSize = 1000
+	sampleBatchSize  = 1000
+	routeBatchSize   = 100
+	workoutBatchSize = 1000
 )
 
 // Payload is the payload of the job data.delete: the scope that it removes, a member left out when
@@ -128,10 +128,10 @@ func Register(registry *jobs.Registry, d *Deleter) jobs.Kind[Payload] {
 
 // Run removes the samples of userID that scope matches, then, for a scope with a source and no type,
 // the routes of the matching workouts and those workouts, as account deletion does, in batches of
-// at most SampleBatchSize, RouteBatchSize and WorkoutBatchSize records, one transaction each. The
-// transaction of each batch records the dirty ranges of the samples it removes, which queues their
-// recomputation, and evaluates again the duplicate groups of the workouts it removes, as any removal
-// does (FR-8 of Ingestion pipeline).
+// at most 1,000 samples, 100 routes and 1,000 workouts, one transaction each. The transaction of
+// each batch records the dirty ranges of the samples it removes, which queues their recomputation,
+// and evaluates again the duplicate groups of the workouts it removes, as any removal does (FR-8 of
+// Ingestion pipeline).
 //
 // A batch only finds the records that remain, so that a run stopped at any point resumes where it
 // stopped, and ends as an uninterrupted run would.
@@ -140,7 +140,7 @@ func (d *Deleter) Run(ctx context.Context, userID int64, scope store.Scope) erro
 		return err
 	}
 
-	if scope.SourceID == 0 || scope.TypeID != 0 {
+	if !scope.MatchesWorkouts() {
 		return nil
 	}
 
@@ -184,7 +184,7 @@ func (d *Deleter) removeAll(ctx context.Context, userID int64, scope store.Scope
 
 // removeSamples removes a batch of samples, and records their ranges as dirty.
 func (d *Deleter) removeSamples(ctx context.Context, tx store.Repositories, userID int64, scope store.Scope) (bool, error) {
-	removed, err := tx.Samples().DeleteByScope(ctx, userID, scope, SampleBatchSize)
+	removed, err := tx.Samples().DeleteByScope(ctx, userID, scope, sampleBatchSize)
 	if err != nil {
 		return false, fmt.Errorf("remove samples: %w", err)
 	}
@@ -198,23 +198,23 @@ func (d *Deleter) removeSamples(ctx context.Context, tx store.Repositories, user
 		return false, fmt.Errorf("record dirty ranges: %w", err)
 	}
 
-	return len(removed) < SampleBatchSize, nil
+	return len(removed) < sampleBatchSize, nil
 }
 
 // removeRoutes removes a batch of the routes of the workouts of scope.
 func (d *Deleter) removeRoutes(ctx context.Context, tx store.Repositories, userID int64, scope store.Scope) (bool, error) {
-	removed, err := tx.Workouts().DeleteRoutesByScope(ctx, userID, scope, RouteBatchSize)
+	removed, err := tx.Workouts().DeleteRoutesByScope(ctx, userID, scope, routeBatchSize)
 	if err != nil {
 		return false, fmt.Errorf("remove routes: %w", err)
 	}
 
-	return removed < RouteBatchSize, nil
+	return removed < routeBatchSize, nil
 }
 
 // removeWorkouts removes a batch of workouts, and evaluates again their duplicate groups, so that the
 // next workout of the group of a removed kept workout becomes kept.
 func (d *Deleter) removeWorkouts(ctx context.Context, tx store.Repositories, userID int64, scope store.Scope) (bool, error) {
-	removed, err := tx.Workouts().DeleteByScope(ctx, userID, scope, WorkoutBatchSize)
+	removed, err := tx.Workouts().DeleteByScope(ctx, userID, scope, workoutBatchSize)
 	if err != nil {
 		return false, fmt.Errorf("remove workouts: %w", err)
 	}
@@ -230,5 +230,5 @@ func (d *Deleter) removeWorkouts(ctx context.Context, tx store.Repositories, use
 		}
 	}
 
-	return len(removed) < WorkoutBatchSize, nil
+	return len(removed) < workoutBatchSize, nil
 }

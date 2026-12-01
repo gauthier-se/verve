@@ -174,8 +174,8 @@ type WorkoutsRepository interface {
 	DeleteByUser(ctx context.Context, userID int64, limit int) (int64, error)
 
 	// DeleteByScope removes at most limit workouts of userID that scope matches, by id, with their
-	// routes, and returns them sorted by id, or an empty list once none is left. A scope with a type
-	// matches no workout. Their duplicates stay as they are: the caller evaluates them again. It
+	// routes, and returns them sorted by id, or an empty list once none is left, also for a scope
+	// that does not MatchesWorkouts. Their duplicates stay as they are: the caller evaluates them again. It
 	// returns ErrInvalid when limit is below 1 or scope is not Valid.
 	DeleteByScope(ctx context.Context, userID int64, scope Scope, limit int) ([]Workout, error)
 
@@ -199,7 +199,8 @@ type WorkoutsRepository interface {
 	DeleteRoutesByUser(ctx context.Context, userID int64, limit int) (int64, error)
 
 	// DeleteRoutesByScope removes at most limit routes of the workouts of userID that scope matches,
-	// by workout id, leaving the workouts, and returns how many it removed. It returns ErrInvalid
+	// by workout id, leaving the workouts, and returns how many it removed, none for a scope that
+	// does not MatchesWorkouts. It returns ErrInvalid
 	// when limit is below 1 or scope is not Valid.
 	DeleteRoutesByScope(ctx context.Context, userID int64, scope Scope, limit int) (int64, error)
 

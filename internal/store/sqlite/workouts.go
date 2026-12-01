@@ -160,7 +160,7 @@ func (r workouts) DeleteByScope(ctx context.Context, userID int64, scope store.S
 		return nil, fmt.Errorf("delete workouts of user %d: limit %d, scope %+v: %w", userID, limit, scope, store.ErrInvalid)
 	}
 
-	if scope.TypeID != 0 {
+	if !scope.MatchesWorkouts() {
 		return []store.Workout{}, nil
 	}
 

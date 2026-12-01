@@ -236,8 +236,9 @@ func (r samples) DeleteByKey(ctx context.Context, userID int64, key []byte) (sto
 	return removed, nil
 }
 
-// DeleteByScope removes the samples of one batch with the query of the shape of scope, then
-// subtracts them from the data availability of each of their types and the count of each of their
+// DeleteByScope removes the samples of one batch with the query of the shape of scope, which takes
+// them in the order of the index that it reads, so that a batch never sorts every sample of a large
+// scope. It then subtracts them from the data availability of each of their types and the count of each of their
 // sources, once per type and once per source.
 func (r samples) DeleteByScope(ctx context.Context, userID int64, scope store.Scope, limit int) ([]store.Sample, error) {
 	if limit < 1 || !scope.Valid() {

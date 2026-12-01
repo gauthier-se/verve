@@ -127,7 +127,6 @@ type SamplesQuery struct {
 // Scope is what a deletion of a scope removes (FR-1 of Deletion and block rules): the records of a
 // source, of a type, or of a source and type, whose start is in [From, To). A zero SourceID or
 // TypeID leaves the scope without it, and a zero From or To leaves the range unbounded on that side.
-// A workout has no type, so that only a scope with a source and no type matches workouts.
 type Scope struct {
 	SourceID int64
 	TypeID   int64
@@ -142,6 +141,13 @@ func (s Scope) Valid() bool {
 	}
 
 	return s.From.IsZero() || s.To.IsZero() || s.To.After(s.From)
+}
+
+// MatchesWorkouts reports whether s can match workouts: a workout has no type, so that only a scope
+// with a source and no type matches workouts, so that what it removes is what its source rule
+// blocks (FR-1 and FR-4 of Deletion and block rules).
+func (s Scope) MatchesWorkouts() bool {
+	return s.SourceID != 0 && s.TypeID == 0
 }
 
 // SampleRowBytes is the average storage of a sample, its row and its index entries together. It was
@@ -201,9 +207,7 @@ type SamplesRepository interface {
 	// meanwhile. It returns ErrInvalid when limit is below 1.
 	DeleteByUser(ctx context.Context, userID int64, limit int) (int64, error)
 	// DeleteByScope removes at most limit samples of userID that scope matches, and returns them
-	// sorted by id, or an empty list once none is left. A batch takes the samples in the order of the
-	// index that the scope reads, so that it never sorts every sample of a large scope. The same
-	// transaction updates the data availability of their types and the sample counts of their
+	// sorted by id, or an empty list once none is left. The same transaction updates the data availability of their types and the sample counts of their
 	// sources. A source or type that userID does not have matches nothing. It returns ErrInvalid when
 	// limit is below 1 or scope is not Valid.
 	DeleteByScope(ctx context.Context, userID int64, scope Scope, limit int) ([]Sample, error)
