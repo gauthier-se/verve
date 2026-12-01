@@ -41,6 +41,8 @@ const (
 	TypeImportFailed                 = "import.failed"
 	TypeImportCancelled              = "import.cancelled"
 	TypeDataDeleted                  = "data.deleted"
+	TypeBlockRuleCreated             = "block_rule.created"
+	TypeBlockRuleRemoved             = "block_rule.removed"
 )
 
 // Event is an audit event to record, built by a constructor of this package.
@@ -498,6 +500,62 @@ func DataDeleted(userID int64, deleted DeletedData) Event {
 	}
 
 	return Event{eventType: TypeDataDeleted, actorID: userID, payload: payload}
+}
+
+// BlockRule is a block rule, as block_rule.created and block_rule.removed name it: its id, level and
+// origin, its source, 0 for none, the key of its type, empty for none, and the bounds of its time
+// range, each zero when unbounded. The events name a record rule by its id, level and origin only,
+// never by its record.
+type BlockRule struct {
+	ID       int64
+	Level    store.BlockLevel
+	SourceID int64
+	Type     string
+	From     time.Time
+	To       time.Time
+	Origin   store.BlockOrigin
+}
+
+type blockRulePayload struct {
+	ID       int64  `json:"id"`
+	Level    string `json:"level"`
+	SourceID int64  `json:"sourceId,omitempty"`
+	Type     string `json:"type,omitempty"`
+	From     string `json:"from,omitempty"`
+	To       string `json:"to,omitempty"`
+	Origin   string `json:"origin"`
+}
+
+// BlockRuleCreated is the user of userID creating rule, without deleting anything or with the
+// existing data of its scope deleted.
+func BlockRuleCreated(userID int64, rule BlockRule) Event {
+	return Event{eventType: TypeBlockRuleCreated, actorID: userID, payload: blockRulePayloadOf(rule)}
+}
+
+// BlockRuleRemoved is the user of userID removing rule.
+func BlockRuleRemoved(userID int64, rule BlockRule) Event {
+	return Event{eventType: TypeBlockRuleRemoved, actorID: userID, payload: blockRulePayloadOf(rule)}
+}
+
+// blockRulePayloadOf returns the payload of rule: its level by its name in the API, sourceAndType for
+// a rule of the source and type level, a member left out when the rule has none, its bounds as RFC
+// 3339 instants in UTC, and a record rule with its id, level and origin only.
+func blockRulePayloadOf(rule BlockRule) blockRulePayload {
+	payload := blockRulePayload{ID: rule.ID, Level: string(rule.Level), Origin: string(rule.Origin)}
+
+	switch rule.Level {
+	case store.BlockRecord:
+		return payload
+	case store.BlockSourceAndType:
+		payload.Level = "sourceAndType"
+	}
+
+	payload.SourceID = rule.SourceID
+	payload.Type = rule.Type
+	payload.From = instant(rule.From)
+	payload.To = instant(rule.To)
+
+	return payload
 }
 
 // instant returns t as an RFC 3339 instant in UTC, or an empty string for the zero time.

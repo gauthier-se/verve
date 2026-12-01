@@ -4798,7 +4798,7 @@
         ]
       },
       "post": {
-        "description": "Creates a rule that drops from future imports what a scope matches, a source, a type or both and a time range, and answers 201 with the rule, of origin `manual`. The scope is validated as one of POST /api/v1/data/delete, and a rule equal to one that the user has answers 409 `block_rule_exists`. A body larger than 4 KiB answers 413.",
+        "description": "Creates a rule that drops from future imports what a scope matches, a source, a type or both and a time range, and answers 201 with the rule, of origin `manual`. With `deleteExisting`, the request also queues the job that removes the existing records of the scope, as POST /api/v1/data/delete does. The scope is validated as one of POST /api/v1/data/delete, and a rule equal to one that the user has answers 409 `block_rule_exists`. A body larger than 4 KiB answers 413.",
         "operationId": "create-block-rule",
         "requestBody": {
           "content": {
@@ -4888,6 +4888,79 @@
           }
         ],
         "summary": "Create a block rule",
+        "tags": [
+          "Data"
+        ]
+      }
+    },
+    "/api/v1/block-rules/{id}": {
+      "delete": {
+        "description": "Removes a block rule of the current user and answers 204. It restores nothing: what the rule kept out comes back only with an import that contains it, such as an XML re-import. A rule of another user answers 404.",
+        "operationId": "delete-block-rule",
+        "parameters": [
+          {
+            "description": "The id of the rule.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The id of the rule.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Remove a block rule",
         "tags": [
           "Data"
         ]

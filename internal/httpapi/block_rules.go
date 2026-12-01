@@ -155,8 +155,14 @@ type blockRuleOutput struct {
 	Body BlockRule
 }
 
-// registerBlockRules registers GET and POST /api/v1/block-rules, which list and create the block
-// rules of the user of the session, the creation through deleter.
+// blockRuleInput is the input of DELETE /api/v1/block-rules/{id}.
+type blockRuleInput struct {
+	ID int64 `path:"id" doc:"The id of the rule."`
+}
+
+// registerBlockRules registers GET and POST /api/v1/block-rules and DELETE /api/v1/block-rules/{id},
+// which list, create and remove the block rules of the user of the session, the changes through
+// deleter.
 func registerBlockRules(api huma.API, deps APIDeps, deleter *deletion.Deleter) {
 	huma.Register(api, huma.Operation{
 		OperationID: "list-block-rules",
@@ -196,9 +202,10 @@ func registerBlockRules(api huma.API, deps APIDeps, deleter *deletion.Deleter) {
 		Path:        "/api/v1/block-rules",
 		Summary:     "Create a block rule",
 		Description: "Creates a rule that drops from future imports what a scope matches, a source, a type or both " +
-			"and a time range, and answers 201 with the rule, of origin `manual`. The scope is validated as one " +
-			"of POST /api/v1/data/delete, and a rule equal to one that the user has answers 409 " +
-			"`block_rule_exists`. A body larger than 4 KiB answers 413.",
+			"and a time range, and answers 201 with the rule, of origin `manual`. With `deleteExisting`, the " +
+			"request also queues the job that removes the existing records of the scope, as POST " +
+			"/api/v1/data/delete does. The scope is validated as one of POST /api/v1/data/delete, and a rule " +
+			"equal to one that the user has answers 409 `block_rule_exists`. A body larger than 4 KiB answers 413.",
 		Tags:          []string{"Data"},
 		Security:      sessionSecurity(),
 		MaxBodyBytes:  maxBlockRuleBodyBytes,
@@ -218,7 +225,7 @@ func registerBlockRules(api huma.API, deps APIDeps, deleter *deletion.Deleter) {
 			return nil, err
 		}
 
-		rule, err := deleter.CreateRule(ctx, principal.UserID, scope)
+		rule, err := deleter.CreateRule(ctx, principal.UserID, scope, in.Body.DeleteExisting)
 		if err != nil {
 			return nil, deletionError(err)
 		}
@@ -229,5 +236,30 @@ func registerBlockRules(api huma.API, deps APIDeps, deleter *deletion.Deleter) {
 		}
 
 		return &blockRuleOutput{Body: rules[0]}, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "delete-block-rule",
+		Method:      http.MethodDelete,
+		Path:        "/api/v1/block-rules/{id}",
+		Summary:     "Remove a block rule",
+		Description: "Removes a block rule of the current user and answers 204. It restores nothing: what the rule " +
+			"kept out comes back only with an import that contains it, such as an XML re-import. A rule of " +
+			"another user answers 404.",
+		Tags:          []string{"Data"},
+		Security:      sessionSecurity(),
+		DefaultStatus: http.StatusNoContent,
+		Errors:        []int{http.StatusUnauthorized, http.StatusNotFound},
+	}, func(ctx context.Context, in *blockRuleInput) (*struct{}, error) {
+		principal, err := requireUser(ctx)
+		if err != nil {
+			return nil, err
+		}
+
+		if err := deleter.RemoveRule(ctx, principal.UserID, in.ID); err != nil {
+			return nil, deletionError(err)
+		}
+
+		return &struct{}{}, nil
 	})
 }

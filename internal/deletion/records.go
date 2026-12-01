@@ -114,12 +114,12 @@ func recordDeleted(ctx context.Context, tx store.Repositories, userID int64, tar
 		scope := &audit.DeletedScope{SourceID: target.Scope.SourceID, From: target.Scope.From, To: target.Scope.To}
 
 		if target.Scope.TypeID != 0 {
-			metricType, err := tx.MetricTypes().Get(ctx, target.Scope.TypeID)
+			key, err := typeKey(ctx, tx, target.Scope.TypeID)
 			if err != nil {
-				return fmt.Errorf("get metric type: %w", err)
+				return err
 			}
 
-			scope.Type = metricType.Key
+			scope.Type = key
 		}
 
 		deleted.Scope = scope

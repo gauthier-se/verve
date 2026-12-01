@@ -2410,6 +2410,48 @@ export type CreateBlockRuleResponses = {
 
 export type CreateBlockRuleResponse = CreateBlockRuleResponses[keyof CreateBlockRuleResponses];
 
+export type DeleteBlockRuleData = {
+    body?: never;
+    path: {
+        /**
+         * The id of the rule.
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/api/v1/block-rules/{id}';
+};
+
+export type DeleteBlockRuleErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Unprocessable Entity
+     */
+    422: Problem;
+    /**
+     * Internal Server Error
+     */
+    500: Problem;
+};
+
+export type DeleteBlockRuleError = DeleteBlockRuleErrors[keyof DeleteBlockRuleErrors];
+
+export type DeleteBlockRuleResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type DeleteBlockRuleResponse = DeleteBlockRuleResponses[keyof DeleteBlockRuleResponses];
+
 export type DeleteDataData = {
     body: DataDeletionBody;
     path?: never;
