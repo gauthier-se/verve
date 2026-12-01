@@ -168,3 +168,34 @@ WHERE id IN (SELECT old.id
              ORDER BY old.id
              LIMIT sqlc.arg(batch_size))
 RETURNING *;
+
+-- name: DeleteUserWorkoutsByIDs :many
+-- Removes the workouts of a user among ids, found by their primary key, and their routes by their
+-- foreign key.
+DELETE
+FROM workouts
+WHERE user_id = sqlc.arg(user_id)
+  AND id IN (sqlc.slice(ids))
+RETURNING *;
+
+-- name: ExtentOfUserWorkoutsByIDs :one
+-- The number of the workouts of a user among ids, duplicates included, with their first start and
+-- last end, 0 without workouts.
+SELECT count(*)                                     AS count,
+       CAST(coalesce(min(start_at), 0) AS INTEGER) AS first_start,
+       CAST(coalesce(max(end_at), 0) AS INTEGER)   AS last_end
+FROM workouts
+WHERE user_id = sqlc.arg(user_id)
+  AND id IN (sqlc.slice(ids));
+
+-- name: ExtentOfUserWorkoutsOfSource :one
+-- The workouts of a source of a user whose start is in a range, as DeleteUserWorkoutsOfSource finds
+-- them, through the index on (user_id, source_id).
+SELECT count(*)                                     AS count,
+       CAST(coalesce(min(start_at), 0) AS INTEGER) AS first_start,
+       CAST(coalesce(max(end_at), 0) AS INTEGER)   AS last_end
+FROM workouts
+WHERE user_id = sqlc.arg(user_id)
+  AND source_id = sqlc.arg(source_id)
+  AND +start_at >= sqlc.arg(from_at)
+  AND +start_at < sqlc.arg(to_at);

@@ -179,6 +179,18 @@ type WorkoutsRepository interface {
 	// returns ErrInvalid when limit is below 1 or scope is not Valid.
 	DeleteByScope(ctx context.Context, userID int64, scope Scope, limit int) ([]Workout, error)
 
+	// DeleteByIDs removes the workouts of userID whose id is among ids, an id listed twice once,
+	// with their routes, and returns them sorted by id. An id of no workout of userID is skipped.
+	// Their duplicates stay as they are: the caller evaluates them again.
+	DeleteByIDs(ctx context.Context, userID int64, ids []int64) ([]Workout, error)
+	// ExtentOfIDs returns the extent of the workouts of userID whose id is among ids, duplicates
+	// included, each counted once, an id of no workout of userID skipped.
+	ExtentOfIDs(ctx context.Context, userID int64, ids []int64) (Extent, error)
+	// ExtentOfScope returns the extent of the workouts of userID that scope matches, those that
+	// DeleteByScope removes, the zero extent for a scope that does not MatchesWorkouts. It returns
+	// ErrInvalid when scope is not Valid.
+	ExtentOfScope(ctx context.Context, userID int64, scope Scope) (Extent, error)
+
 	// SetRoute stores route as the route of the workout of workoutID of userID, replacing the one it
 	// had: a workout has at most one route. It returns ErrNotFound when userID has no such workout,
 	// and ErrInvalid, writing nothing, when the route has an empty encoding, a point count below 1, a

@@ -266,3 +266,57 @@ WHERE user_id = sqlc.arg(user_id) AND source_id = sqlc.arg(source_id) AND count 
 UPDATE source_stats
 SET count = count - sqlc.arg(removed)
 WHERE user_id = sqlc.arg(user_id) AND source_id = sqlc.arg(source_id);
+
+-- name: DeleteUserSamplesByIDs :many
+-- Removes the samples of a user among ids, found by their primary key.
+DELETE
+FROM samples
+WHERE user_id = sqlc.arg(user_id)
+  AND id IN (sqlc.slice(ids))
+RETURNING *;
+
+-- name: ExtentOfUserSamplesByIDs :one
+-- The number of the samples of a user among ids, with their first start and last end, 0 without
+-- samples.
+SELECT count(*)                                     AS count,
+       CAST(coalesce(min(start_at), 0) AS INTEGER) AS first_start,
+       CAST(coalesce(max(end_at), 0) AS INTEGER)   AS last_end
+FROM samples
+WHERE user_id = sqlc.arg(user_id)
+  AND id IN (sqlc.slice(ids));
+
+-- name: ExtentOfUserSamplesOfType :one
+-- The samples of a user and type whose start is in a range, as DeleteUserSamplesOfType finds them.
+SELECT count(*)                                     AS count,
+       CAST(coalesce(min(start_at), 0) AS INTEGER) AS first_start,
+       CAST(coalesce(max(end_at), 0) AS INTEGER)   AS last_end
+FROM samples
+WHERE user_id = sqlc.arg(user_id)
+  AND type_id = sqlc.arg(type_id)
+  AND start_at >= sqlc.arg(from_at)
+  AND start_at < sqlc.arg(to_at);
+
+-- name: ExtentOfUserSamplesOfSource :one
+-- The samples of a source of a user whose start is in a range, as DeleteUserSamplesOfSource finds
+-- them, through the index on (user_id, source_id, type_id).
+SELECT count(*)                                     AS count,
+       CAST(coalesce(min(start_at), 0) AS INTEGER) AS first_start,
+       CAST(coalesce(max(end_at), 0) AS INTEGER)   AS last_end
+FROM samples
+WHERE user_id = sqlc.arg(user_id)
+  AND source_id = sqlc.arg(source_id)
+  AND +start_at >= sqlc.arg(from_at)
+  AND +start_at < sqlc.arg(to_at);
+
+-- name: ExtentOfUserSamplesOfSourceAndType :one
+-- The samples of a source and type of a user whose start is in a range, as
+-- DeleteUserSamplesOfSourceAndType finds them, through the index on (user_id, source_id, type_id).
+SELECT count(*)                                     AS count,
+       CAST(coalesce(min(start_at), 0) AS INTEGER) AS first_start,
+       CAST(coalesce(max(end_at), 0) AS INTEGER)   AS last_end
+FROM samples
+WHERE user_id = sqlc.arg(user_id)
+  AND source_id = sqlc.arg(source_id)
+  AND type_id = sqlc.arg(type_id)
+  AND +start_at >= sqlc.arg(from_at)
+  AND +start_at < sqlc.arg(to_at);

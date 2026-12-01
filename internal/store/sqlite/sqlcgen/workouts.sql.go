@@ -126,6 +126,80 @@ func (q *Queries) DeleteUserWorkouts(ctx context.Context, arg DeleteUserWorkouts
 	return result.RowsAffected()
 }
 
+const deleteUserWorkoutsByIDs = `-- name: DeleteUserWorkoutsByIDs :many
+DELETE
+FROM workouts
+WHERE user_id = ?1
+  AND id IN (/*SLICE:ids*/?)
+RETURNING id, user_id, source_id, origin, external_id, activity, start_at, end_at, utc_offset, duration, distance, active_energy, total_energy, elevation_gain, elevation_loss, avg_heart_rate, max_heart_rate, indoor, location_type, events, metadata, import_id, natural_key, duplicate_of
+`
+
+type DeleteUserWorkoutsByIDsParams struct {
+	UserID int64
+	Ids    []int64
+}
+
+// Removes the workouts of a user among ids, found by their primary key, and their routes by their
+// foreign key.
+func (q *Queries) DeleteUserWorkoutsByIDs(ctx context.Context, arg DeleteUserWorkoutsByIDsParams) ([]Workout, error) {
+	query := deleteUserWorkoutsByIDs
+	var queryParams []interface{}
+	queryParams = append(queryParams, arg.UserID)
+	if len(arg.Ids) > 0 {
+		for _, v := range arg.Ids {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:ids*/?", strings.Repeat(",?", len(arg.Ids))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Workout
+	for rows.Next() {
+		var i Workout
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.SourceID,
+			&i.Origin,
+			&i.ExternalID,
+			&i.Activity,
+			&i.StartAt,
+			&i.EndAt,
+			&i.UtcOffset,
+			&i.Duration,
+			&i.Distance,
+			&i.ActiveEnergy,
+			&i.TotalEnergy,
+			&i.ElevationGain,
+			&i.ElevationLoss,
+			&i.AvgHeartRate,
+			&i.MaxHeartRate,
+			&i.Indoor,
+			&i.LocationType,
+			&i.Events,
+			&i.Metadata,
+			&i.ImportID,
+			&i.NaturalKey,
+			&i.DuplicateOf,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const deleteUserWorkoutsOfSource = `-- name: DeleteUserWorkoutsOfSource :many
 DELETE
 FROM workouts
@@ -204,6 +278,84 @@ func (q *Queries) DeleteUserWorkoutsOfSource(ctx context.Context, arg DeleteUser
 		return nil, err
 	}
 	return items, nil
+}
+
+const extentOfUserWorkoutsByIDs = `-- name: ExtentOfUserWorkoutsByIDs :one
+SELECT count(*)                                     AS count,
+       CAST(coalesce(min(start_at), 0) AS INTEGER) AS first_start,
+       CAST(coalesce(max(end_at), 0) AS INTEGER)   AS last_end
+FROM workouts
+WHERE user_id = ?1
+  AND id IN (/*SLICE:ids*/?)
+`
+
+type ExtentOfUserWorkoutsByIDsParams struct {
+	UserID int64
+	Ids    []int64
+}
+
+type ExtentOfUserWorkoutsByIDsRow struct {
+	Count      int64
+	FirstStart int64
+	LastEnd    int64
+}
+
+// The number of the workouts of a user among ids, duplicates included, with their first start and
+// last end, 0 without workouts.
+func (q *Queries) ExtentOfUserWorkoutsByIDs(ctx context.Context, arg ExtentOfUserWorkoutsByIDsParams) (ExtentOfUserWorkoutsByIDsRow, error) {
+	query := extentOfUserWorkoutsByIDs
+	var queryParams []interface{}
+	queryParams = append(queryParams, arg.UserID)
+	if len(arg.Ids) > 0 {
+		for _, v := range arg.Ids {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:ids*/?", strings.Repeat(",?", len(arg.Ids))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
+	}
+	row := q.db.QueryRowContext(ctx, query, queryParams...)
+	var i ExtentOfUserWorkoutsByIDsRow
+	err := row.Scan(&i.Count, &i.FirstStart, &i.LastEnd)
+	return i, err
+}
+
+const extentOfUserWorkoutsOfSource = `-- name: ExtentOfUserWorkoutsOfSource :one
+SELECT count(*)                                     AS count,
+       CAST(coalesce(min(start_at), 0) AS INTEGER) AS first_start,
+       CAST(coalesce(max(end_at), 0) AS INTEGER)   AS last_end
+FROM workouts
+WHERE user_id = ?1
+  AND source_id = ?2
+  AND +start_at >= ?3
+  AND +start_at < ?4
+`
+
+type ExtentOfUserWorkoutsOfSourceParams struct {
+	UserID   int64
+	SourceID int64
+	FromAt   int64
+	ToAt     int64
+}
+
+type ExtentOfUserWorkoutsOfSourceRow struct {
+	Count      int64
+	FirstStart int64
+	LastEnd    int64
+}
+
+// The workouts of a source of a user whose start is in a range, as DeleteUserWorkoutsOfSource finds
+// them, through the index on (user_id, source_id).
+func (q *Queries) ExtentOfUserWorkoutsOfSource(ctx context.Context, arg ExtentOfUserWorkoutsOfSourceParams) (ExtentOfUserWorkoutsOfSourceRow, error) {
+	row := q.db.QueryRowContext(ctx, extentOfUserWorkoutsOfSource,
+		arg.UserID,
+		arg.SourceID,
+		arg.FromAt,
+		arg.ToAt,
+	)
+	var i ExtentOfUserWorkoutsOfSourceRow
+	err := row.Scan(&i.Count, &i.FirstStart, &i.LastEnd)
+	return i, err
 }
 
 const getUserWorkout = `-- name: GetUserWorkout :one
