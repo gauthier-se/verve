@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -593,7 +594,7 @@ func (r countingWorkouts) DeleteRoutesByScope(ctx context.Context, userID int64,
 
 // seedLarge stores, for the user, 1,001 weights of the app and 1,001 runs of the app an hour apart,
 // the first 101 with a route, a weight of the watch, and a manual run that duplicates the first run
-// of the app, in one transaction.
+// of the app, in one transaction, and computes the aggregates of the weights.
 func (e *deletionEnv) seedLarge(t *testing.T) {
 	t.Helper()
 
@@ -637,6 +638,11 @@ func (e *deletionEnv) seedLarge(t *testing.T) {
 	}))
 
 	e.evaluateDuplicates(t, ids[0], ids[len(ids)-1])
+
+	require.NoError(t, e.store.WithTx(ctx, func(ctx context.Context, tx store.Repositories) error {
+		return aggregate.NewRecorder(nil).RecomputeTypes(ctx, tx, e.user.ID, e.weight.ID)
+	}))
+	e.runJobs(t)
 }
 
 // deletionResult is what a deletion leaves of the data of the user.
@@ -645,17 +651,24 @@ type deletionResult struct {
 	workouts map[string]bool
 	stats    []store.SampleStats
 	counts   map[int64]int64
+	// weights holds the number of weights of each day of the daily aggregates, by start.
+	weights map[time.Time]int64
 }
 
-// result returns what is left of the data of the user: the keys of their samples, whether each of
-// their workouts is kept, their data availability and the sample counts of their sources.
+// result runs the queued jobs, the recomputation of the aggregates among them, and returns what is
+// left of the data of the user: the keys of their samples, whether each of their workouts is kept,
+// their data availability, the sample counts of their sources and their daily weights.
 func (e *deletionEnv) result(t *testing.T) deletionResult {
 	t.Helper()
 
-	stats, err := e.store.Samples().Stats(t.Context(), e.user.ID)
+	ctx := t.Context()
+
+	e.runJobs(t)
+
+	stats, err := e.store.Samples().Stats(ctx, e.user.ID)
 	require.NoError(t, err)
 
-	counts, err := e.store.Sources().SampleCounts(t.Context(), e.user.ID)
+	counts, err := e.store.Sources().SampleCounts(ctx, e.user.ID)
 	require.NoError(t, err)
 
 	kept := map[string]bool{}
@@ -663,7 +676,15 @@ func (e *deletionEnv) result(t *testing.T) deletionResult {
 		kept[string(w.NaturalKey)] = w.DuplicateOf == 0
 	}
 
-	return deletionResult{samples: e.sampleKeys(t, e.user), workouts: kept, stats: stats, counts: counts}
+	rows, err := e.store.Aggregates().ListDaily(ctx, e.user.ID, e.weight.ID, day(-10), day(100))
+	require.NoError(t, err)
+
+	weights := map[time.Time]int64{}
+	for _, row := range rows {
+		weights[row.Start] = row.Count
+	}
+
+	return deletionResult{samples: e.sampleKeys(t, e.user), workouts: kept, stats: stats, counts: counts, weights: weights}
 }
 
 // Given more records than a batch, when the job runs, then each transaction removes at most 1,000
@@ -694,11 +715,13 @@ func TestDeletion_EachTransactionRemovesAtMostABatch(t *testing.T) {
 		workouts: map[string]bool{"run manual": true},
 		stats:    []store.SampleStats{{TypeID: env.weight.ID, FirstAt: day0, LastAt: day0, Count: 1}},
 		counts:   map[int64]int64{env.watch.ID: 1},
+		weights:  map[time.Time]int64{day0.Truncate(24 * time.Hour): 1},
 	}, env.result(t))
 }
 
 // Given more records than a batch, when the job is stopped between batches, then it resumes on its
-// next run and ends as an uninterrupted run would.
+// next run and ends as an uninterrupted run would, its aggregates included: each batch records the
+// ranges of what it removed.
 func TestDeletion_StoppedJobResumesAndEndsAsAnUninterruptedRun(t *testing.T) {
 	t.Parallel()
 
@@ -737,4 +760,50 @@ func TestDeletion_StoppedJobResumesAndEndsAsAnUninterruptedRun(t *testing.T) {
 			require.Equal(t, want, env.result(t))
 		})
 	}
+}
+
+// Given a scope, when Queue queues its job, then the job has the user as its user and the serial key
+// of the imports of the user, and its payload holds the source, the type and the bounds of the scope
+// as RFC 3339 instants in UTC, a member left out when the scope has none. A scope without source and
+// type is refused.
+func TestQueue_WritesThePayloadOfTheScope(t *testing.T) {
+	t.Parallel()
+
+	env := newDeletionEnv(t)
+	paris := time.FixedZone("CET", 3600)
+
+	for _, tc := range []struct {
+		name  string
+		scope store.Scope
+		want  string
+	}{
+		{"Full", store.Scope{SourceID: 3, TypeID: 12, From: time.Date(2019, 1, 1, 1, 0, 0, 0, paris), To: time.Date(2022, 1, 1, 0, 0, 0, 0, time.UTC)},
+			`{"sourceId":3,"typeId":12,"from":"2019-01-01T00:00:00Z","to":"2022-01-01T00:00:00Z"}`},
+		{"TypeOnly", store.Scope{TypeID: 12}, `{"typeId":12}`},
+		{"SourceFrom", store.Scope{SourceID: 3, From: time.Date(2019, 1, 1, 0, 0, 0, 0, time.UTC)}, `{"sourceId":3,"from":"2019-01-01T00:00:00Z"}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var job store.Job
+
+			require.NoError(t, env.store.WithTx(t.Context(), func(ctx context.Context, tx store.Repositories) error {
+				var err error
+
+				job, err = deletion.Queue(ctx, tx, nil, env.user.ID, tc.scope)
+
+				return err
+			}))
+
+			require.Equal(t, deletion.KindDelete, job.Kind)
+			require.Equal(t, env.user.ID, job.UserID)
+			require.Equal(t, "import:"+strconv.FormatInt(env.user.ID, 10), job.SerialKey)
+			require.JSONEq(t, tc.want, string(job.Payload))
+		})
+	}
+
+	err := env.store.WithTx(t.Context(), func(ctx context.Context, tx store.Repositories) error {
+		_, err := deletion.Queue(ctx, tx, nil, env.user.ID, store.Scope{From: day(0), To: day(1)})
+
+		return err
+	})
+	require.ErrorIs(t, err, store.ErrInvalid)
 }
