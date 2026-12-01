@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"slices"
 	"testing"
 	"time"
@@ -992,7 +993,8 @@ func runWorkoutsDeleteByScope(t *testing.T, newStore NewStoreFunc) {
 
 	// Given workouts of two sources of a user, one with a route, and a workout with a route of
 	// another user, when DeleteByScope runs for a source with a limit of two until a call removes
-	// fewer, then each call removes at most two workouts of the source whose start is in the range,
+	// fewer, each call after the cursor that the previous one returned, then each call removes at
+	// most two workouts of the source whose start is in the range,
 	// with their routes, and returns them as they were, sorted by id: a workout that starts at From
 	// is removed, and one that starts at To stays. The other source and the other user keep theirs.
 	for _, tc := range []struct {
@@ -1017,11 +1019,16 @@ func runWorkoutsDeleteByScope(t *testing.T, newStore NewStoreFunc) {
 			byKey := st.scopeWorkouts(ctx, t)
 			all := st.mustWorkoutKeys(ctx, t, st.user.ID)
 
-			var removed []string
+			var (
+				removed []string
+				after   store.ScopeCursor
+			)
 
 			for {
-				got, err := st.store.Workouts().DeleteByScope(ctx, st.user.ID, tc.scope(st), 2)
+				got, next, err := st.store.Workouts().DeleteByScope(ctx, st.user.ID, tc.scope(st), after, 2)
 				require.NoError(t, err)
+
+				after = next
 				require.LessOrEqual(t, len(got), 2)
 				require.True(t, slices.IsSortedFunc(got, func(a, b store.Workout) int { return cmp.Compare(a.ID, b.ID) }))
 
@@ -1053,6 +1060,63 @@ func runWorkoutsDeleteByScope(t *testing.T, newStore NewStoreFunc) {
 		})
 	}
 
+	// Given workouts of two sources of a user, when DeleteByScope runs for a source after a cursor,
+	// then it removes only the workouts of the scope after it, by id, and returns the cursor of the
+	// last workout it removed, or the cursor it was given when it removes none.
+	t.Run("DeleteByScopeRemovesTheWorkoutsAfterTheCursor", func(t *testing.T) {
+		t.Parallel()
+
+		st := newWorkoutsTest(t, newStore)
+		ctx := t.Context()
+
+		byKey := st.scopeWorkouts(ctx, t)
+		errRollback := errors.New("roll back")
+
+		cursorOf := func(key string) store.ScopeCursor { return store.ScopeCursor{ID: byKey[key].ID} }
+
+		for _, tc := range []struct {
+			name    string
+			scope   store.Scope
+			after   store.ScopeCursor
+			want    []string
+			wantEnd store.ScopeCursor
+		}{
+			{"SourceAfterA", store.Scope{SourceID: st.source.ID}, cursorOf("a"), []string{"b", "c"}, cursorOf("c")},
+			{"SourceInARangeAfterA", store.Scope{SourceID: st.source.ID, From: hour(1), To: hour(2)}, cursorOf("a"), []string{"b"}, cursorOf("b")},
+			{"SourceInARangeAfterB", store.Scope{SourceID: st.source.ID, From: hour(1), To: hour(2)}, cursorOf("b"), nil, cursorOf("b")},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
+
+				var (
+					got []store.Workout
+					end store.ScopeCursor
+				)
+
+				// Each case rolls back, so that each case finds every workout.
+				err := st.store.WithTx(ctx, func(ctx context.Context, tx store.Repositories) error {
+					var err error
+
+					got, end, err = tx.Workouts().DeleteByScope(ctx, st.user.ID, tc.scope, tc.after, 10)
+					if err != nil {
+						return err
+					}
+
+					return errRollback
+				})
+				require.ErrorIs(t, err, errRollback)
+
+				keys := []string{}
+				for _, workout := range got {
+					keys = append(keys, string(workout.NaturalKey))
+				}
+
+				require.ElementsMatch(t, tc.want, keys)
+				require.Equal(t, tc.wantEnd, end)
+			})
+		}
+	})
+
 	// Given workouts of a user, when DeleteByScope runs for a scope with a type, which no workout
 	// has, a source that does not exist, a source of another user, or a range without workouts, then
 	// it returns no workout and removes nothing.
@@ -1075,7 +1139,7 @@ func runWorkoutsDeleteByScope(t *testing.T, newStore NewStoreFunc) {
 			{SourceID: st.foreign.ID},
 			{SourceID: st.source.ID, From: hour(3)},
 		} {
-			got, err := st.store.Workouts().DeleteByScope(ctx, st.user.ID, scope, 10)
+			got, _, err := st.store.Workouts().DeleteByScope(ctx, st.user.ID, scope, store.ScopeCursor{}, 10)
 			require.NoError(t, err)
 			require.Empty(t, got, "scope %+v", scope)
 		}
@@ -1104,7 +1168,7 @@ func runWorkoutsDeleteByScope(t *testing.T, newStore NewStoreFunc) {
 			{"EmptyRange", store.Scope{SourceID: st.source.ID, From: hour(1), To: hour(1)}, 10},
 			{"ToBeforeFrom", store.Scope{SourceID: st.source.ID, From: hour(2), To: hour(1)}, 10},
 		} {
-			_, err := st.store.Workouts().DeleteByScope(ctx, st.user.ID, tc.scope, tc.limit)
+			_, _, err := st.store.Workouts().DeleteByScope(ctx, st.user.ID, tc.scope, store.ScopeCursor{}, tc.limit)
 			require.ErrorIs(t, err, store.ErrInvalid, tc.name)
 		}
 

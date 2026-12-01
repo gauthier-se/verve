@@ -237,18 +237,19 @@ func (r samples) DeleteByKey(ctx context.Context, userID int64, key []byte) (sto
 }
 
 // DeleteByScope removes the samples of one batch with the query of the shape of scope, which takes
-// them in the order of the index that it reads, so that a batch never sorts every sample of a large
-// scope. It then subtracts them from the data availability of each of their types and the count of each of their
-// sources, once per type and once per source.
-func (r samples) DeleteByScope(ctx context.Context, userID int64, scope store.Scope, limit int) ([]store.Sample, error) {
+// them in the order of the index that it reads, from the cursor for a scope with a source, so that a
+// batch never sorts every sample of a large scope, nor reads again the samples of the source that
+// the previous batches went past. It then subtracts them from the data availability of each of their
+// types and the count of each of their sources, once per type and once per source.
+func (r samples) DeleteByScope(ctx context.Context, userID int64, scope store.Scope, after store.ScopeCursor, limit int) ([]store.Sample, store.ScopeCursor, error) {
 	if limit < 1 || !scope.Valid() {
-		return nil, fmt.Errorf("delete samples of user %d: limit %d, scope %+v: %w", userID, limit, scope, store.ErrInvalid)
+		return nil, store.ScopeCursor{}, fmt.Errorf("delete samples of user %d: limit %d, scope %+v: %w", userID, limit, scope, store.ErrInvalid)
 	}
 
 	var removed []store.Sample
 
 	err := r.q.write(ctx, func(q *sqlcgen.Queries) error {
-		rows, err := deleteSamplesOfScope(ctx, q, userID, scope, limit)
+		rows, err := deleteSamplesOfScope(ctx, q, userID, scope, after, limit)
 		if err != nil {
 			return err
 		}
@@ -261,12 +262,34 @@ func (r samples) DeleteByScope(ctx context.Context, userID int64, scope store.Sc
 		return subtractRemovedSamples(ctx, q, userID, rows)
 	})
 	if err != nil {
-		return nil, fmt.Errorf("delete samples of user %d by scope: %w", userID, err)
+		return nil, store.ScopeCursor{}, fmt.Errorf("delete samples of user %d by scope: %w", userID, err)
 	}
 
 	slices.SortFunc(removed, func(a, b store.Sample) int { return cmp.Compare(a.ID, b.ID) })
 
-	return removed, nil
+	return removed, nextSamplesCursor(scope, after, removed), nil
+}
+
+// nextSamplesCursor returns the cursor of the batch of scope that follows the one that started at
+// after and removed removed: that of the last removed sample by type then id, after when it removed
+// none, and the zero cursor for a scope without source, which ignores cursors.
+func nextSamplesCursor(scope store.Scope, after store.ScopeCursor, removed []store.Sample) store.ScopeCursor {
+	if scope.SourceID == 0 {
+		return store.ScopeCursor{}
+	}
+
+	for _, s := range removed {
+		if compareCursors(store.ScopeCursor{TypeID: s.TypeID, ID: s.ID}, after) > 0 {
+			after = store.ScopeCursor{TypeID: s.TypeID, ID: s.ID}
+		}
+	}
+
+	return after
+}
+
+// compareCursors compares a and b by type, then id.
+func compareCursors(a, b store.ScopeCursor) int {
+	return cmp.Or(cmp.Compare(a.TypeID, b.TypeID), cmp.Compare(a.ID, b.ID))
 }
 
 // subtractRemovedSamples subtracts rows, removed samples of the user of userID, from the data
@@ -297,19 +320,31 @@ func subtractRemovedSamples(ctx context.Context, q *sqlcgen.Queries, userID int6
 }
 
 // deleteSamplesOfScope removes at most limit samples of userID that scope matches, through the index
-// that its shape reads: on (user_id, source_id, type_id) for a scope with a source, and on (user_id,
-// type_id, start_at) for a type alone.
-func deleteSamplesOfScope(ctx context.Context, q *sqlcgen.Queries, userID int64, scope store.Scope, limit int) ([]sqlcgen.Sample, error) {
+// that its shape reads: on (user_id, source_id, type_id) from after for a scope with a source, and on
+// (user_id, type_id, start_at) for a type alone.
+func deleteSamplesOfScope(ctx context.Context, q *sqlcgen.Queries, userID int64, scope store.Scope, after store.ScopeCursor, limit int) ([]sqlcgen.Sample, error) {
 	fromAt, toAt := scopeMillis(scope)
 
 	switch {
 	case scope.SourceID != 0 && scope.TypeID != 0:
+		// The samples of one type come after a cursor of a smaller type, and none after one of a
+		// larger type. A row value on the type would keep the planner from starting the index at the
+		// id.
+		afterID := after.ID
+
+		switch {
+		case after.TypeID > scope.TypeID:
+			return nil, nil
+		case after.TypeID < scope.TypeID:
+			afterID = 0
+		}
+
 		return q.DeleteUserSamplesOfSourceAndType(ctx, sqlcgen.DeleteUserSamplesOfSourceAndTypeParams{
-			UserID: userID, SourceID: scope.SourceID, TypeID: scope.TypeID, FromAt: fromAt, ToAt: toAt, BatchSize: int64(limit),
+			UserID: userID, SourceID: scope.SourceID, TypeID: scope.TypeID, AfterID: afterID, FromAt: fromAt, ToAt: toAt, BatchSize: int64(limit),
 		})
 	case scope.SourceID != 0:
 		return q.DeleteUserSamplesOfSource(ctx, sqlcgen.DeleteUserSamplesOfSourceParams{
-			UserID: userID, SourceID: scope.SourceID, FromAt: fromAt, ToAt: toAt, BatchSize: int64(limit),
+			UserID: userID, SourceID: scope.SourceID, AfterTypeID: after.TypeID, AfterID: after.ID, FromAt: fromAt, ToAt: toAt, BatchSize: int64(limit),
 		})
 	default:
 		return q.DeleteUserSamplesOfType(ctx, sqlcgen.DeleteUserSamplesOfTypeParams{

@@ -132,16 +132,18 @@ WHERE id IN (SELECT old.id
 RETURNING *;
 
 -- name: DeleteUserSamplesOfSource :many
--- Removes the first samples of a source of a user whose start is in a range, in the order of the
--- index on (user_id, source_id, type_id), which holds the id: by type, then id. The unary plus keeps
--- the planner off the index on (user_id, type_id, start_at), which would sort the samples of every
--- source in the range on each batch.
+-- Removes the first samples of a source of a user whose start is in a range after a position, in the
+-- order of the index on (user_id, source_id, type_id), which holds the id: by type, then id. The
+-- index starts at the position, so that a batch does not read again the samples out of the range
+-- that the previous batches went past. The unary plus keeps the planner off the index on (user_id,
+-- type_id, start_at), which would sort the samples of every source in the range on each batch.
 DELETE
 FROM samples
 WHERE id IN (SELECT old.id
              FROM samples AS old
              WHERE old.user_id = sqlc.arg(user_id)
                AND old.source_id = sqlc.arg(source_id)
+               AND (old.type_id, old.id) > (sqlc.arg(after_type_id), sqlc.arg(after_id))
                AND +old.start_at >= sqlc.arg(from_at)
                AND +old.start_at < sqlc.arg(to_at)
              ORDER BY old.type_id, old.id
@@ -149,10 +151,11 @@ WHERE id IN (SELECT old.id
 RETURNING *;
 
 -- name: DeleteUserSamplesOfSourceAndType :many
--- Removes the first samples of a source and type of a user whose start is in a range, by id, the
--- order of the index on (user_id, source_id, type_id) for one type. The unary plus keeps the planner
--- off the index on (user_id, type_id, start_at), which would sort the samples of every source in
--- the range on each batch.
+-- Removes the first samples of a source and type of a user whose start is in a range after an id,
+-- by id, the order of the index on (user_id, source_id, type_id) for one type. The index starts
+-- after the id, so that a batch does not read again the samples out of the range that the previous
+-- batches went past. The unary plus keeps the planner off the index on (user_id, type_id,
+-- start_at), which would sort the samples of every source in the range on each batch.
 DELETE
 FROM samples
 WHERE id IN (SELECT old.id
@@ -160,6 +163,7 @@ WHERE id IN (SELECT old.id
              WHERE old.user_id = sqlc.arg(user_id)
                AND old.source_id = sqlc.arg(source_id)
                AND old.type_id = sqlc.arg(type_id)
+               AND old.id > sqlc.arg(after_id)
                AND +old.start_at >= sqlc.arg(from_at)
                AND +old.start_at < sqlc.arg(to_at)
              ORDER BY old.id

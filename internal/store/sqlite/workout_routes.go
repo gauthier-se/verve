@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 
 	"github.com/gauthier-se/verve/internal/store"
 	"github.com/gauthier-se/verve/internal/store/sqlite/sqlcgen"
@@ -129,33 +130,37 @@ func (r workouts) DeleteRoutesByUser(ctx context.Context, userID int64, limit in
 	return deleted, nil
 }
 
-func (r workouts) DeleteRoutesByScope(ctx context.Context, userID int64, scope store.Scope, limit int) (int64, error) {
+func (r workouts) DeleteRoutesByScope(ctx context.Context, userID int64, scope store.Scope, after store.ScopeCursor, limit int) (int64, store.ScopeCursor, error) {
 	if limit < 1 || !scope.Valid() {
-		return 0, fmt.Errorf("delete routes of user %d: limit %d, scope %+v: %w", userID, limit, scope, store.ErrInvalid)
+		return 0, store.ScopeCursor{}, fmt.Errorf("delete routes of user %d: limit %d, scope %+v: %w", userID, limit, scope, store.ErrInvalid)
 	}
 
 	if !scope.MatchesWorkouts() {
-		return 0, nil
+		return 0, after, nil
 	}
 
 	fromAt, toAt := scopeMillis(scope)
 
-	var deleted int64
+	var workoutIDs []int64
 
 	err := r.q.write(ctx, func(q *sqlcgen.Queries) error {
 		var err error
 
-		deleted, err = q.DeleteUserWorkoutRoutesOfSource(ctx, sqlcgen.DeleteUserWorkoutRoutesOfSourceParams{
-			UserID: userID, SourceID: scope.SourceID, FromAt: fromAt, ToAt: toAt, BatchSize: int64(limit),
+		workoutIDs, err = q.DeleteUserWorkoutRoutesOfSource(ctx, sqlcgen.DeleteUserWorkoutRoutesOfSourceParams{
+			UserID: userID, SourceID: scope.SourceID, AfterID: after.ID, FromAt: fromAt, ToAt: toAt, BatchSize: int64(limit),
 		})
 
 		return err
 	})
 	if err != nil {
-		return 0, fmt.Errorf("delete routes of user %d by scope: %w", userID, err)
+		return 0, store.ScopeCursor{}, fmt.Errorf("delete routes of user %d by scope: %w", userID, err)
 	}
 
-	return deleted, nil
+	if len(workoutIDs) > 0 {
+		after = store.ScopeCursor{ID: slices.Max(workoutIDs)}
+	}
+
+	return int64(len(workoutIDs)), after, nil
 }
 
 // checkRoute returns ErrInvalid when route has a field that the store refuses.

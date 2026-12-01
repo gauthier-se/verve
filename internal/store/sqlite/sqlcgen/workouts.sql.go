@@ -207,29 +207,33 @@ WHERE id IN (SELECT old.id
              FROM workouts AS old
              WHERE old.user_id = ?1
                AND old.source_id = ?2
-               AND +old.start_at >= ?3
-               AND +old.start_at < ?4
+               AND old.id > ?3
+               AND +old.start_at >= ?4
+               AND +old.start_at < ?5
              ORDER BY old.id
-             LIMIT ?5)
+             LIMIT ?6)
 RETURNING id, user_id, source_id, origin, external_id, activity, start_at, end_at, utc_offset, duration, distance, active_energy, total_energy, elevation_gain, elevation_loss, avg_heart_rate, max_heart_rate, indoor, location_type, events, metadata, import_id, natural_key, duplicate_of
 `
 
 type DeleteUserWorkoutsOfSourceParams struct {
 	UserID    int64
 	SourceID  int64
+	AfterID   int64
 	FromAt    int64
 	ToAt      int64
 	BatchSize int64
 }
 
-// Removes the first workouts of a source of a user whose start is in a range, by id, the order of
-// the index on (user_id, source_id), which holds the id, and their routes by their foreign key. The
-// unary plus keeps the planner off the index on (user_id, start_at), which would sort the workouts of
-// every source in the range on each batch.
+// Removes the first workouts of a source of a user whose start is in a range after an id, by id, the
+// order of the index on (user_id, source_id), which holds the id, and their routes by their foreign
+// key. The index starts after the id, so that a batch does not read again the workouts out of the
+// range that the previous batches went past. The unary plus keeps the planner off the index on
+// (user_id, start_at), which would sort the workouts of every source in the range on each batch.
 func (q *Queries) DeleteUserWorkoutsOfSource(ctx context.Context, arg DeleteUserWorkoutsOfSourceParams) ([]Workout, error) {
 	rows, err := q.db.QueryContext(ctx, deleteUserWorkoutsOfSource,
 		arg.UserID,
 		arg.SourceID,
+		arg.AfterID,
 		arg.FromAt,
 		arg.ToAt,
 		arg.BatchSize,

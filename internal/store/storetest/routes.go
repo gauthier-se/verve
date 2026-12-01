@@ -2,6 +2,7 @@ package storetest
 
 import (
 	"context"
+	"errors"
 	"math"
 	"testing"
 	"time"
@@ -378,9 +379,10 @@ func runWorkoutRoutesDeleteByScope(t *testing.T, newStore NewStoreFunc) {
 
 	// Given runs of the watch with routes an hour apart and one without route, a run of the phone
 	// with a route, and a run with a route of another user, when DeleteRoutesByScope runs for the
-	// watch until two hours later with a limit of one, until a call removes none, then each call
-	// removes one route of a run of the watch that starts in the range, the run that starts at To
-	// keeps its route, every workout stays, and the phone and the other user keep their routes.
+	// watch until two hours later with a limit of one, until a call removes none, each call after
+	// the cursor that the previous one returned, then each call removes one route of a run of the
+	// watch that starts in the range, the run that starts at To keeps its route, every workout stays,
+	// and the phone and the other user keep their routes.
 	t.Run("DeleteRoutesByScopeRemovesTheRoutesOfTheSourceAndRangeInBatches", func(t *testing.T) {
 		t.Parallel()
 
@@ -406,13 +408,17 @@ func runWorkoutRoutesDeleteByScope(t *testing.T, newStore NewStoreFunc) {
 
 		scope := store.Scope{SourceID: st.source.ID, To: hour(2)}
 
-		var removed []int64
+		var (
+			removed []int64
+			after   store.ScopeCursor
+		)
 
 		for {
-			deleted, err := st.store.Workouts().DeleteRoutesByScope(ctx, st.user.ID, scope, 1)
+			deleted, next, err := st.store.Workouts().DeleteRoutesByScope(ctx, st.user.ID, scope, after, 1)
 			require.NoError(t, err)
 
 			removed = append(removed, deleted)
+			after = next
 
 			if deleted == 0 {
 				break
@@ -426,6 +432,70 @@ func runWorkoutRoutesDeleteByScope(t *testing.T, newStore NewStoreFunc) {
 		require.Equal(t, []store.RouteThumbnail{thumbnailOf(atTo, lyonRoute()), thumbnailOf(phone, parisRoute())}, thumbnails)
 		require.Len(t, st.mustListAll(ctx, t, st.user.ID), 5, "the workouts stay")
 		require.Equal(t, parisRoute(), st.mustGetRoute(ctx, t, st.other.ID, foreign))
+	})
+
+	// Given runs of the watch with routes an hour apart, when DeleteRoutesByScope runs for the watch
+	// after a cursor, then it removes only the routes of the runs after it, by id, and returns the
+	// cursor of the last run whose route it removed, or the cursor it was given when it removes none.
+	t.Run("DeleteRoutesByScopeRemovesTheRoutesAfterTheCursor", func(t *testing.T) {
+		t.Parallel()
+
+		st := newWorkoutsTest(t, newStore)
+		ctx := t.Context()
+
+		var ids []int64
+
+		for i, key := range []string{"a", "b", "c"} {
+			workout := st.mustUpsert(ctx, t, st.user.ID, st.run(key, hour(i)))
+			st.mustSetRoute(ctx, t, st.user.ID, workout.ID, lyonRoute())
+			ids = append(ids, workout.ID)
+		}
+
+		errRollback := errors.New("roll back")
+
+		for _, tc := range []struct {
+			name     string
+			scope    store.Scope
+			after    store.ScopeCursor
+			wantLeft []int64
+			wantEnd  store.ScopeCursor
+		}{
+			{"SourceAfterA", store.Scope{SourceID: st.source.ID}, store.ScopeCursor{ID: ids[0]}, ids[:1], store.ScopeCursor{ID: ids[2]}},
+			{"SourceInARangeAfterA", store.Scope{SourceID: st.source.ID, To: hour(2)}, store.ScopeCursor{ID: ids[0]}, []int64{ids[0], ids[2]}, store.ScopeCursor{ID: ids[1]}},
+			{"SourceAfterC", store.Scope{SourceID: st.source.ID}, store.ScopeCursor{ID: ids[2]}, ids, store.ScopeCursor{ID: ids[2]}},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
+
+				var (
+					left []int64
+					end  store.ScopeCursor
+				)
+
+				// Each case rolls back, so that each case finds every route.
+				err := st.store.WithTx(ctx, func(ctx context.Context, tx store.Repositories) error {
+					var err error
+
+					if _, end, err = tx.Workouts().DeleteRoutesByScope(ctx, st.user.ID, tc.scope, tc.after, 10); err != nil {
+						return err
+					}
+
+					thumbnails, err := tx.Workouts().Thumbnails(ctx, st.user.ID, ids)
+					if err != nil {
+						return err
+					}
+
+					for _, thumbnail := range thumbnails {
+						left = append(left, thumbnail.WorkoutID)
+					}
+
+					return errRollback
+				})
+				require.ErrorIs(t, err, errRollback)
+				require.Equal(t, tc.wantLeft, left)
+				require.Equal(t, tc.wantEnd, end)
+			})
+		}
 	})
 
 	// Given a run with a route, when DeleteRoutesByScope runs for a scope with a type, which no
@@ -444,7 +514,7 @@ func runWorkoutRoutesDeleteByScope(t *testing.T, newStore NewStoreFunc) {
 		require.NoError(t, err)
 
 		for _, scope := range []store.Scope{{SourceID: st.source.ID, TypeID: heart.ID}, {SourceID: st.foreign.ID}} {
-			deleted, err := st.store.Workouts().DeleteRoutesByScope(ctx, st.user.ID, scope, 10)
+			deleted, _, err := st.store.Workouts().DeleteRoutesByScope(ctx, st.user.ID, scope, store.ScopeCursor{}, 10)
 			require.NoError(t, err)
 			require.Zero(t, deleted, "scope %+v", scope)
 		}
@@ -457,7 +527,7 @@ func runWorkoutRoutesDeleteByScope(t *testing.T, newStore NewStoreFunc) {
 			{store.Scope{From: hour(0), To: hour(1)}, 10},
 			{store.Scope{SourceID: st.source.ID, From: hour(1), To: hour(1)}, 10},
 		} {
-			_, err := st.store.Workouts().DeleteRoutesByScope(ctx, st.user.ID, tc.scope, tc.limit)
+			_, _, err := st.store.Workouts().DeleteRoutesByScope(ctx, st.user.ID, tc.scope, store.ScopeCursor{}, tc.limit)
 			require.ErrorIs(t, err, store.ErrInvalid, "scope %+v, limit %d", tc.scope, tc.limit)
 		}
 

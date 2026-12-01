@@ -374,29 +374,35 @@ WHERE id IN (SELECT old.id
              FROM samples AS old
              WHERE old.user_id = ?1
                AND old.source_id = ?2
-               AND +old.start_at >= ?3
-               AND +old.start_at < ?4
+               AND (old.type_id, old.id) > (?3, ?4)
+               AND +old.start_at >= ?5
+               AND +old.start_at < ?6
              ORDER BY old.type_id, old.id
-             LIMIT ?5)
+             LIMIT ?7)
 RETURNING id, user_id, type_id, source_id, start_at, end_at, utc_offset, value, min, max, category, origin, import_id, uuid, natural_key, metadata
 `
 
 type DeleteUserSamplesOfSourceParams struct {
-	UserID    int64
-	SourceID  int64
-	FromAt    int64
-	ToAt      int64
-	BatchSize int64
+	UserID      int64
+	SourceID    int64
+	AfterTypeID int64
+	AfterID     int64
+	FromAt      int64
+	ToAt        int64
+	BatchSize   int64
 }
 
-// Removes the first samples of a source of a user whose start is in a range, in the order of the
-// index on (user_id, source_id, type_id), which holds the id: by type, then id. The unary plus keeps
-// the planner off the index on (user_id, type_id, start_at), which would sort the samples of every
-// source in the range on each batch.
+// Removes the first samples of a source of a user whose start is in a range after a position, in the
+// order of the index on (user_id, source_id, type_id), which holds the id: by type, then id. The
+// index starts at the position, so that a batch does not read again the samples out of the range
+// that the previous batches went past. The unary plus keeps the planner off the index on (user_id,
+// type_id, start_at), which would sort the samples of every source in the range on each batch.
 func (q *Queries) DeleteUserSamplesOfSource(ctx context.Context, arg DeleteUserSamplesOfSourceParams) ([]Sample, error) {
 	rows, err := q.db.QueryContext(ctx, deleteUserSamplesOfSource,
 		arg.UserID,
 		arg.SourceID,
+		arg.AfterTypeID,
+		arg.AfterID,
 		arg.FromAt,
 		arg.ToAt,
 		arg.BatchSize,
@@ -447,10 +453,11 @@ WHERE id IN (SELECT old.id
              WHERE old.user_id = ?1
                AND old.source_id = ?2
                AND old.type_id = ?3
-               AND +old.start_at >= ?4
-               AND +old.start_at < ?5
+               AND old.id > ?4
+               AND +old.start_at >= ?5
+               AND +old.start_at < ?6
              ORDER BY old.id
-             LIMIT ?6)
+             LIMIT ?7)
 RETURNING id, user_id, type_id, source_id, start_at, end_at, utc_offset, value, min, max, category, origin, import_id, uuid, natural_key, metadata
 `
 
@@ -458,20 +465,23 @@ type DeleteUserSamplesOfSourceAndTypeParams struct {
 	UserID    int64
 	SourceID  int64
 	TypeID    int64
+	AfterID   int64
 	FromAt    int64
 	ToAt      int64
 	BatchSize int64
 }
 
-// Removes the first samples of a source and type of a user whose start is in a range, by id, the
-// order of the index on (user_id, source_id, type_id) for one type. The unary plus keeps the planner
-// off the index on (user_id, type_id, start_at), which would sort the samples of every source in
-// the range on each batch.
+// Removes the first samples of a source and type of a user whose start is in a range after an id,
+// by id, the order of the index on (user_id, source_id, type_id) for one type. The index starts
+// after the id, so that a batch does not read again the samples out of the range that the previous
+// batches went past. The unary plus keeps the planner off the index on (user_id, type_id,
+// start_at), which would sort the samples of every source in the range on each batch.
 func (q *Queries) DeleteUserSamplesOfSourceAndType(ctx context.Context, arg DeleteUserSamplesOfSourceAndTypeParams) ([]Sample, error) {
 	rows, err := q.db.QueryContext(ctx, deleteUserSamplesOfSourceAndType,
 		arg.UserID,
 		arg.SourceID,
 		arg.TypeID,
+		arg.AfterID,
 		arg.FromAt,
 		arg.ToAt,
 		arg.BatchSize,

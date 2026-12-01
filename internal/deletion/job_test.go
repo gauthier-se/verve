@@ -565,11 +565,11 @@ type countingSamples struct {
 	counts *txCounts
 }
 
-func (r countingSamples) DeleteByScope(ctx context.Context, userID int64, scope store.Scope, limit int) ([]store.Sample, error) {
-	removed, err := r.SamplesRepository.DeleteByScope(ctx, userID, scope, limit)
+func (r countingSamples) DeleteByScope(ctx context.Context, userID int64, scope store.Scope, after store.ScopeCursor, limit int) ([]store.Sample, store.ScopeCursor, error) {
+	removed, next, err := r.SamplesRepository.DeleteByScope(ctx, userID, scope, after, limit)
 	r.counts.samples += len(removed)
 
-	return removed, err
+	return removed, next, err
 }
 
 type countingWorkouts struct {
@@ -578,18 +578,18 @@ type countingWorkouts struct {
 	counts *txCounts
 }
 
-func (r countingWorkouts) DeleteByScope(ctx context.Context, userID int64, scope store.Scope, limit int) ([]store.Workout, error) {
-	removed, err := r.WorkoutsRepository.DeleteByScope(ctx, userID, scope, limit)
+func (r countingWorkouts) DeleteByScope(ctx context.Context, userID int64, scope store.Scope, after store.ScopeCursor, limit int) ([]store.Workout, store.ScopeCursor, error) {
+	removed, next, err := r.WorkoutsRepository.DeleteByScope(ctx, userID, scope, after, limit)
 	r.counts.workouts += len(removed)
 
-	return removed, err
+	return removed, next, err
 }
 
-func (r countingWorkouts) DeleteRoutesByScope(ctx context.Context, userID int64, scope store.Scope, limit int) (int64, error) {
-	removed, err := r.WorkoutsRepository.DeleteRoutesByScope(ctx, userID, scope, limit)
+func (r countingWorkouts) DeleteRoutesByScope(ctx context.Context, userID int64, scope store.Scope, after store.ScopeCursor, limit int) (int64, store.ScopeCursor, error) {
+	removed, next, err := r.WorkoutsRepository.DeleteRoutesByScope(ctx, userID, scope, after, limit)
 	r.counts.routes += int(removed)
 
-	return removed, err
+	return removed, next, err
 }
 
 // seedLarge stores, for the user, 1,001 weights of the app and 1,001 runs of the app an hour apart,
@@ -721,43 +721,62 @@ func TestDeletion_EachTransactionRemovesAtMostABatch(t *testing.T) {
 
 // Given more records than a batch, when the job is stopped between batches, then it resumes on its
 // next run and ends as an uninterrupted run would, its aggregates included: each batch records the
-// ranges of what it removed.
+// ranges of what it removed. A scope with a time range, whose batches start after the last record
+// that the previous one removed, past the records before the range, ends the same: a run starts
+// again from the first record, even on the same deleter.
 func TestDeletion_StoppedJobResumesAndEndsAsAnUninterruptedRun(t *testing.T) {
 	t.Parallel()
 
-	scope := func(env *deletionEnv) store.Scope { return store.Scope{SourceID: env.app.ID} }
-
-	uninterrupted := newDeletionEnv(t)
-	uninterrupted.seedLarge(t)
-	require.NoError(t, uninterrupted.deleter().Run(t.Context(), uninterrupted.user.ID, scope(uninterrupted)))
-
-	want := uninterrupted.result(t)
-
-	// The uninterrupted run commits six transactions: the job stops after each of the first five.
-	for stopAfter := 1; stopAfter <= 5; stopAfter++ {
-		t.Run(fmt.Sprintf("StoppedAfter%dBatches", stopAfter), func(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		scope       func(env *deletionEnv) store.Scope
+		wantSamples []string
+	}{
+		{"Source", func(env *deletionEnv) store.Scope {
+			return store.Scope{SourceID: env.app.ID}
+		}, []string{"weight watch"}},
+		{"SourceInARange", func(env *deletionEnv) store.Scope {
+			return store.Scope{SourceID: env.app.ID, From: day0.Add(time.Hour)}
+		}, []string{"weight 0", "weight watch"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			env := newDeletionEnv(t)
-			env.seedLarge(t)
+			uninterrupted := newDeletionEnv(t)
+			uninterrupted.seedLarge(t)
+			require.NoError(t, uninterrupted.deleter().Run(t.Context(), uninterrupted.user.ID, tc.scope(uninterrupted)))
 
-			ctx, stop := context.WithCancel(t.Context())
-			defer stop()
+			want := uninterrupted.result(t)
+			require.Equal(t, tc.wantSamples, want.samples)
 
-			var txs []txCounts
+			// The uninterrupted run commits six transactions: the job stops after each of the first
+			// five.
+			for stopAfter := 1; stopAfter <= 5; stopAfter++ {
+				t.Run(fmt.Sprintf("StoppedAfter%dBatches", stopAfter), func(t *testing.T) {
+					t.Parallel()
 
-			stopped := deletion.NewDeleter(deletion.Config{
-				Store:       countingStore{Store: env.store, txs: &txs, stopAfter: stopAfter, stop: stop},
-				DirtyRanges: aggregate.NewRecorder(nil),
-				Duplicates:  workouts.NewDetector(env.activities),
-			})
+					env := newDeletionEnv(t)
+					env.seedLarge(t)
 
-			err := stopped.Run(ctx, env.user.ID, scope(env))
-			require.ErrorIs(t, err, context.Canceled)
-			require.Len(t, txs, stopAfter, "the job stops at the next batch boundary")
+					ctx, stop := context.WithCancel(t.Context())
+					defer stop()
 
-			require.NoError(t, env.deleter().Run(t.Context(), env.user.ID, scope(env)))
-			require.Equal(t, want, env.result(t))
+					var txs []txCounts
+
+					stopped := deletion.NewDeleter(deletion.Config{
+						Store:       countingStore{Store: env.store, txs: &txs, stopAfter: stopAfter, stop: stop},
+						DirtyRanges: aggregate.NewRecorder(nil),
+						Duplicates:  workouts.NewDetector(env.activities),
+					})
+
+					err := stopped.Run(ctx, env.user.ID, tc.scope(env))
+					require.ErrorIs(t, err, context.Canceled)
+					require.Len(t, txs, stopAfter, "the job stops at the next batch boundary")
+
+					require.NoError(t, stopped.Run(t.Context(), env.user.ID, tc.scope(env)))
+					require.Equal(t, want, env.result(t))
+				})
+			}
 		})
 	}
 }

@@ -32,7 +32,7 @@ func (q *Queries) DeleteUserWorkoutRoutes(ctx context.Context, arg DeleteUserWor
 	return result.RowsAffected()
 }
 
-const deleteUserWorkoutRoutesOfSource = `-- name: DeleteUserWorkoutRoutesOfSource :execrows
+const deleteUserWorkoutRoutesOfSource = `-- name: DeleteUserWorkoutRoutesOfSource :many
 DELETE
 FROM workout_routes
 WHERE workout_id IN (SELECT w.id
@@ -40,36 +40,57 @@ WHERE workout_id IN (SELECT w.id
                               JOIN workout_routes AS r ON r.workout_id = w.id
                      WHERE w.user_id = ?1
                        AND w.source_id = ?2
-                       AND +w.start_at >= ?3
-                       AND +w.start_at < ?4
+                       AND w.id > ?3
+                       AND +w.start_at >= ?4
+                       AND +w.start_at < ?5
                      ORDER BY w.id
-                     LIMIT ?5)
+                     LIMIT ?6)
+RETURNING workout_id
 `
 
 type DeleteUserWorkoutRoutesOfSourceParams struct {
 	UserID    int64
 	SourceID  int64
+	AfterID   int64
 	FromAt    int64
 	ToAt      int64
 	BatchSize int64
 }
 
 // Removes the routes of the first workouts with a route of a source of a user whose start is in a
-// range, by workout id, the order of the index on workouts (user_id, source_id). The unary plus keeps
-// the planner off the index on workouts (user_id, start_at), which would sort the workouts of every
+// range after an id, by workout id, the order of the index on workouts (user_id, source_id), and
+// returns the ids of their workouts. The index starts after the id, so that a batch does not read
+// again the workouts out of the range that the previous batches went past. The unary plus keeps the
+// planner off the index on workouts (user_id, start_at), which would sort the workouts of every
 // source in the range on each batch.
-func (q *Queries) DeleteUserWorkoutRoutesOfSource(ctx context.Context, arg DeleteUserWorkoutRoutesOfSourceParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, deleteUserWorkoutRoutesOfSource,
+func (q *Queries) DeleteUserWorkoutRoutesOfSource(ctx context.Context, arg DeleteUserWorkoutRoutesOfSourceParams) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, deleteUserWorkoutRoutesOfSource,
 		arg.UserID,
 		arg.SourceID,
+		arg.AfterID,
 		arg.FromAt,
 		arg.ToAt,
 		arg.BatchSize,
 	)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	return result.RowsAffected()
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var workout_id int64
+		if err := rows.Scan(&workout_id); err != nil {
+			return nil, err
+		}
+		items = append(items, workout_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const getUserWorkoutRoute = `-- name: GetUserWorkoutRoute :one
