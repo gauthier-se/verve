@@ -83,6 +83,11 @@ type BlockRule struct {
 	CreatedAt time.Time
 }
 
+// Cursor returns the position of the rule in the lists of BlockRulesRepository.List.
+func (r BlockRule) Cursor() Cursor {
+	return Cursor{At: r.CreatedAt, ID: r.ID}
+}
+
 // BlockRulesRepository stores the block rules of each user. A rule of another user is never
 // returned, and the rules of a source are removed with it.
 type BlockRulesRepository interface {
@@ -122,4 +127,13 @@ type BlockRulesRepository interface {
 	// It returns ErrInvalid when userID has no source of toID or a key is empty, and ErrNotFound
 	// when a move names no record rule of the source of fromID of userID, and moves nothing then.
 	MoveSource(ctx context.Context, userID, fromID, toID int64, moves []Move) error
+	// List returns the rules of userID newest first, by creation time then id, at most page.Limit of
+	// them, after page.After, as the rules page lists them (FR-8). It returns ErrInvalid for a limit
+	// below 1.
+	List(ctx context.Context, userID int64, page PageRequest) ([]BlockRule, error)
+	// Get returns the rule of userID whose id is id, or ErrNotFound, also for a rule of another user.
+	Get(ctx context.Context, userID, id int64) (BlockRule, error)
+	// Delete removes the rule of userID whose id is id, restoring nothing (FR-9). It returns
+	// ErrNotFound, also for a rule of another user, and removes nothing then.
+	Delete(ctx context.Context, userID, id int64) error
 }

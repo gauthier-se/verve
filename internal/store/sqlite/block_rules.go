@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"math"
 	"slices"
 
 	"github.com/gauthier-se/verve/internal/clock"
@@ -270,7 +271,65 @@ func moveBlockRule(ctx context.Context, q *sqlcgen.Queries, row sqlcgen.BlockRul
 		}
 	}
 
-	return q.DeleteBlockRule(ctx, sqlcgen.DeleteBlockRuleParams{UserID: row.UserID, ID: row.ID})
+	_, err = q.DeleteBlockRule(ctx, sqlcgen.DeleteBlockRuleParams{UserID: row.UserID, ID: row.ID})
+
+	return err
+}
+
+func (r blockRules) List(ctx context.Context, userID int64, page store.PageRequest) ([]store.BlockRule, error) {
+	if page.Limit < 1 {
+		return nil, fmt.Errorf("list block rules of user %d: limit %d below 1: %w", userID, page.Limit, store.ErrInvalid)
+	}
+
+	// The position before every rule, so that the query always has one.
+	params := sqlcgen.ListUserBlockRulesParams{
+		UserID: userID, AfterAt: math.MaxInt64, AfterID: math.MaxInt64, MaxRules: int64(page.Limit),
+	}
+
+	if page.After != (store.Cursor{}) {
+		params.AfterAt = toMillis(page.After.At)
+		params.AfterID = page.After.ID
+	}
+
+	rows, err := r.q.read().ListUserBlockRules(ctx, params)
+	if err != nil {
+		return nil, fmt.Errorf("list block rules of user %d: %w", userID, err)
+	}
+
+	return blockRulesOf(rows), nil
+}
+
+func (r blockRules) Get(ctx context.Context, userID, id int64) (store.BlockRule, error) {
+	row, err := r.q.read().GetBlockRule(ctx, sqlcgen.GetBlockRuleParams{UserID: userID, ID: id})
+	if errors.Is(err, sql.ErrNoRows) {
+		err = store.ErrNotFound
+	}
+
+	if err != nil {
+		return store.BlockRule{}, fmt.Errorf("get block rule %d of user %d: %w", id, userID, err)
+	}
+
+	return blockRuleOf(row), nil
+}
+
+func (r blockRules) Delete(ctx context.Context, userID, id int64) error {
+	err := r.q.write(ctx, func(q *sqlcgen.Queries) error {
+		deleted, err := q.DeleteBlockRule(ctx, sqlcgen.DeleteBlockRuleParams{UserID: userID, ID: id})
+		if err != nil {
+			return err
+		}
+
+		if deleted == 0 {
+			return store.ErrNotFound
+		}
+
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("delete block rule %d of user %d: %w", id, userID, err)
+	}
+
+	return nil
 }
 
 // optionalID returns id for a nullable reference, NULL when it is 0.
