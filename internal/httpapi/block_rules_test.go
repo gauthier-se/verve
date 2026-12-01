@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/gauthier-se/verve/internal/catalog"
+	"github.com/gauthier-se/verve/internal/deletion"
 	"github.com/gauthier-se/verve/internal/ingest"
 	"github.com/gauthier-se/verve/internal/store"
 )
@@ -100,6 +102,27 @@ func (b blockRulesTest) get(t *testing.T, path string) *httptest.ResponseRecorde
 	t.Helper()
 
 	return accountRequest(t, b.handler, http.MethodGet, path, "", b.aliceCookie)
+}
+
+// remove sends DELETE path with the session of alice, as the web app does.
+func (b blockRulesTest) remove(t *testing.T, path string) *httptest.ResponseRecorder {
+	t.Helper()
+
+	return accountRequest(t, b.handler, http.MethodDelete, path, "", b.aliceCookie)
+}
+
+// rulePath returns the path of the block rule of id.
+func rulePath(id int64) string {
+	return blockRulesPath + "/" + strconv.FormatInt(id, 10)
+}
+
+// runDeletion runs job, a data.delete job of alice, as the worker would.
+func (b blockRulesTest) runDeletion(t *testing.T, job store.Job) {
+	t.Helper()
+
+	var payload deletion.Payload
+	require.NoError(t, json.Unmarshal(job.Payload, &payload))
+	require.NoError(t, deletion.NewDeleter(deletion.Config{Store: b.store}).Run(t.Context(), job.UserID, payload.Scope()))
 }
 
 // createdID returns the id of the rule of the body of rec, a created rule.
@@ -374,37 +397,183 @@ func TestListBlockRules_EmptyListIsAnEmptyArray(t *testing.T) {
 	require.JSONEq(t, `{"items":[]}`, rec.Body.String())
 }
 
-// Given a token, even with every scope, then listing and creating rules answer 401. Given a session
-// without the CSRF header or with another Origin, then creating a rule answers 403, as every
-// state-changing request. Nothing changes then.
+// Given a token, even with every scope, then listing, creating and removing rules answer 401. Given
+// a session without the CSRF header or with another Origin, then creating and removing a rule answer
+// 403, as every state-changing request. Nothing changes then.
 func TestBlockRules_RequireASessionAndTheCSRFChecks(t *testing.T) {
 	t.Parallel()
 
 	b := newBlockRulesTest(t)
 	token, _ := b.mustCreateToken(t, b.alice, time.Time{}, store.ScopeRead, store.ScopeIngest)
 	body := `{"type":"body_mass","deleteExisting":true}`
+	id := createdID(t, b.post(t, blockRulesPath, `{"type":"heart_rate"}`))
 	before := b.state(t)
 
-	requireProblem(t, bearerRequest(t, b.handler, http.MethodGet, blockRulesPath, "", token), http.StatusUnauthorized, "unauthorized")
-	requireProblem(t, accountRequest(t, b.handler, http.MethodGet, blockRulesPath, ""), http.StatusUnauthorized, "unauthorized")
-	requireProblem(t, bearerRequest(t, b.handler, http.MethodPost, blockRulesPath, body, token), http.StatusUnauthorized, "unauthorized")
-	requireProblem(t, accountRequest(t, b.handler, http.MethodPost, blockRulesPath, body), http.StatusUnauthorized, "unauthorized")
-
-	for name, headers := range map[string]map[string]string{
-		"WithoutTheHeader": {"Origin": "http://example.com"},
-		"OtherOrigin":      {"Verve-Csrf": "1", "Origin": "https://evil.example"},
+	for _, req := range []struct{ method, path, body string }{
+		{http.MethodGet, blockRulesPath, ""},
+		{http.MethodPost, blockRulesPath, body},
+		{http.MethodDelete, rulePath(id), ""},
 	} {
-		r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "http://example.com"+blockRulesPath, strings.NewReader(body))
-		r.Header.Set("Content-Type", "application/json")
+		requireProblem(t, bearerRequest(t, b.handler, req.method, req.path, req.body, token), http.StatusUnauthorized, "unauthorized")
+		requireProblem(t, accountRequest(t, b.handler, req.method, req.path, req.body), http.StatusUnauthorized, "unauthorized")
 
-		for key, value := range headers {
-			r.Header.Set(key, value)
+		if req.method == http.MethodGet {
+			continue
 		}
 
-		status, code := problemCode(t, serveWith(b.handler, r, b.aliceCookie))
-		require.Equal(t, http.StatusForbidden, status, name)
-		require.Equal(t, "csrf_failed", code, name)
+		for name, headers := range map[string]map[string]string{
+			"WithoutTheHeader": {"Origin": "http://example.com"},
+			"OtherOrigin":      {"Verve-Csrf": "1", "Origin": "https://evil.example"},
+		} {
+			r := httptest.NewRequestWithContext(t.Context(), req.method, "http://example.com"+req.path, strings.NewReader(req.body))
+			r.Header.Set("Content-Type", "application/json")
+
+			for key, value := range headers {
+				r.Header.Set(key, value)
+			}
+
+			status, code := problemCode(t, serveWith(b.handler, r, b.aliceCookie))
+			require.Equal(t, http.StatusForbidden, status, "%s %s", name, req.method)
+			require.Equal(t, "csrf_failed", code, "%s %s", name, req.method)
+		}
 	}
 
 	require.Equal(t, before, b.state(t))
+}
+
+// Given deleteExisting true, then the request creates the rule and queues data.delete for the same
+// scope, in one transaction, and deletes nothing itself: the job removes the matching data once it
+// runs. The request records block_rule.created, then data.deleted with "block": true and the counts
+// that the scope matched then, with the client of the request.
+func TestCreateBlockRule_DeleteExistingQueuesTheDeletionOfTheScope(t *testing.T) {
+	t.Parallel()
+
+	b := newBlockRulesTest(t)
+	before := b.recordedEvents(t)
+	from := rfc3339(deleteHour.Add(time.Hour))
+
+	rec := b.post(t, blockRulesPath, fmt.Sprintf(`{"sourceId":%d,"type":"body_mass","from":%q,"deleteExisting":true}`, b.aliceSource.ID, from))
+	id := createdID(t, rec)
+	require.JSONEq(t, fmt.Sprintf(`{"id":%d,"level":"sourceAndType","source":{"id":%d,"displayName":"Apple Watch"},"type":"body_mass",`+
+		`"from":%q,"origin":"manual","blocked":0,"createdAt":"2026-11-04T08:00:00Z"}`, id, b.aliceSource.ID, from), rec.Body.String())
+
+	jobs := b.deletionJobs(t)
+	require.Len(t, jobs, 1)
+	require.JSONEq(t, fmt.Sprintf(`{"sourceId":%d,"typeId":%d,"from":%q}`, b.aliceSource.ID, b.weight.ID, from), string(jobs[0].Payload))
+	require.Equal(t, b.aliceWeights, b.weightIDs(t, b.alice), "the job removes the data")
+
+	b.runDeletion(t, jobs[0])
+	require.Equal(t, b.aliceWeights[:1], b.weightIDs(t, b.alice))
+	require.Equal(t, []int64{b.bobWeight}, b.weightIDs(t, b.bob))
+	require.Len(t, b.storedRules(t, b.alice), 1, "the deletion creates no rule of its own")
+
+	require.Equal(t, append(before,
+		recordedEvent{
+			Type: "block_rule.created", ActorID: b.alice.ID, ClientIP: "203.0.113.7", UserAgent: userAgent,
+			Payload: fmt.Sprintf(`{"id":%d,"level":"sourceAndType","sourceId":%d,"type":"body_mass","from":%q,"origin":"manual"}`,
+				id, b.aliceSource.ID, from),
+		},
+		recordedEvent{
+			Type: "data.deleted", ActorID: b.alice.ID, ClientIP: "203.0.113.7", UserAgent: userAgent,
+			Payload: fmt.Sprintf(`{"target":"scope","sourceId":%d,"type":"body_mass","from":%q,"block":true,"samples":2,"workouts":0}`,
+				b.aliceSource.ID, from),
+		},
+	), b.recordedEvents(t))
+}
+
+// Given DELETE /api/v1/block-rules/{id} of a record rule that blocks a weigh-in, then it answers 204
+// and the rule is gone, the weigh-in is not restored, and the next import that contains it stores
+// it. A rule of another user, an unknown id or a rule removed already answers 404 not_found, and
+// changes nothing.
+func TestDeleteBlockRule_RemovesTheRuleAndRestoresNothing(t *testing.T) {
+	t.Parallel()
+
+	b := newBlockRulesTest(t)
+	aberrant := weighIn(deleteHour.Add(5*time.Hour), 150)
+
+	require.Equal(t, int64(1), b.mustImport(t, aberrant).Total.Inserted)
+
+	stored := b.weightIDs(t, b.alice)
+	require.Len(t, stored, 4)
+
+	rec := b.post(t, dataDeletePath, fmt.Sprintf(`{"sampleIds":%s}`, jsonIDs(stored[3])))
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+
+	heart := createdID(t, b.post(t, blockRulesPath, `{"type":"heart_rate"}`))
+	require.Equal(t, int64(1), b.mustImport(t, aberrant).Total.Blocked)
+
+	rules := b.storedRules(t, b.alice)
+	require.Len(t, rules, 2)
+	record := rules[1]
+	require.Equal(t, store.BlockRecord, record.Level)
+
+	rec = b.remove(t, rulePath(record.ID))
+	require.Equal(t, http.StatusNoContent, rec.Code, rec.Body.String())
+	require.Empty(t, rec.Body.String())
+
+	remaining := b.storedRules(t, b.alice)
+	require.Len(t, remaining, 1)
+	require.Equal(t, heart, remaining[0].ID)
+	require.Equal(t, b.aliceWeights, b.weightIDs(t, b.alice), "nothing is restored")
+
+	report := b.mustImport(t, aberrant)
+	require.Equal(t, int64(1), report.Total.Inserted)
+	require.Zero(t, report.Total.Blocked)
+	require.Len(t, b.weightIDs(t, b.alice), 4)
+
+	bobRule, err := b.store.BlockRules().Create(t.Context(), store.BlockRule{
+		UserID: b.bob.ID, Level: store.BlockSource, SourceID: b.bobSource.ID, Origin: store.BlockManual,
+	})
+	require.NoError(t, err)
+
+	before := b.state(t)
+
+	for name, id := range map[string]int64{
+		"RuleOfAnotherUser": bobRule.ID, "Unknown": bobRule.ID + 1000, "RemovedAlready": record.ID,
+	} {
+		requireProblem(t, b.remove(t, rulePath(id)), http.StatusNotFound, "not_found")
+		require.Equal(t, before, b.state(t), name)
+	}
+
+	require.Equal(t, []store.BlockRule{bobRule}, b.storedRules(t, b.bob))
+}
+
+// Given rules created and removed through the API, then each records block_rule.created or
+// block_rule.removed in its transaction, with the user as actor, the client of the request and the
+// rule in the payload, a record rule with its id, level and origin only. A refused request records
+// nothing, and the rules that a deletion creates record no block_rule.created.
+func TestBlockRules_RecordBlockRuleCreatedAndRemovedWithTheClientOfTheRequest(t *testing.T) {
+	t.Parallel()
+
+	b := newBlockRulesTest(t)
+
+	rec := b.post(t, dataDeletePath, fmt.Sprintf(`{"sampleIds":%s}`, jsonIDs(b.aliceWeights[0])))
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+
+	recordRule := b.storedRules(t, b.alice)[0]
+	before := b.recordedEvents(t)
+
+	typeRule := createdID(t, b.post(t, blockRulesPath, `{"type":"body_mass","to":"2026-11-10T10:00:00+01:00"}`))
+	sourceRule := createdID(t, b.post(t, blockRulesPath, fmt.Sprintf(`{"sourceId":%d,"from":"2019-01-01T00:00:00Z"}`, b.aliceSource.ID)))
+
+	status, _ := problemCode(t, b.post(t, blockRulesPath, `{"type":"body_mass","to":"2026-11-10T09:00:00Z"}`))
+	require.Equal(t, http.StatusConflict, status)
+
+	require.Equal(t, http.StatusNoContent, b.remove(t, rulePath(typeRule)).Code)
+	require.Equal(t, http.StatusNoContent, b.remove(t, rulePath(recordRule.ID)).Code)
+	require.Equal(t, http.StatusNotFound, b.remove(t, rulePath(recordRule.ID)).Code)
+
+	event := func(eventType, payload string) recordedEvent {
+		return recordedEvent{Type: eventType, ActorID: b.alice.ID, ClientIP: "203.0.113.7", UserAgent: userAgent, Payload: payload}
+	}
+
+	typePayload := fmt.Sprintf(`{"id":%d,"level":"type","type":"body_mass","to":"2026-11-10T09:00:00Z","origin":"manual"}`, typeRule)
+
+	require.Equal(t, append(before,
+		event("block_rule.created", typePayload),
+		event("block_rule.created", fmt.Sprintf(`{"id":%d,"level":"source","sourceId":%d,"from":"2019-01-01T00:00:00Z","origin":"manual"}`,
+			sourceRule, b.aliceSource.ID)),
+		event("block_rule.removed", typePayload),
+		event("block_rule.removed", fmt.Sprintf(`{"id":%d,"level":"record","origin":"deletion"}`, recordRule.ID)),
+	), b.recordedEvents(t))
 }

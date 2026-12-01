@@ -53,6 +53,10 @@ func eventsByConstructor() map[string]Event {
 			Scope: &DeletedScope{SourceID: 3, Type: "body_mass", From: time.Date(2019, 1, 1, 0, 0, 0, 0, time.UTC)},
 			Block: true, Samples: 1284,
 		}),
+		"BlockRuleCreated": BlockRuleCreated(7, BlockRule{
+			ID: 5, Level: store.BlockSourceAndType, SourceID: 3, Type: "body_mass", Origin: store.BlockManual,
+		}),
+		"BlockRuleRemoved": BlockRuleRemoved(7, BlockRule{ID: 5, Level: store.BlockRecord, Origin: store.BlockDeletion}),
 	}
 }
 
@@ -738,4 +742,70 @@ func TestDataDeleted(t *testing.T) {
 	}
 
 	require.Equal(t, "data.deleted", TypeDataDeleted)
+}
+
+// Given a block rule created or removed, then block_rule.created or block_rule.removed has the user
+// as actor, no subject, and the rule in the payload, its level by its name in the API, a member left
+// out when the rule has none and its bounds as RFC 3339 instants in UTC, and a record rule with its
+// id, level and origin only. It is never aggregated.
+func TestBlockRuleCreatedAndRemoved(t *testing.T) {
+	t.Parallel()
+
+	paris := time.FixedZone("CET", 3600)
+
+	tests := []struct {
+		name string
+		rule BlockRule
+		want string
+	}{
+		{
+			name: "SourceAndTypeInARange",
+			rule: BlockRule{
+				ID: 5, Level: store.BlockSourceAndType, SourceID: 3, Type: "body_mass",
+				From: time.Date(2019, 1, 1, 1, 0, 0, 0, paris), To: time.Date(2022, 1, 1, 0, 0, 0, 0, time.UTC),
+				Origin: store.BlockManual,
+			},
+			want: `{"id":5,"level":"sourceAndType","sourceId":3,"type":"body_mass","from":"2019-01-01T00:00:00Z",` +
+				`"to":"2022-01-01T00:00:00Z","origin":"manual"}`,
+		},
+		{
+			name: "Type",
+			rule: BlockRule{ID: 6, Level: store.BlockType, Type: "heart_rate", Origin: store.BlockDeletion},
+			want: `{"id":6,"level":"type","type":"heart_rate","origin":"deletion"}`,
+		},
+		{
+			name: "Source",
+			rule: BlockRule{ID: 7, Level: store.BlockSource, SourceID: 3, To: time.Date(2022, 1, 1, 0, 0, 0, 0, time.UTC), Origin: store.BlockManual},
+			want: `{"id":7,"level":"source","sourceId":3,"to":"2022-01-01T00:00:00Z","origin":"manual"}`,
+		},
+		{
+			name: "RecordWithItsIDLevelAndOriginOnly",
+			rule: BlockRule{ID: 8, Level: store.BlockRecord, SourceID: 3, Type: "body_mass", Origin: store.BlockDeletion},
+			want: `{"id":8,"level":"record","origin":"deletion"}`,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			for eventType, event := range map[string]Event{
+				TypeBlockRuleCreated: BlockRuleCreated(7, tt.rule),
+				TypeBlockRuleRemoved: BlockRuleRemoved(7, tt.rule),
+			} {
+				require.Equal(t, eventType, event.eventType)
+				require.Equal(t, int64(7), event.actorID)
+				require.Zero(t, event.subjectID)
+				require.False(t, event.aggregateOnClientIP)
+				require.Empty(t, event.aggregationKey)
+
+				data, err := json.Marshal(event.payload)
+				require.NoError(t, err)
+				require.JSONEq(t, tt.want, string(data), eventType)
+			}
+		})
+	}
+
+	require.Equal(t, "block_rule.created", TypeBlockRuleCreated)
+	require.Equal(t, "block_rule.removed", TypeBlockRuleRemoved)
 }
