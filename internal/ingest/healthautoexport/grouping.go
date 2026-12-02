@@ -15,8 +15,6 @@ var ErrUnknownGrouping = errors.New("the time grouping of the automation is not 
 // Grouping is the time grouping of the points of a request, from its automation-aggregation header
 // (FR-7). Its zero value is the grouping of an unsummarized request.
 type Grouping struct {
-	// name is the name of the grouping, empty for an unsummarized request.
-	name string
 	// fixed is the length of a point of a grouping of fixed length, zero for a calendar grouping.
 	fixed time.Duration
 	// years, months and days are the length of a point of a calendar grouping.
@@ -25,13 +23,13 @@ type Grouping struct {
 
 // groupings are the time groupings of the app, by their name in lower case.
 var groupings = map[string]Grouping{
-	"seconds": {name: "Seconds", fixed: time.Second},
-	"minutes": {name: "Minutes", fixed: time.Minute},
-	"hours":   {name: "Hours", fixed: time.Hour},
-	"days":    {name: "Days", days: 1},
-	"weeks":   {name: "Weeks", days: 7},
-	"months":  {name: "Months", months: 1},
-	"years":   {name: "Years", years: 1},
+	"seconds": {fixed: time.Second},
+	"minutes": {fixed: time.Minute},
+	"hours":   {fixed: time.Hour},
+	"days":    {days: 1},
+	"weeks":   {days: 7},
+	"months":  {months: 1},
+	"years":   {years: 1},
 }
 
 // ParseGrouping returns the grouping of a request whose automation-aggregation header is
@@ -55,7 +53,7 @@ func ParseGrouping(aggregation string) (Grouping, error) {
 
 // Summarized reports whether the points of the request are summarized.
 func (g Grouping) Summarized() bool {
-	return g.name != ""
+	return g != Grouping{}
 }
 
 // end returns the end of a point of g that starts at start: start plus the length of a grouping of

@@ -72,14 +72,19 @@ type shape int
 const (
 	// shapeUnlisted is the shape of a name that the catalog does not list: unsupported (FR-5).
 	shapeUnlisted shape = iota
+	// shapeQuantity is a qty, of a quantity type.
 	shapeQuantity
+	// shapeHeartRate is Min, Avg and Max.
 	shapeHeartRate
+	// shapeBloodPressure is systolic and diastolic, of the two blood pressure types.
 	shapeBloodPressure
+	// shapeSleep is a sleep value over an interval, or a summarized night.
 	shapeSleep
 	// shapeEvent is the shape of handwashing and toothbrushing, events of HealthKit.
 	shapeEvent
-	// shapeOther is the shape of the other category types, such as sexual_activity: invalid.
-	shapeOther
+	// shapeUnread is the shape of the other category types, such as sexual_activity, whose points
+	// Verve does not read: invalid.
+	shapeUnread
 )
 
 // metric is a metric of a payload, which tells how its points are read.
@@ -96,15 +101,16 @@ type metric struct {
 	shape shape
 }
 
-// decoder reads the points of the metrics of a payload with its options.
-type decoder struct {
+// pointDecoder turns the points of the metrics of a payload into records, with the options of the
+// payload.
+type pointDecoder struct {
 	catalog  *catalog.Catalog
 	grouping Grouping
 	loc      *time.Location
 }
 
 // metricOf returns the metric of name, whose values are in units.
-func (d *decoder) metricOf(name, units string) metric {
+func (d *pointDecoder) metricOf(name, units string) metric {
 	m := metric{name: name, unit: units, percent: units == percent}
 	if alias, ok := unitAliases[units]; ok {
 		m.unit = alias
@@ -133,7 +139,7 @@ func (d *decoder) metricOf(name, units string) metric {
 	case typ.Kind == catalog.KindQuantity:
 		m.shape = shapeQuantity
 	default:
-		m.shape = shapeOther
+		m.shape = shapeUnread
 	}
 
 	return m
@@ -141,9 +147,9 @@ func (d *decoder) metricOf(name, units string) metric {
 
 // records returns the records of the point raw of m, without their positions: two for a blood
 // pressure reading, and one otherwise.
-func (d *decoder) records(m metric, raw json.RawMessage) []ingest.Record {
+func (d *pointDecoder) records(m metric, raw json.RawMessage) []ingest.Record {
 	if m.shape == shapeUnlisted {
-		return []ingest.Record{{Unsupported: &ingest.Unsupported{Identifier: m.name, Reason: unlistedReason}}}
+		return m.unsupported(unlistedReason)
 	}
 
 	var p point
@@ -169,7 +175,7 @@ func (d *decoder) records(m metric, raw json.RawMessage) []ingest.Record {
 
 // quantity returns the quantity sample of p, a point of qty, with the extra field of its type in its
 // metadata.
-func (d *decoder) quantity(m metric, p point) []ingest.Record {
+func (d *pointDecoder) quantity(m metric, p point) []ingest.Record {
 	qty, ok := p.number("qty")
 	if !ok {
 		return m.invalid("has no qty")
@@ -195,7 +201,7 @@ func (d *decoder) quantity(m metric, p point) []ingest.Record {
 // heartRate returns the sample of value Avg of p, a point of Min, Avg and Max: a pre-aggregated
 // point with its Min and Max, those it has, unless the request is unsummarized and both equal Avg,
 // for a raw sample on its source (FR-6).
-func (d *decoder) heartRate(m metric, p point) []ingest.Record {
+func (d *pointDecoder) heartRate(m metric, p point) []ingest.Record {
 	avg, ok := p.number("Avg")
 	if !ok {
 		return m.invalid("has no Avg")
@@ -235,7 +241,7 @@ func (d *decoder) heartRate(m metric, p point) []ingest.Record {
 
 // bloodPressure returns the blood_pressure_systolic and blood_pressure_diastolic samples of p, a
 // point of systolic and diastolic, over the same interval.
-func (d *decoder) bloodPressure(m metric, p point) []ingest.Record {
+func (d *pointDecoder) bloodPressure(m metric, p point) []ingest.Record {
 	systolic, hasSystolic := p.number("systolic")
 	diastolic, hasDiastolic := p.number("diastolic")
 
@@ -266,13 +272,13 @@ func (d *decoder) bloodPressure(m metric, p point) []ingest.Record {
 }
 
 // sleep returns the sleep_analysis sample of p, a point of value over start and end, or startDate
-// and endDate, whatever the grouping of the request (FR-6). A summarized point, of totalSleep and
+// and endDate, whatever the grouping of the request (FR-6). A summarized point, with totalSleep or
 // asleep, is unsupported.
-func (d *decoder) sleep(m metric, p point) []ingest.Record {
+func (d *pointDecoder) sleep(m metric, p point) []ingest.Record {
 	name, ok := p.text("value")
 	if !ok {
 		if p.has("totalSleep") || p.has("asleep") {
-			return []ingest.Record{{Unsupported: &ingest.Unsupported{Identifier: m.name, Reason: sleepReason}}}
+			return m.unsupported(sleepReason)
 		}
 
 		return m.invalid("has no value")
@@ -302,9 +308,9 @@ func (d *decoder) sleep(m metric, p point) []ingest.Record {
 // event returns the category sample of p, a handwashing or toothbrushing point of an unsummarized
 // request, of the only value of its type, with the value of the point in its metadata. A point of a
 // summarized request, whose qty is an average, is unsupported (FR-6).
-func (d *decoder) event(m metric, p point) []ingest.Record {
+func (d *pointDecoder) event(m metric, p point) []ingest.Record {
 	if d.grouping.Summarized() {
-		return []ingest.Record{{Unsupported: &ingest.Unsupported{Identifier: m.name, Reason: eventReason}}}
+		return m.unsupported(eventReason)
 	}
 
 	start, end, reason := d.interval(p, Grouping{})
@@ -330,6 +336,11 @@ func (m metric) invalid(what string) []ingest.Record {
 	}}}
 }
 
+// unsupported returns the unsupported record of a point of m, under the name of m, for reason.
+func (m metric) unsupported(reason string) []ingest.Record {
+	return []ingest.Record{{Unsupported: &ingest.Unsupported{Identifier: m.name, Reason: reason}}}
+}
+
 // value returns v, a value of m, in its HealthKit unit: a fraction for a percentage.
 func (m metric) value(v float64) float64 {
 	if m.percent {
@@ -343,7 +354,7 @@ func (m metric) value(v float64) float64 {
 // both, and otherwise its date, as an instant for an unsummarized request and as the start of a
 // point of g otherwise (FR-7 and FR-9). It returns instead the reason of an invalid point, for a
 // point without date or whose dates are not dates of the app.
-func (d *decoder) interval(p point, g Grouping) (start, end, reason string) {
+func (d *pointDecoder) interval(p point, g Grouping) (start, end, reason string) {
 	if p.has("start") && p.has("end") {
 		start, end, ok := d.span(p, "start", "end")
 		if !ok {
@@ -358,8 +369,8 @@ func (d *decoder) interval(p point, g Grouping) (start, end, reason string) {
 		return "", "", "has no date"
 	}
 
-	t, err := parseDate(date)
-	if err != nil {
+	t, ok := parseDate(date)
+	if !ok {
 		return "", "", "has a date that is not in the format yyyy-MM-dd HH:mm:ss Z"
 	}
 
@@ -372,7 +383,7 @@ func (d *decoder) interval(p point, g Grouping) (start, end, reason string) {
 
 // span returns the dates of the fields from and to of p as RFC 3339 strings, and false unless both
 // are dates of the app.
-func (d *decoder) span(p point, from, to string) (start, end string, ok bool) {
+func (d *pointDecoder) span(p point, from, to string) (start, end string, ok bool) {
 	first, ok := p.text(from)
 	if !ok {
 		return "", "", false
@@ -383,13 +394,13 @@ func (d *decoder) span(p point, from, to string) (start, end string, ok bool) {
 		return "", "", false
 	}
 
-	s, err := parseDate(first)
-	if err != nil {
+	s, ok := parseDate(first)
+	if !ok {
 		return "", "", false
 	}
 
-	e, err := parseDate(last)
-	if err != nil {
+	e, ok := parseDate(last)
+	if !ok {
 		return "", "", false
 	}
 
@@ -399,7 +410,7 @@ func (d *decoder) span(p point, from, to string) (start, end string, ok bool) {
 // source returns the source of p and the metadata that its sample starts with: for a pre-aggregated
 // point of a summarized request, the summarized source, with the source of the point in its
 // metadata, and otherwise the source of the point, or the unknown source for a point without one.
-func (d *decoder) source(p point, summarized bool) (store.SourceInfo, map[string]json.RawMessage) {
+func (d *pointDecoder) source(p point, summarized bool) (store.SourceInfo, map[string]json.RawMessage) {
 	metadata := make(map[string]json.RawMessage)
 	info, ok := sourceOf(p["source"])
 
@@ -458,14 +469,12 @@ func mustMarshal(v any) json.RawMessage {
 	return data
 }
 
-// parseDate parses a date of the app, in the offset that it gives.
-func parseDate(date string) (time.Time, error) {
+// parseDate parses a date of the app, in the offset that it gives, and returns false when it is
+// not one.
+func parseDate(date string) (time.Time, bool) {
 	t, err := time.ParseInLocation(dateLayout, date, time.UTC)
-	if err != nil {
-		return time.Time{}, fmt.Errorf("parse date: %w", err)
-	}
 
-	return t, nil
+	return t, err == nil
 }
 
 // formatTime returns t as an RFC 3339 string with its offset, as the pipeline reads it.
@@ -503,6 +512,31 @@ func (p point) text(key string) (string, bool) {
 	return *v, true
 }
 
+// dataState is what the reading of the data of a metric found.
+type dataState int
+
+const (
+	// dataAbsent is a metric whose data is not read yet, or null.
+	dataAbsent dataState = iota
+	// dataRead is a metric whose points were read where they are.
+	dataRead
+	// dataDeferred is a metric whose points come before its name or its units, read once the
+	// metric is.
+	dataDeferred
+	// dataInvalid is a metric whose data is not an array.
+	dataInvalid
+)
+
+// metricHeader is what the reading of a metric found so far: its name and units, empty when they
+// are not strings, and its data.
+type metricHeader struct {
+	name, units         string
+	nameRead, unitsRead bool
+	data                dataState
+	// offset is the offset of the array of deferred data in the payload.
+	offset int64
+}
+
 // metric reads a metric of the metrics section, and yields the records of its points, one point at
 // a time, so that a metric of any size is never held in memory. Its points are read where they are
 // when its name and units come before them, as the app writes them, and once the metric is read
@@ -522,12 +556,7 @@ func (r *reader) metric(ctx context.Context) error {
 
 	position := r.dec.InputOffset() - 1
 
-	var (
-		name, units       *string
-		nameInvalid       bool
-		deferred          = int64(-1)
-		dataInvalid, read bool
-	)
+	var h metricHeader
 
 	for r.dec.More() {
 		tok, err := r.dec.Token()
@@ -536,12 +565,14 @@ func (r *reader) metric(ctx context.Context) error {
 		}
 
 		switch key := tok.(string); {
-		case key == "name" && name == nil && !nameInvalid:
-			name, nameInvalid, err = r.text()
-		case key == "units" && units == nil:
-			units, _, err = r.text()
-		case key == "data" && !read && deferred < 0 && !dataInvalid:
-			read, deferred, dataInvalid, err = r.data(ctx, name, units)
+		case key == "name" && !h.nameRead:
+			h.nameRead = true
+			h.name, err = r.readString()
+		case key == "units" && !h.unitsRead:
+			h.unitsRead = true
+			h.units, err = r.readString()
+		case key == "data" && h.data == dataAbsent:
+			err = r.data(ctx, &h)
 		default:
 			err = skip(ctx, r.dec)
 		}
@@ -556,12 +587,12 @@ func (r *reader) metric(ctx context.Context) error {
 	}
 
 	switch {
-	case name == nil:
+	case h.name == "":
 		return r.emit(invalidMetric(position, "metric has no name"))
-	case dataInvalid:
-		return r.emit(invalidMetric(position, "data of metric "+*name+" is not an array"))
-	case deferred >= 0:
-		return r.deferredPoints(ctx, deferred, r.d.metricOf(*name, deref(units)))
+	case h.data == dataInvalid:
+		return r.emit(invalidMetric(position, "data of metric "+h.name+" is not an array"))
+	case h.data == dataDeferred:
+		return r.readDeferredPoints(ctx, h.offset, r.points.metricOf(h.name, h.units))
 	default:
 		return nil
 	}
@@ -587,63 +618,69 @@ func (r *reader) notAMetric(ctx context.Context, from int64, tok json.Token) err
 	return r.emit(invalidMetric(position, "metric is not an object"))
 }
 
-// text reads a value that should be a string: it returns it, or true when it is another value.
-func (r *reader) text() (*string, bool, error) {
+// readString reads a value, and returns it when it is a string, and the empty string otherwise.
+func (r *reader) readString() (string, error) {
 	var raw json.RawMessage
 	if err := r.dec.Decode(&raw); err != nil {
-		return nil, false, readError(err)
+		return "", readError(err)
 	}
 
-	var s string
-	if json.Unmarshal(raw, &s) != nil {
-		return nil, true, nil
+	var s *string
+	if json.Unmarshal(raw, &s) != nil || s == nil {
+		return "", nil
 	}
 
-	return &s, false, nil
+	return *s, nil
 }
 
-// data reads the data of a metric of name and units, so far as known: its points, at once, when both
-// are known, and otherwise past it, returning its offset to read its points once they are. It
-// reports a data that is not an array, and reads past null.
-func (r *reader) data(ctx context.Context, name, units *string) (read bool, deferred int64, invalid bool, err error) {
+// data reads the data of the metric of h, and records in h what it found: its points, read at once
+// when its name and units are known, an array read past, whose offset h keeps to read its points
+// once they are, or a data that is not an array. It reads past null, which leaves h as it was.
+func (r *reader) data(ctx context.Context, h *metricHeader) error {
 	tok, err := r.dec.Token()
 	if err != nil {
-		return false, -1, false, readError(err)
+		return readError(err)
 	}
 
 	switch tok {
 	case json.Delim('['):
 	case json.Delim('{'):
-		return false, -1, true, skipRest(ctx, r.dec)
+		h.data = dataInvalid
+
+		return skipRest(ctx, r.dec)
 	case nil:
-		return false, -1, false, nil
+		return nil
 	default:
-		return false, -1, true, nil
+		h.data = dataInvalid
+
+		return nil
 	}
 
-	if name != nil && units != nil {
-		return true, -1, false, r.points(ctx, r.dec, 0, r.d.metricOf(*name, *units))
+	if h.name != "" && h.unitsRead {
+		h.data = dataRead
+
+		return r.readPoints(ctx, r.dec, 0, r.points.metricOf(h.name, h.units))
 	}
 
-	offset := r.dec.InputOffset() - 1
+	h.data, h.offset = dataDeferred, r.dec.InputOffset()-1
 
-	return false, offset, false, skipRest(ctx, r.dec)
+	return skipRest(ctx, r.dec)
 }
 
-// deferredPoints reads the points of m from the array at offset of the payload.
-func (r *reader) deferredPoints(ctx context.Context, offset int64, m metric) error {
+// readDeferredPoints reads the points of m from the array at offset of the payload.
+func (r *reader) readDeferredPoints(ctx context.Context, offset int64, m metric) error {
 	dec := json.NewDecoder(io.NewSectionReader(r.payload, offset, math.MaxInt64-offset))
 	if _, err := dec.Token(); err != nil {
 		return readError(err)
 	}
 
-	return r.points(ctx, dec, offset, m)
+	return r.readPoints(ctx, dec, offset, m)
 }
 
-// points reads the points of m from dec, past the opening bracket of their array, to its closing
+// readPoints reads the points of m from dec, past the opening bracket of their array, to its closing
 // bracket, and yields their records. A point is at the offset base plus its offset in dec, and the
 // records of a point are at that position, then at the next ones, which fall inside the point.
-func (r *reader) points(ctx context.Context, dec *json.Decoder, base int64, m metric) error {
+func (r *reader) readPoints(ctx context.Context, dec *json.Decoder, base int64, m metric) error {
 	for dec.More() {
 		if err := ctx.Err(); err != nil {
 			return fmt.Errorf("read points of metric: %w", err)
@@ -656,7 +693,7 @@ func (r *reader) points(ctx context.Context, dec *json.Decoder, base int64, m me
 
 		position := base + dec.InputOffset() - int64(len(raw))
 
-		for i, record := range r.d.records(m, raw) {
+		for i, record := range r.points.records(m, raw) {
 			record.Position = position + int64(i)
 
 			if err := r.emit(record); err != nil {
@@ -708,36 +745,4 @@ func valueStart(payload io.ReaderAt, from int64) (int64, error) {
 
 		from += int64(n)
 	}
-}
-
-// skipRest reads the rest of an object or an array whose opening token dec read, token by token.
-func skipRest(ctx context.Context, dec *json.Decoder) error {
-	for depth := 1; depth > 0; {
-		tok, err := dec.Token()
-		if err != nil {
-			return readError(err)
-		}
-
-		switch tok {
-		case json.Delim('{'), json.Delim('['):
-			if err := ctx.Err(); err != nil {
-				return fmt.Errorf("skip value: %w", err)
-			}
-
-			depth++
-		case json.Delim('}'), json.Delim(']'):
-			depth--
-		}
-	}
-
-	return nil
-}
-
-// deref returns *s, or the empty string for nil.
-func deref(s *string) string {
-	if s == nil {
-		return ""
-	}
-
-	return *s
 }

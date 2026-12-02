@@ -50,8 +50,8 @@ type Options struct {
 
 // Payload is a payload of the app whose envelope Open checked.
 type Payload struct {
-	r io.ReaderAt
-	d *decoder
+	r      io.ReaderAt
+	points *pointDecoder
 }
 
 // Open reads the top level of the payload of r up to its data object, and checks that it is a JSON
@@ -68,7 +68,7 @@ func Open(ctx context.Context, r io.ReaderAt, opts Options) (*Payload, error) {
 		loc = time.UTC
 	}
 
-	return &Payload{r: r, d: &decoder{catalog: opts.Catalog, grouping: opts.Grouping, loc: loc}}, nil
+	return &Payload{r: r, points: &pointDecoder{catalog: opts.Catalog, grouping: opts.Grouping, loc: loc}}, nil
 }
 
 // Records reads the records of the payload, as a stream, section by section in the order of the
@@ -84,7 +84,7 @@ func (p *Payload) Records(ctx context.Context) iter.Seq2[ingest.Record, error] {
 	return func(yield func(ingest.Record, error) bool) {
 		dec, err := openData(ctx, p.r)
 		if err == nil {
-			err = (&reader{dec: dec, yield: yield, payload: p.r, d: p.d}).read(ctx)
+			err = (&reader{dec: dec, yield: yield, payload: p.r, points: p.points}).read(ctx)
 		}
 
 		if err != nil && !errors.Is(err, errStopped) {
@@ -103,7 +103,8 @@ type reader struct {
 	// payload is the payload that dec reads, which the points of a metric are read again from when
 	// they come before its name.
 	payload io.ReaderAt
-	d       *decoder
+	// points turns the points of the metrics into records.
+	points *pointDecoder
 }
 
 // read reads the members of the data object, whose opening brace dec read, then the rest of the
@@ -348,9 +349,25 @@ func finishPayload(ctx context.Context, dec *json.Decoder) error {
 // skip reads a value, token by token, so that even a large one is never held in memory. It stops
 // once ctx is done, checked at each object or array that the value holds.
 func skip(ctx context.Context, dec *json.Decoder) error {
-	depth := 0
+	tok, err := dec.Token()
+	if err != nil {
+		return readError(err)
+	}
 
-	for {
+	if tok != json.Delim('{') && tok != json.Delim('[') {
+		return nil
+	}
+
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("skip value: %w", err)
+	}
+
+	return skipRest(ctx, dec)
+}
+
+// skipRest reads the rest of an object or an array whose opening token dec read, token by token.
+func skipRest(ctx context.Context, dec *json.Decoder) error {
+	for depth := 1; depth > 0; {
 		tok, err := dec.Token()
 		if err != nil {
 			return readError(err)
@@ -366,11 +383,9 @@ func skip(ctx context.Context, dec *json.Decoder) error {
 		case json.Delim('}'), json.Delim(']'):
 			depth--
 		}
-
-		if depth == 0 {
-			return nil
-		}
 	}
+
+	return nil
 }
 
 // invalid returns an error wrapping ErrInvalidPayload with reason.
