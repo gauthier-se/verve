@@ -3,11 +3,14 @@ package healthautoexport
 import (
 	"context"
 	"errors"
+	"fmt"
 	"iter"
 	"os"
 
+	"github.com/gauthier-se/verve/internal/catalog"
 	"github.com/gauthier-se/verve/internal/ingest"
 	"github.com/gauthier-se/verve/internal/jobs"
+	"github.com/gauthier-se/verve/internal/preferences"
 	"github.com/gauthier-se/verve/internal/store"
 )
 
@@ -26,15 +29,34 @@ func Job(userID, importID int64) (store.NewJob, error) {
 // Register adds the import.hae job to registry. The job runs the payload of the inbox file of its
 // import through the pipeline, with the lifecycle of every import job (see ingest.RegisterImport):
 // a payload that is not valid, or in export version 1, fails the import at once, with a fixed
-// reason as its sample error message, and the batches committed before stay. The client of the
-// import is the one that its request recorded.
-func Register(registry *jobs.Registry, deps JobDeps) {
-	ingest.RegisterImport(registry, KindImport, deps, openRecords, ingest.OnCompleted(recordCompletion))
+// reason as its sample error message, and the batches committed before stay. So does an
+// automation-aggregation that names no grouping, before any record. The client of the import is the
+// one that its request recorded, whose aggregation gives the grouping of its points, which cat maps
+// to its types, and the calendar groupings follow the time zone of the user.
+func Register(registry *jobs.Registry, deps JobDeps, cat *catalog.Catalog) {
+	open := func(ctx context.Context, _ store.ImportsRepository, imp store.Import, f *os.File) (iter.Seq2[ingest.Record, error], error) {
+		return openRecords(ctx, deps.Store.Preferences(), cat, imp, f)
+	}
+
+	ingest.RegisterImport(registry, KindImport, deps, open, ingest.OnCompleted(recordCompletion))
 }
 
-// openRecords opens the payload of f, and returns its records.
-func openRecords(ctx context.Context, _ store.ImportsRepository, _ store.Import, f *os.File) (iter.Seq2[ingest.Record, error], error) {
-	payload, err := Open(ctx, f)
+// openRecords opens the payload of f, the file of imp, and returns its records, decoded with the
+// grouping of the client of imp, the time zone of its user in prefs, and cat.
+func openRecords(ctx context.Context, prefs store.PreferencesRepository, cat *catalog.Catalog, imp store.Import,
+	f *os.File,
+) (iter.Seq2[ingest.Record, error], error) {
+	grouping, err := ParseGrouping(imp.Client[clientAggregation])
+	if err != nil {
+		return nil, ingest.Reject(err.Error(), err)
+	}
+
+	loc, err := preferences.Location(ctx, prefs, imp.UserID)
+	if err != nil {
+		return nil, fmt.Errorf("read time zone: %w", err)
+	}
+
+	payload, err := Open(ctx, f, Options{Catalog: cat, Grouping: grouping, Location: loc})
 	if err != nil {
 		return nil, reject(err)
 	}

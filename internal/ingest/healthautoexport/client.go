@@ -17,7 +17,7 @@ func Client(header http.Header) map[string]string {
 	for _, field := range []struct{ key, header string }{
 		{key: clientAutomationID, header: "automation-id"},
 		{key: clientAutomationName, header: "automation-name"},
-		{key: "aggregation", header: "automation-aggregation"},
+		{key: clientAggregation, header: "automation-aggregation"},
 		{key: "period", header: "automation-period"},
 		{key: "sessionId", header: "session-id"},
 	} {
@@ -44,10 +44,12 @@ func truncate(s string, n int) string {
 	return s
 }
 
-// The keys of the client of an import that hold the automation of its request.
+// The keys of the client of an import that hold the automation of its request, and the grouping of
+// its points.
 const (
 	clientAutomationID   = "automationId"
 	clientAutomationName = "automationName"
+	clientAggregation    = "aggregation"
 )
 
 // AutomationOf returns the id and the name of the automation that client, the client metadata of

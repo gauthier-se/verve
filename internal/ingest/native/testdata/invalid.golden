@@ -25,7 +25,8 @@
           "DeviceName": "",
           "Manufacturer": "",
           "HardwareVersion": "",
-          "SoftwareVersion": ""
+          "SoftwareVersion": "",
+          "Kind": ""
         },
         "Metadata": null
       },
@@ -262,7 +263,8 @@
           "DeviceName": "",
           "Manufacturer": "",
           "HardwareVersion": "",
-          "SoftwareVersion": ""
+          "SoftwareVersion": "",
+          "Kind": ""
         },
         "Metadata": null,
         "Events": null,
@@ -404,7 +406,8 @@
           "DeviceName": "",
           "Manufacturer": "",
           "HardwareVersion": "",
-          "SoftwareVersion": ""
+          "SoftwareVersion": "",
+          "Kind": ""
         },
         "Metadata": null,
         "Events": null,

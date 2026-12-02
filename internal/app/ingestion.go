@@ -24,6 +24,9 @@ const routeDecoderMaxMemory = 128 << 20
 // pushes, the files of the incomplete uploads, which complete into the inbox, the pipeline, the
 // merger and the deleter.
 type ingestion struct {
+	// catalog is the metric type catalog of the pipeline, which the Health Auto Export adapter also
+	// maps the names of the app with.
+	catalog *catalog.Catalog
 	// activities is the activity type catalog of the pipeline, which the API also groups duplicate
 	// workouts with.
 	activities *catalog.Activities
@@ -65,6 +68,7 @@ func newIngestion(st store.Store, shipped *catalog.Catalog, inboxDir, uploadsDir
 	inbox := ingest.NewInbox(inboxDir, clk)
 
 	return &ingestion{
+		catalog:    shipped,
 		activities: activities,
 		inbox:      inbox,
 		uploads:    ingest.NewUploads(uploadsDir, inbox, clk),

@@ -145,6 +145,9 @@ type Invalid struct {
 // Ingestion pipeline).
 type Unsupported struct {
 	Identifier string
+	// Reason is the reason for the sample error message of the report, such as how to change what
+	// sends the record, never a value, empty for a record that needs none.
+	Reason string
 }
 
 // Record is a normalized record of a payload at its position: exactly one of Quantity, Category,

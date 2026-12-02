@@ -52,6 +52,9 @@ type SourceInfo struct {
 	Manufacturer    string
 	HardwareVersion string
 	SoftwareVersion string
+	// Kind is the kind that an adapter gives its synthetic sources, such as SourceAggregated, empty
+	// for a source whose kind is detected (FR-2).
+	Kind SourceKind
 }
 
 // Source is a device or an app that produced data of a user. Its identity is its Name and

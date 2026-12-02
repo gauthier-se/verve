@@ -12,7 +12,9 @@ import (
 	"io"
 	"iter"
 	"math"
+	"time"
 
+	"github.com/gauthier-se/verve/internal/catalog"
 	"github.com/gauthier-se/verve/internal/ingest"
 )
 
@@ -36,25 +38,44 @@ const (
 	stateOfMind       = "HKDataTypeIdentifierStateOfMind"
 )
 
+// Options are what the decoding of a payload needs besides the payload.
+type Options struct {
+	// Catalog maps the names of the app to the types of the catalog (FR-5).
+	Catalog *catalog.Catalog
+	// Grouping is the grouping of the points of the request (FR-7).
+	Grouping Grouping
+	// Location is the time zone of the user, which the calendar groupings follow, UTC when nil.
+	Location *time.Location
+}
+
 // Payload is a payload of the app whose envelope Open checked.
 type Payload struct {
 	r io.ReaderAt
+	d *decoder
 }
 
 // Open reads the top level of the payload of r up to its data object, and checks that it is a JSON
 // object with a data object. It returns an error wrapping ErrInvalidPayload when it is not, and
-// another error when r fails or ctx is done. The rest of the payload is checked as Records reads it.
-func Open(ctx context.Context, r io.ReaderAt) (*Payload, error) {
+// another error when r fails or ctx is done. The rest of the payload is checked as Records reads it,
+// with opts.
+func Open(ctx context.Context, r io.ReaderAt, opts Options) (*Payload, error) {
 	if _, err := openData(ctx, r); err != nil {
 		return nil, err
 	}
 
-	return &Payload{r: r}, nil
+	loc := opts.Location
+	if loc == nil {
+		loc = time.UTC
+	}
+
+	return &Payload{r: r, d: &decoder{catalog: opts.Catalog, grouping: opts.Grouping, loc: loc}}, nil
 }
 
 // Records reads the records of the payload, as a stream, section by section in the order of the
 // payload, with a reader per key of the data object. The position of a record is the byte offset of
-// its item in the payload. Each call reads the payload again, and yields the same records.
+// its item in the payload, the item of a metric being each of its points, and the second record of
+// a point, the diastolic sample of a blood pressure reading, the next offset. Each call reads the
+// payload again, and yields the same records.
 //
 // It yields an error, and stops, at the first workout in version 1 shape (ErrVersion1), at a part
 // of the payload that is not valid (ErrInvalidPayload), or when the payload fails to read or ctx is
@@ -63,7 +84,7 @@ func (p *Payload) Records(ctx context.Context) iter.Seq2[ingest.Record, error] {
 	return func(yield func(ingest.Record, error) bool) {
 		dec, err := openData(ctx, p.r)
 		if err == nil {
-			err = (&reader{dec: dec, yield: yield}).read(ctx)
+			err = (&reader{dec: dec, yield: yield, payload: p.r, d: p.d}).read(ctx)
 		}
 
 		if err != nil && !errors.Is(err, errStopped) {
@@ -79,6 +100,10 @@ var errStopped = errors.New("stopped by the consumer")
 type reader struct {
 	dec   *json.Decoder
 	yield func(ingest.Record, error) bool
+	// payload is the payload that dec reads, which the points of a metric are read again from when
+	// they come before its name.
+	payload io.ReaderAt
+	d       *decoder
 }
 
 // read reads the members of the data object, whose opening brace dec read, then the rest of the
@@ -120,9 +145,10 @@ func (r *reader) section(ctx context.Context, key string) error {
 		return r.items(ctx, key, r.unsupported(stateOfMind))
 	case "workouts":
 		return r.items(ctx, key, r.workout)
-	case "metrics", "symptoms", "cycleTracking", "heartRateNotifications":
-		// Stored by later stories: #316, #317 and #318. An item such as a metric holds all its
-		// points, so it is skipped token by token.
+	case "metrics":
+		return r.items(ctx, key, r.metric)
+	case "symptoms", "cycleTracking", "heartRateNotifications":
+		// Stored by later stories: #318. An item is skipped token by token.
 		return r.items(ctx, key, func(ctx context.Context) error { return skip(ctx, r.dec) })
 	default:
 		return skip(ctx, r.dec)
@@ -179,11 +205,7 @@ func (r *reader) unsupported(identifier string) func(context.Context) error {
 			return err
 		}
 
-		if !r.yield(ingest.Record{Position: position, Unsupported: &ingest.Unsupported{Identifier: identifier}}, nil) {
-			return errStopped
-		}
-
-		return nil
+		return r.emit(ingest.Record{Position: position, Unsupported: &ingest.Unsupported{Identifier: identifier}})
 	}
 }
 

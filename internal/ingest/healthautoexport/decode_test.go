@@ -421,11 +421,11 @@ func TestRecords_LargePayload_StreamsItemByItem(t *testing.T) {
 	for r, err := range p.Records(t.Context()) {
 		require.NoError(t, err)
 
-		switch {
-		case n == 0:
+		switch n {
+		case 0:
 			require.NotNil(t, r.Quantity)
 			require.Less(t, payload.read.Load(), int64(metricEnd/100), "the first point needs most of its metric")
-		case n == count:
+		case count:
 			require.NotNil(t, r.Unsupported)
 			require.Less(t, payload.read.Load(), int64(metricEnd+(len(payload.payload)-metricEnd)/100),
 				"the first item after the metric needs most of the payload")
