@@ -29,7 +29,7 @@ func Job(userID, importID int64) (store.NewJob, error) {
 // reason as its sample error message, and the batches committed before stay. The client of the
 // import is the one that its request recorded.
 func Register(registry *jobs.Registry, deps JobDeps) {
-	ingest.RegisterImport(registry, KindImport, deps, openRecords)
+	ingest.RegisterImport(registry, KindImport, deps, openRecords, ingest.OnCompleted(recordCompletion))
 }
 
 // openRecords opens the payload of f, and returns its records.
@@ -60,4 +60,16 @@ func reject(err error) error {
 	default:
 		return err
 	}
+}
+
+// recordCompletion sets the completion of the automation of imp, when its request had an
+// automation-id: its completion time, and its data time when the import received at least one
+// record (FR-13). It runs in the transaction that completes the import.
+func recordCompletion(ctx context.Context, tx store.Repositories, imp store.Import) error {
+	id := imp.Client[clientAutomationID]
+	if id == "" {
+		return nil
+	}
+
+	return tx.HAEAutomations().RecordCompleted(ctx, imp.UserID, id, imp.Report.Total.Received > 0)
 }

@@ -77,10 +77,20 @@ func NewImportJob(kind string, userID int64, payload JobPayload) (store.NewJob, 
 	return store.NewJob{Kind: kind, Payload: encoded, UserID: userID, SerialKey: SerialKey(userID)}, nil
 }
 
+// ImportOption customizes the import job that RegisterImport adds.
+type ImportOption func(*importRun)
+
+// OnCompleted runs fn, through the transaction that completes an import, with the import as it
+// ended, its report included. An error of fn rolls back the completion, so that the job retries.
+// It does not run for an import that fails or is cancelled.
+func OnCompleted(fn func(ctx context.Context, tx store.Repositories, imp store.Import) error) ImportOption {
+	return func(r *importRun) { r.onCompleted = append(r.onCompleted, fn) }
+}
+
 // RegisterImport adds the import job of kind to registry. The job opens the file of its import,
 // the file at the path of its payload when it has one and its inbox file otherwise, runs the
 // records that open reads from it through the pipeline, and ends the import:
-//   - completed once every record is processed, its inbox file deleted,
+//   - completed once every record is processed, its inbox file deleted, and the OnCompleted options run in the same transaction,
 //   - failed, without retry, for a payload that open rejects or a file that is gone, with the
 //     reason as its sample error message, its inbox file kept for a diagnosis, and once the last
 //     attempt of its job fails,
@@ -94,8 +104,11 @@ func NewImportJob(kind string, userID int64, payload JobPayload) (store.NewJob, 
 // the end stay. A job stopped otherwise, such as by a shutdown, leaves the import running, and its
 // next run resumes it from the stored position (FR-5). The file at the path of a job is never
 // removed.
-func RegisterImport(registry *jobs.Registry, kind string, deps ImportJobDeps, open OpenRecords) {
+func RegisterImport(registry *jobs.Registry, kind string, deps ImportJobDeps, open OpenRecords, opts ...ImportOption) {
 	run := importRun{deps: deps, open: open}
+	for _, opt := range opts {
+		opt(&run)
+	}
 
 	k := jobs.Register(registry, kind, jobs.KindOptions{}, run.run)
 	jobs.OnEndedByClaim(registry, k, run.endedByClaim)
@@ -105,6 +118,8 @@ func RegisterImport(registry *jobs.Registry, kind string, deps ImportJobDeps, op
 type importRun struct {
 	deps ImportJobDeps
 	open OpenRecords
+	// onCompleted run in the transaction that completes an import.
+	onCompleted []func(ctx context.Context, tx store.Repositories, imp store.Import) error
 }
 
 // run runs the import of job.
@@ -306,7 +321,7 @@ func (r importRun) endedByClaim(ctx context.Context, tx store.Repositories, job 
 			return fmt.Errorf("fail import %d: %w", importID, err)
 		}
 	case store.JobCancelled:
-		if err := endInTx(ctx, tx, imp, store.ImportCancelled); err != nil {
+		if _, err := endInTx(ctx, tx, imp, store.ImportCancelled); err != nil {
 			return fmt.Errorf("end import %d %s: %w", importID, store.ImportCancelled, err)
 		}
 
@@ -324,7 +339,22 @@ func (r importRun) endedByClaim(ctx context.Context, tx store.Repositories, job 
 // and removes its inbox file, which it no longer needs.
 func (r importRun) finish(ctx context.Context, imp store.Import, status store.ImportStatus) error {
 	err := r.deps.Store.WithTx(ctx, func(ctx context.Context, tx store.Repositories) error {
-		return endInTx(ctx, tx, imp, status)
+		ended, err := endInTx(ctx, tx, imp, status)
+		if err != nil {
+			return err
+		}
+
+		if status != store.ImportCompleted {
+			return nil
+		}
+
+		for _, fn := range r.onCompleted {
+			if err := fn(ctx, tx, ended); err != nil {
+				return err
+			}
+		}
+
+		return nil
 	})
 	if err != nil {
 		return fmt.Errorf("end import %d %s: %w", imp.ID, status, err)
@@ -333,14 +363,15 @@ func (r importRun) finish(ctx context.Context, imp store.Import, status store.Im
 	return r.removeInboxFile(ctx, imp)
 }
 
-// endInTx ends imp with status, completed or cancelled, and records its end, through tx.
-func endInTx(ctx context.Context, tx store.Repositories, imp store.Import, status store.ImportStatus) error {
+// endInTx ends imp with status, completed or cancelled, and records its end, through tx. It returns
+// the import as it ended.
+func endInTx(ctx context.Context, tx store.Repositories, imp store.Import, status store.ImportStatus) (store.Import, error) {
 	ended, err := tx.Imports().SetStatus(ctx, imp.UserID, imp.ID, status)
 	if err != nil {
-		return err
+		return store.Import{}, err
 	}
 
-	return audit.Record(ctx, tx.AuditEvents(), endEvent(ended))
+	return ended, audit.Record(ctx, tx.AuditEvents(), endEvent(ended))
 }
 
 // fail ends imp failed, with the message of cause as a sample error message, and records its end,
