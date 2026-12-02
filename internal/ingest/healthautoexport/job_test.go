@@ -151,7 +151,7 @@ func newJobEnvWithBatches(t *testing.T, batchSize int) *jobEnv {
 	inbox := ingest.NewInbox(dir, clk)
 
 	registry := jobs.NewRegistry()
-	healthautoexport.Register(registry, healthautoexport.JobDeps{Store: s, Pipeline: hook, Inbox: inbox}, cat)
+	healthautoexport.Register(registry, healthautoexport.JobDeps{Store: s, Pipeline: hook, Inbox: inbox}, cat, activities)
 
 	worker := jobs.NewWorker(s, registry, clk, slog.New(slog.DiscardHandler), jobs.Options{
 		Lease:             jobLease,
@@ -303,29 +303,23 @@ func TestImportJob_EcgMedicationsAndStateOfMind_CompletesWithThemUnsupported(t *
 	require.Equal(t, store.JobCompleted, job.Status)
 }
 
-// Given payloads with workouts in version 2, symptoms, cycleTracking and heartRateNotifications, and
-// a section that the help center does not list, when their job runs, then the import completes
-// without counting them, and its inbox file is deleted.
+// Given a payload with symptoms, cycleTracking and heartRateNotifications, and a section that the
+// help center does not list, when its job runs, then the import completes without counting them,
+// and its inbox file is deleted.
 func TestImportJob_SectionsStoredLater_CompletesWithoutCountingThem(t *testing.T) {
 	t.Parallel()
 
-	for _, name := range []string{"workouts.json", "events.json"} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
+	e := newJobEnv(t)
+	imp, _ := e.push(t, fixture(t, "events.json"), appClient())
 
-			e := newJobEnv(t)
-			imp, _ := e.push(t, fixture(t, name), appClient())
+	e.tick(t.Context(), t)
 
-			e.tick(t.Context(), t)
-
-			got := e.importOf(t, imp.ID)
-			require.Equal(t, store.ImportCompleted, got.Status)
-			require.Zero(t, got.Report.Total)
-			require.Empty(t, got.Report.Types)
-			require.Empty(t, got.Report.Errors)
-			e.requireInboxFile(t, got, false)
-		})
-	}
+	got := e.importOf(t, imp.ID)
+	require.Equal(t, store.ImportCompleted, got.Status)
+	require.Zero(t, got.Report.Total)
+	require.Empty(t, got.Report.Types)
+	require.Empty(t, got.Report.Errors)
+	e.requireInboxFile(t, got, false)
 }
 
 // Given a payload with a workout in version 1 shape after a stateOfMind item, when its job reaches

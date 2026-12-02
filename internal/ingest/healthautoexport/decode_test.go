@@ -59,17 +59,20 @@ var paris = func() *time.Location {
 }()
 
 // options returns the options of the decoding of a request whose automation-aggregation header is
-// aggregation, with the shipped catalog, for a user in Paris.
+// aggregation, with the shipped catalogs, for a user in Paris.
 func options(t *testing.T, aggregation string) healthautoexport.Options {
 	t.Helper()
 
 	cat, err := catalog.Shipped()
 	require.NoError(t, err)
 
+	activities, err := catalog.ShippedActivities()
+	require.NoError(t, err)
+
 	grouping, err := healthautoexport.ParseGrouping(aggregation)
 	require.NoError(t, err)
 
-	return healthautoexport.Options{Catalog: cat, Grouping: grouping, Location: paris}
+	return healthautoexport.Options{Catalog: cat, Activities: activities, Grouping: grouping, Location: paris}
 }
 
 // read opens payload as the payload of an unsummarized request, and reads its records, until the end
@@ -204,20 +207,14 @@ func TestRecords_EcgMedicationsAndStateOfMind_AreUnsupportedUnderTheirIdentifier
 	require.Equal(t, []string{electrocardiogram, medicationDose, medicationDose, stateOfMind, stateOfMind}, identifiers)
 }
 
-// Given payloads with workouts in version 2, symptoms, cycleTracking and heartRateNotifications, and a
-// section that the help center does not list, when they are decoded, then they yield no records and
-// no error: later stories store those sections.
+// Given a payload with symptoms, cycleTracking and heartRateNotifications, and a section that the help
+// center does not list, when it is decoded, then it yields no records and no error: a later story
+// stores those sections.
 func TestRecords_SectionsStoredLaterAndUnknownSections_YieldNoRecords(t *testing.T) {
 	t.Parallel()
 
-	for _, name := range []string{"workouts.json", "events.json"} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-
-			_, records := readFixture(t, name)
-			require.Empty(t, records)
-		})
-	}
+	_, records := readFixture(t, "events.json")
+	require.Empty(t, records)
 }
 
 // Given a payload, when its records are read, then the position of each record is the byte offset
@@ -256,7 +253,7 @@ const moodItem = `{"id": "6E1B8C32-0D4F-4A70-9C23-8B0D2E4F6A82", "start": "2026-
 // Given a workout in version 1 shape, with activeEnergy as a quantity, a route point with lat, or no
 // id, when the read reaches it, then it stops with ErrVersion1, whose message tells to set Export
 // Version to 2 in the automation, after the records before it. A workout of version 2, whose
-// activeEnergy is a time series, is read past.
+// activeEnergy is a time series, is read as a workout.
 func TestRecords_WorkoutInVersion1Shape_StopsAtIt(t *testing.T) {
 	t.Parallel()
 
@@ -294,9 +291,12 @@ func TestRecords_WorkoutInVersion1Shape_StopsAtIt(t *testing.T) {
 			require.ErrorIs(t, err, healthautoexport.ErrVersion1)
 			require.NotErrorIs(t, err, healthautoexport.ErrInvalidPayload)
 			require.Contains(t, err.Error(), "set Export Version to 2 in the automation")
-			require.Equal(t, []ingest.Record{
-				{Position: int64(strings.Index(payload, moodItem)), Unsupported: &ingest.Unsupported{Identifier: stateOfMind}},
-			}, records, "the records before the workout are read, and none after it")
+			require.Len(t, records, 2, "the records before the workout are read, and none after it")
+			require.Equal(t, ingest.Record{
+				Position: int64(strings.Index(payload, moodItem)), Unsupported: &ingest.Unsupported{Identifier: stateOfMind},
+			}, records[0])
+			require.Equal(t, int64(strings.Index(payload, v2Workout)), records[1].Position)
+			require.NotNil(t, records[1].Workout, "the workout of version 2 before it")
 		})
 	}
 }
@@ -1077,4 +1077,544 @@ func TestRecords_MetricThatIsNotAMetric_IsInvalid(t *testing.T) {
 		require.NotEmpty(t, records[0].Invalid.Reason)
 		require.NotNil(t, records[1].Quantity, metric)
 	}
+}
+
+// The HealthKit identifiers of the types of the cycling series of a workout.
+const (
+	cyclingCadence = "HKQuantityTypeIdentifierCyclingCadence"
+	cyclingPower   = "HKQuantityTypeIdentifierCyclingPower"
+	cyclingSpeed   = "HKQuantityTypeIdentifierCyclingSpeed"
+)
+
+// runSource is the source of the run of the workout tests.
+var runSource = store.SourceInfo{Name: "Apple Watch", BundleID: "com.apple.health.4E2D9A10-5B3C-4F6E-8A7D-1C2B3A4F5E6D"}
+
+// runWorkout returns a run of export version 2 whose fields after its source are fields, JSON members
+// joined by commas, or none when empty.
+func runWorkout(fields string) string {
+	w := `{"id": "8C1F0E52-6B7A-4D3E-9F21-0A5B6C7D8E95", "name": "Outdoor Run",
+	  "start": "2026-11-29 07:30:00 +0100", "end": "2026-11-29 08:12:30 +0100", "duration": 2550,
+	  "source": {"name": "Apple Watch", "identifier": "com.apple.health.4E2D9A10-5B3C-4F6E-8A7D-1C2B3A4F5E6D"}`
+	if fields != "" {
+		w += ", " + fields
+	}
+
+	return w + "}"
+}
+
+// workoutsPayload returns a payload whose workouts are workouts, JSON objects joined by commas.
+func workoutsPayload(workouts string) []byte {
+	return []byte(`{"data": {"workouts": [` + workouts + `]}}`)
+}
+
+// workoutRecords reads the records of a payload whose workouts are workouts, JSON objects joined by
+// commas, and returns them without their positions.
+func workoutRecords(t *testing.T, workouts string) []ingest.Record {
+	t.Helper()
+
+	records, err := read(t, workoutsPayload(workouts))
+	require.NoError(t, err)
+
+	for i := range records {
+		records[i].Position = 0
+	}
+
+	return records
+}
+
+// onlyWorkout reads the records of a payload of the workout w, requires that it yields one workout
+// record, and returns its workout.
+func onlyWorkout(t *testing.T, w string) ingest.Workout {
+	t.Helper()
+
+	records := workoutRecords(t, w)
+	require.Len(t, records, 1)
+	require.NotNil(t, records[0].Workout, "%+v", records[0])
+
+	return *records[0].Workout
+}
+
+// Given a version 2 workout with every field of FR-10, when it is decoded, then it is a workout record
+// with id as external id, the activity type of its name, its start, end and duration in s, its
+// location type and indoor flag, its totals as received, the average and max heart rate of
+// heartRate, and the metadata entries of its temperature, humidity and intensity, each a string of
+// its quantity and unit, next to the entries of its metadata.
+func TestRecords_Workout_HasTheFieldsOfFR10(t *testing.T) {
+	t.Parallel()
+
+	w := onlyWorkout(t, runWorkout(`"location": "Outdoor", "isIndoor": false,
+	  "distance": {"qty": 7.42, "units": "km"}, "activeEnergyBurned": {"qty": 512.3, "units": "kcal"},
+	  "totalEnergy": {"qty": 598.1, "units": "kcal"}, "elevationUp": {"qty": 160, "units": "ft"},
+	  "elevationDown": {"qty": 47.9, "units": "m"},
+	  "heartRate": {"min": {"qty": 96, "units": "bpm"}, "avg": {"qty": 148, "units": "bpm"}, "max": {"qty": 171, "units": "bpm"}},
+	  "temperature": {"qty": 6.5, "units": "degC"}, "humidity": {"qty": 81, "units": "%"},
+	  "intensity": {"qty": 10.2, "units": "kcal/hr·kg"},
+	  "metadata": {"HKTimeZone": "Europe/Paris", "customField": {"label": "Shoes", "quantity": 2}}`))
+
+	metadata := w.Metadata
+	w.Metadata = nil
+
+	require.Equal(t, ingest.Workout{
+		UUID:         "8C1F0E52-6B7A-4D3E-9F21-0A5B6C7D8E95",
+		ActivityType: "HKWorkoutActivityTypeRunning",
+		Start:        "2026-11-29T07:30:00+01:00",
+		End:          "2026-11-29T08:12:30+01:00",
+		Duration:     &ingest.Quantity{Value: 2550, Unit: "s"},
+		Totals: ingest.WorkoutTotals{
+			Distance:           &ingest.Quantity{Value: 7.42, Unit: "km"},
+			ActiveEnergy:       &ingest.Quantity{Value: 512.3, Unit: "kcal"},
+			TotalEnergy:        &ingest.Quantity{Value: 598.1, Unit: "kcal"},
+			ElevationAscended:  &ingest.Quantity{Value: 160, Unit: "ft"},
+			ElevationDescended: &ingest.Quantity{Value: 47.9, Unit: "m"},
+			AvgHeartRate:       &ingest.Quantity{Value: 148, Unit: "count/min"},
+			MaxHeartRate:       &ingest.Quantity{Value: 171, Unit: "count/min"},
+		},
+		Indoor:       new(false),
+		LocationType: store.LocationOutdoor,
+		Source:       runSource,
+	}, w)
+	require.JSONEq(t, `{
+	  "HKTimeZone": "Europe/Paris",
+	  "customField": {"label": "Shoes", "quantity": 2},
+	  "HKWeatherTemperature": "6.5 degC",
+	  "HKWeatherHumidity": "81 %",
+	  "HKAverageMETs": "10.2 kcal/hr·kg"
+	}`, string(metadata))
+}
+
+// Given a workout with only its id, name, start and end, when it is decoded, then the fields it lacks
+// are left out: no duration, totals, indoor flag or metadata, and an unknown location type.
+func TestRecords_WorkoutWithoutOptionalFields_LeavesThemOut(t *testing.T) {
+	t.Parallel()
+
+	w := onlyWorkout(t, `{"id": "8C1F0E52-6B7A-4D3E-9F21-0A5B6C7D8E96", "name": "Running",
+	  "start": "2026-11-29 07:30:00 +0100", "end": "2026-11-29 08:12:30 +0100"}`)
+
+	require.Equal(t, ingest.Workout{
+		UUID:         "8C1F0E52-6B7A-4D3E-9F21-0A5B6C7D8E96",
+		ActivityType: "HKWorkoutActivityTypeRunning",
+		Start:        "2026-11-29T07:30:00+01:00",
+		End:          "2026-11-29T08:12:30+01:00",
+		LocationType: store.LocationUnknown,
+		Source:       unknownSource,
+	}, w)
+}
+
+// Given heartRate, avgHeartRate and maxHeartRate, then the average and max heart rate are those of
+// heartRate.avg and heartRate.max, or else those of avgHeartRate and maxHeartRate.
+func TestRecords_WorkoutHeartRate_IsHeartRateOrElseAvgAndMaxHeartRate(t *testing.T) {
+	t.Parallel()
+
+	bpm := func(v float64) *ingest.Quantity { return &ingest.Quantity{Value: v, Unit: "count/min"} }
+
+	tests := []struct {
+		name     string
+		fields   string
+		avg, max *ingest.Quantity
+	}{
+		{
+			name:   "heartRate only",
+			fields: `"heartRate": {"min": {"qty": 96, "units": "bpm"}, "avg": {"qty": 148, "units": "bpm"}, "max": {"qty": 171, "units": "bpm"}}`,
+			avg:    bpm(148), max: bpm(171),
+		},
+		{
+			name:   "avgHeartRate and maxHeartRate only",
+			fields: `"avgHeartRate": {"qty": 139, "units": "count/min"}, "maxHeartRate": {"qty": 166, "units": "count/min"}`,
+			avg:    bpm(139), max: bpm(166),
+		},
+		{
+			name: "both",
+			fields: `"heartRate": {"avg": {"qty": 148, "units": "bpm"}, "max": {"qty": 171, "units": "bpm"}},
+			  "avgHeartRate": {"qty": 147, "units": "bpm"}, "maxHeartRate": {"qty": 170, "units": "bpm"}`,
+			avg: bpm(148), max: bpm(171),
+		},
+		{
+			name: "heartRate without max",
+			fields: `"heartRate": {"avg": {"qty": 148, "units": "bpm"}},
+			  "avgHeartRate": {"qty": 147, "units": "bpm"}, "maxHeartRate": {"qty": 170, "units": "bpm"}`,
+			avg: bpm(148), max: bpm(170),
+		},
+		{
+			name: "none",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			w := onlyWorkout(t, runWorkout(tt.fields))
+
+			require.Equal(t, tt.avg, w.Totals.AvgHeartRate)
+			require.Equal(t, tt.max, w.Totals.MaxHeartRate)
+		})
+	}
+}
+
+// Given the location of a workout, then Indoor, Outdoor, Pool and Open Water are the location types
+// indoor, outdoor, pool and open_water, and anything else, compared as received, is unknown.
+func TestRecords_WorkoutLocation_IsItsLocationType(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		location string
+		want     store.LocationType
+	}{
+		{location: `"Indoor"`, want: store.LocationIndoor},
+		{location: `"Outdoor"`, want: store.LocationOutdoor},
+		{location: `"Pool"`, want: store.LocationPool},
+		{location: `"Open Water"`, want: store.LocationOpenWater},
+		{location: `"outdoor"`, want: store.LocationUnknown},
+		{location: `"Track"`, want: store.LocationUnknown},
+		{location: `""`, want: store.LocationUnknown},
+		{location: `null`, want: store.LocationUnknown},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.location, func(t *testing.T) {
+			t.Parallel()
+
+			w := onlyWorkout(t, runWorkout(`"location": `+tt.location+`, "isIndoor": true`))
+
+			require.Equal(t, tt.want, w.LocationType)
+			require.Equal(t, new(true), w.Indoor, "the indoor flag is isIndoor, whatever the location")
+		})
+	}
+}
+
+// Given workout names, then a name that the activity catalog lists is the identifier of its activity
+// type, and a name that it does not list is the name as received, which the pipeline stores as other
+// with a warning.
+func TestRecords_WorkoutName_IsTheIdentifierOfItsActivityType(t *testing.T) {
+	t.Parallel()
+
+	for name, want := range map[string]string{
+		"Outdoor Run":                   "HKWorkoutActivityTypeRunning",
+		"Indoor Run":                    "HKWorkoutActivityTypeRunning",
+		"Cycling":                       "HKWorkoutActivityTypeCycling",
+		"Swimming":                      "HKWorkoutActivityTypeSwimming",
+		"Traditional Strength Training": "HKWorkoutActivityTypeTraditionalStrengthTraining",
+		"Kite Flying":                   "Kite Flying",
+		"running":                       "running",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			w := onlyWorkout(t, `{"id": "8C1F0E52-6B7A-4D3E-9F21-0A5B6C7D8E97", "name": "`+name+`",
+			  "start": "2026-11-29 07:30:00 +0100", "end": "2026-11-29 08:12:30 +0100"}`)
+
+			require.Equal(t, want, w.ActivityType)
+		})
+	}
+}
+
+// Given a source object, then its name is the name of the source and its identifier its bundle id.
+// Given no source, or one without name, then the workout is on the source "Unknown (Health Auto
+// Export)".
+func TestRecords_WorkoutSource_IsItsSourceObject(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name   string
+		source string
+		want   store.SourceInfo
+	}{
+		{
+			name:   "source object",
+			source: `, "source": {"name": "Health Mate", "identifier": "com.withings.wiScaleNG"}`,
+			want:   store.SourceInfo{Name: "Health Mate", BundleID: "com.withings.wiScaleNG"},
+		},
+		{
+			name:   "source object without identifier",
+			source: `, "source": {"name": "Health Mate"}`,
+			want:   store.SourceInfo{Name: "Health Mate"},
+		},
+		{name: "no source", source: ``, want: unknownSource},
+		{name: "null source", source: `, "source": null`, want: unknownSource},
+		{name: "source without name", source: `, "source": {"identifier": "com.withings.wiScaleNG"}`, want: unknownSource},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			w := onlyWorkout(t, `{"id": "8C1F0E52-6B7A-4D3E-9F21-0A5B6C7D8E98", "name": "Running",
+			  "start": "2026-11-29 07:30:00 +0100", "end": "2026-11-29 08:12:30 +0100"`+tt.source+`}`)
+
+			require.Equal(t, tt.want, w.Source)
+		})
+	}
+}
+
+// Given heartRateData, heartRateRecovery, cyclingCadence, cyclingPower and cyclingSpeed, then each
+// item is a pre-aggregated point of its type on the source of the workout, after the workout: an
+// instant at its date, of Min, Avg and Max for heart rate, and of qty for the others, in the unit of
+// HealthKit. Given stepCount, activeEnergy, basalEnergy, walkingAndRunningDistance, cyclingDistance,
+// swimDistance and swimStroke, then none of their items is a record.
+func TestRecords_WorkoutSeries_ArePointsOnTheSourceOfTheWorkout(t *testing.T) {
+	t.Parallel()
+
+	item := func(date, fields string) string {
+		return `{"date": "2026-11-29 ` + date + ` +0100", ` + fields + `, "source": "Another Watch"}`
+	}
+	cumulative := `[` + item("07:30:00", `"qty": 12, "units": "count"`) + `]`
+
+	records := workoutRecords(t, runWorkout(`
+	  "stepCount": `+cumulative+`, "activeEnergy": `+cumulative+`, "basalEnergy": `+cumulative+`,
+	  "heartRateData": [`+item("07:30:00", `"Min": 96, "Avg": 104, "Max": 112, "units": "bpm"`)+`,
+	    `+item("07:31:00", `"Min": 110, "Avg": 121, "Max": 133, "units": "count/min"`)+`],
+	  "walkingAndRunningDistance": `+cumulative+`, "cyclingDistance": `+cumulative+`,
+	  "heartRateRecovery": [`+item("08:13:00", `"Min": 128, "Avg": 139, "Max": 150, "units": "bpm"`)+`],
+	  "cyclingCadence": [`+item("07:30:00", `"qty": 82, "units": "count/min"`)+`],
+	  "cyclingPower": [`+item("07:30:00", `"qty": 176, "units": "W"`)+`],
+	  "swimDistance": `+cumulative+`, "swimStroke": `+cumulative+`,
+	  "cyclingSpeed": [`+item("07:30:00", `"qty": 17.4, "units": "mph"`)+`]`))
+
+	require.NotEmpty(t, records)
+	require.NotNil(t, records[0].Workout, "the workout comes first")
+
+	point := func(typ, at string, value float64, unit string, minimum, maximum *float64) ingest.Record {
+		return ingest.Record{Quantity: &ingest.QuantitySample{
+			Type: typ, Start: at, End: at, Value: value, Unit: unit, Min: minimum, Max: maximum,
+			PreAggregated: true, Source: runSource,
+		}}
+	}
+
+	require.Equal(t, []ingest.Record{
+		point(heartRate, "2026-11-29T07:30:00+01:00", 104, "count/min", ptr(96), ptr(112)),
+		point(heartRate, "2026-11-29T07:31:00+01:00", 121, "count/min", ptr(110), ptr(133)),
+		point(heartRate, "2026-11-29T08:13:00+01:00", 139, "count/min", ptr(128), ptr(150)),
+		point(cyclingCadence, "2026-11-29T07:30:00+01:00", 82, "count/min", nil, nil),
+		point(cyclingPower, "2026-11-29T07:30:00+01:00", 176, "W", nil, nil),
+		point(cyclingSpeed, "2026-11-29T07:30:00+01:00", 17.4, "mi/hr", nil, nil),
+	}, records[1:])
+}
+
+// Given a workout without source, then its series are on the source "Unknown (Health Auto Export)",
+// as the workout.
+func TestRecords_WorkoutSeriesWithoutSource_AreOnTheUnknownSource(t *testing.T) {
+	t.Parallel()
+
+	records := workoutRecords(t, `{"id": "8C1F0E52-6B7A-4D3E-9F21-0A5B6C7D8E99", "name": "Cycling",
+	  "start": "2026-11-29 14:00:00 +0100", "end": "2026-11-29 15:05:00 +0100",
+	  "cyclingPower": [{"date": "2026-11-29 14:00:00 +0100", "qty": 176, "units": "W"}]}`)
+
+	require.Len(t, records, 2)
+	require.Equal(t, unknownSource, records[0].Workout.Source)
+	require.Equal(t, unknownSource, records[1].Quantity.Source)
+}
+
+// Given a route, then its points are the route of the workout, each with its time, latitude,
+// longitude, altitude, speed, course and accuracies, and without courseAccuracy and speedAccuracy.
+func TestRecords_WorkoutRoute_IsTheRouteOfTheWorkout(t *testing.T) {
+	t.Parallel()
+
+	w := onlyWorkout(t, runWorkout(`"route": [
+	  {"latitude": 45.0001, "longitude": 5.0001, "altitude": 172.4, "course": 92.1, "courseAccuracy": 5.2,
+	   "horizontalAccuracy": 3.1, "verticalAccuracy": 2.4, "timestamp": "2026-11-29 07:30:00 +0100", "speed": 2.9, "speedAccuracy": 0.4},
+	  {"latitude": -45.0002, "longitude": -5.0004, "timestamp": "2026-11-29 07:30:10 +0100"}]`))
+
+	require.Equal(t, []ingest.RoutePoint{
+		{
+			Time: "2026-11-29T07:30:00+01:00", Latitude: 45.0001, Longitude: 5.0001, Altitude: ptr(172.4),
+			Speed: ptr(2.9), Course: ptr(92.1), HorizontalAccuracy: ptr(3.1), VerticalAccuracy: ptr(2.4),
+		},
+		{Time: "2026-11-29T07:30:10+01:00", Latitude: -45.0002, Longitude: -5.0004},
+	}, w.Route)
+}
+
+// Given events, segments, laps, splits, speeds, cadences, swimming fields and effort scores, then they
+// are left out: the workout is the one without them, and has no events.
+func TestRecords_WorkoutFieldsLeftOut_ChangeNothing(t *testing.T) {
+	t.Parallel()
+
+	without := onlyWorkout(t, runWorkout(`"distance": {"qty": 1500, "units": "m"}`))
+	with := onlyWorkout(t, runWorkout(`"distance": {"qty": 1500, "units": "m"},
+	  "events": [{"type": "pause", "date": "2026-11-29 07:50:00 +0100"}],
+	  "segments": [{"start": "2026-11-29 07:30:00 +0100", "end": "2026-11-29 07:40:00 +0100"}],
+	  "laps": [{"start": "2026-11-29 07:30:00 +0100", "end": "2026-11-29 07:36:00 +0100"}],
+	  "splits": [{"distance": {"qty": 1, "units": "km"}, "duration": 344}],
+	  "speed": {"qty": 10.47, "units": "km/hr"}, "avgSpeed": {"qty": 10.47, "units": "km/hr"},
+	  "maxSpeed": {"qty": 13.1, "units": "km/hr"}, "stepCadence": {"qty": 172, "units": "count/min"},
+	  "swimCadence": {"qty": 29, "units": "count/min"}, "flightsClimbed": {"qty": 3, "units": "count"},
+	  "lapLength": {"qty": 25, "units": "m"}, "strokeStyle": "Freestyle", "swolfScore": 41,
+	  "salinity": "Fresh Water", "totalSwimmingStrokeCount": {"qty": 1180, "units": "count"},
+	  "effortScore": {"qty": 7, "units": "appleEffortScore"},
+	  "estimatedEffortScore": {"qty": 6.8, "units": "appleEffortScore"}`))
+
+	require.Equal(t, without, with)
+	require.Nil(t, with.Events)
+}
+
+// Given the workouts fixture, when it is decoded, then the position of each record is the byte offset
+// of the opening brace of its item: a workout at its workout, and a point of its series, which
+// follows it, at its item, the positions increasing strictly, on every read.
+func TestRecords_WorkoutPositions_AreTheOffsetsOfTheirItems(t *testing.T) {
+	t.Parallel()
+
+	payload, first := readFixture(t, "workouts.json")
+	require.NotEmpty(t, first)
+
+	workouts := 0
+
+	for i, r := range first {
+		require.Equal(t, byte('{'), payload[r.Position], "record %d is not at the start of its item", i)
+
+		if r.Workout != nil {
+			workouts++
+
+			require.True(t, bytes.HasPrefix(payload[r.Position:], []byte(`{
+        "id": "`+r.Workout.UUID)), "workout %s is not at its item", r.Workout.UUID)
+		}
+
+		if i > 0 {
+			require.Less(t, first[i-1].Position, r.Position)
+		}
+	}
+
+	require.Equal(t, 5, workouts)
+
+	_, second := readFixture(t, "workouts.json")
+	require.Equal(t, first, second)
+}
+
+// Given a workout that is not an object, whose start or end is not a date of the app, with a field of
+// the wrong type, a quantity without qty, or a route point without coordinates or time, then it is
+// one invalid workout record with a reason that never quotes a value, and its series yield nothing.
+func TestRecords_InvalidWorkout_IsAnInvalidRecord(t *testing.T) {
+	t.Parallel()
+
+	// secret stands for a value of the payload, which no reason quotes.
+	const secret = "6E3C"
+
+	series := `"heartRateData": [{"date": "2026-11-29 07:30:00 +0100", "Min": 96, "Avg": 104, "Max": 112, "units": "bpm"}]`
+
+	tests := []struct {
+		name    string
+		workout string
+		reason  string
+	}{
+		{name: "not an object", workout: `"` + secret + `"`, reason: "workout is not an object"},
+		{name: "array", workout: `[1, 2]`, reason: "workout is not an object"},
+		{
+			name: "start not a date",
+			workout: `{"id": "8C1F0E52-6B7A-4D3E-9F21-0A5B6C7D8E9A", "name": "Running", "start": "` + secret + `",
+			  "end": "2026-11-29 08:12:30 +0100", ` + series + `}`,
+			reason: "workout has no start and end that are dates of the app",
+		},
+		{
+			name: "no end",
+			workout: `{"id": "8C1F0E52-6B7A-4D3E-9F21-0A5B6C7D8E9A", "name": "Running", "start": "2026-11-29 07:30:00 +0100", ` +
+				series + `}`,
+			reason: "workout has no start and end that are dates of the app",
+		},
+		{name: "id not a string", workout: runWorkout(`"id": 6`), reason: "workout has id of the wrong type"},
+		{name: "distance not a quantity", workout: runWorkout(`"distance": "` + secret + `", ` + series), reason: "workout has distance of the wrong type"},
+		{name: "qty not a number", workout: runWorkout(`"totalEnergy": {"qty": "` + secret + `", "units": "kcal"}`), reason: "workout has totalEnergy.qty of the wrong type"},
+		{name: "duration not a number", workout: runWorkout(`"duration": "` + secret + `"`), reason: "workout has duration of the wrong type"},
+		{name: "isIndoor not a boolean", workout: runWorkout(`"isIndoor": "` + secret + `"`), reason: "workout has isIndoor of the wrong type"},
+		{name: "metadata not an object", workout: runWorkout(`"metadata": ["` + secret + `"]`), reason: "workout has metadata of the wrong type"},
+		{name: "quantity without qty", workout: runWorkout(`"distance": {"units": "km"}`), reason: "workout has distance without qty"},
+		{name: "heart rate without qty", workout: runWorkout(`"heartRate": {"avg": {"units": "bpm"}}`), reason: "workout has heartRate.avg without qty"},
+		{
+			name:    "route point without latitude",
+			workout: runWorkout(`"route": [{"longitude": 5.0001, "timestamp": "2026-11-29 07:30:00 +0100"}]`),
+			reason:  "workout has a route point without latitude or longitude",
+		},
+		{
+			name:    "route point whose timestamp is not a date",
+			workout: runWorkout(`"route": [{"latitude": 45, "longitude": 5, "timestamp": "` + secret + `"}]`),
+			reason:  "workout has a route point whose timestamp is not a date of the app",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			records := workoutRecords(t, tt.workout)
+
+			require.Equal(t, []ingest.Record{
+				{Invalid: &ingest.Invalid{Of: ingest.WorkoutRecord, Reason: tt.reason}},
+			}, records)
+			require.NotContains(t, tt.reason, secret)
+		})
+	}
+}
+
+// Given an item of a stored series that is not an object, without its value or its date, or a series
+// that is not an array, then it is an invalid sample of the type of the series, which never quotes a
+// value, and the workout and the other items are records.
+func TestRecords_InvalidSeriesItem_IsAnInvalidSample(t *testing.T) {
+	t.Parallel()
+
+	const secret = "6E3C"
+
+	valid := `{"date": "2026-11-29 07:31:00 +0100", "qty": 176, "units": "W"}`
+
+	tests := []struct {
+		name   string
+		series string
+		typ    string
+		reason string
+	}{
+		{
+			name:   "heart rate item without Avg",
+			series: `"heartRateData": [{"date": "2026-11-29 07:30:00 +0100", "Min": 96, "Max": 112, "units": "bpm"}]`,
+			typ:    heartRate,
+			reason: "item of heartRateData of a workout has no Avg",
+		},
+		{
+			name:   "item without qty",
+			series: `"cyclingPower": [{"date": "2026-11-29 07:30:00 +0100", "units": "W"}, ` + valid + `]`,
+			typ:    cyclingPower,
+			reason: "item of cyclingPower of a workout has no qty",
+		},
+		{
+			name:   "item whose date is not a date",
+			series: `"cyclingPower": [{"date": "` + secret + `", "qty": 176, "units": "W"}, ` + valid + `]`,
+			typ:    cyclingPower,
+			reason: "item of cyclingPower of a workout has no date in the format yyyy-MM-dd HH:mm:ss Z",
+		},
+		{
+			name:   "item not an object",
+			series: `"heartRateRecovery": ["` + secret + `"]`,
+			typ:    heartRate,
+			reason: "item of heartRateRecovery of a workout is not an object",
+		},
+		{
+			name:   "series not an array",
+			series: `"cyclingCadence": {"qty": "` + secret + `"}`,
+			typ:    cyclingCadence,
+			reason: "cyclingCadence of a workout is not an array",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			records := workoutRecords(t, runWorkout(tt.series))
+
+			require.GreaterOrEqual(t, len(records), 2)
+			require.NotNil(t, records[0].Workout)
+			require.Equal(t, ingest.Record{
+				Invalid: &ingest.Invalid{Of: ingest.SampleRecord, Type: tt.typ, Reason: tt.reason},
+			}, records[1])
+
+			for _, r := range records[2:] {
+				require.NotNil(t, r.Quantity, "the valid items are points")
+			}
+		})
+	}
+}
+
+// Given a null series, then it yields nothing, as a series left out.
+func TestRecords_NullSeries_YieldsNothing(t *testing.T) {
+	t.Parallel()
+
+	records := workoutRecords(t, runWorkout(`"heartRateData": null, "cyclingPower": []`))
+
+	require.Len(t, records, 1)
+	require.NotNil(t, records[0].Workout)
 }
