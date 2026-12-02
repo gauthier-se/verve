@@ -43,19 +43,18 @@ type quantity struct {
 // workoutFields are the fields of a workout of export version 2 that Verve stores (FR-10). The
 // other fields are left out.
 type workoutFields struct {
-	ID                 string          `json:"id"`
-	Name               string          `json:"name"`
-	Start              string          `json:"start"`
-	End                string          `json:"end"`
-	Duration           *float64        `json:"duration"`
-	Source             json.RawMessage `json:"source"`
-	Location           string          `json:"location"`
-	IsIndoor           *bool           `json:"isIndoor"`
-	Distance           *quantity       `json:"distance"`
-	ActiveEnergyBurned *quantity       `json:"activeEnergyBurned"`
-	TotalEnergy        *quantity       `json:"totalEnergy"`
-	ElevationUp        *quantity       `json:"elevationUp"`
-	ElevationDown      *quantity       `json:"elevationDown"`
+	ID                 string    `json:"id"`
+	Name               string    `json:"name"`
+	Start              string    `json:"start"`
+	End                string    `json:"end"`
+	Duration           *float64  `json:"duration"`
+	Location           string    `json:"location"`
+	IsIndoor           *bool     `json:"isIndoor"`
+	Distance           *quantity `json:"distance"`
+	ActiveEnergyBurned *quantity `json:"activeEnergyBurned"`
+	TotalEnergy        *quantity `json:"totalEnergy"`
+	ElevationUp        *quantity `json:"elevationUp"`
+	ElevationDown      *quantity `json:"elevationDown"`
 	HeartRate          *struct {
 		Avg *quantity `json:"avg"`
 		Max *quantity `json:"max"`
@@ -66,7 +65,9 @@ type workoutFields struct {
 	Humidity     *quantity                  `json:"humidity"`
 	Intensity    *quantity                  `json:"intensity"`
 	Metadata     map[string]json.RawMessage `json:"metadata"`
-	Route        []routePoint               `json:"route"`
+	// Route holds the points of the route, each read on its own, so that an unreadable point leaves
+	// the route out rather than the workout.
+	Route []json.RawMessage `json:"route"`
 }
 
 // routePoint is a point of the route of a workout, by field. courseAccuracy and speedAccuracy are
@@ -84,27 +85,49 @@ type routePoint struct {
 
 // workoutRecords returns the records of raw, a workout of export version 2, at their offsets in raw:
 // the workout at 0, then a point for each item of its stored series, in the order of the payload
-// (FR-10 and FR-11). An invalid workout is one invalid record, whose series are not read.
+// (FR-10 and FR-11). An invalid workout is an invalid record, whose series, which stand on their
+// own, follow it, unless it is not an object.
 func (d *pointDecoder) workoutRecords(raw json.RawMessage) []ingest.Record {
 	if !isObject(raw) {
-		return invalidWorkout("workout is not an object")
+		return []ingest.Record{invalidWorkout("workout is not an object")}
 	}
 
+	// The source is read on its own, so that the series of an invalid workout keep it. A member of
+	// any value decodes into json.RawMessage.
+	var members struct {
+		Source json.RawMessage `json:"source"`
+	}
+	if err := json.Unmarshal(raw, &members); err != nil {
+		return []ingest.Record{invalidWorkout(fieldError(err))}
+	}
+
+	source := sourceOrUnknown(members.Source)
+
+	return append([]ingest.Record{d.workoutRecord(raw, source)}, seriesRecords(raw, source)...)
+}
+
+// workoutRecord returns the record of raw, a workout on source: the workout, with a warning when it
+// lost its route, or an invalid record.
+func (d *pointDecoder) workoutRecord(raw json.RawMessage, source store.SourceInfo) ingest.Record {
 	var f workoutFields
 	if err := json.Unmarshal(raw, &f); err != nil {
 		return invalidWorkout(fieldError(err))
 	}
 
-	w, reason := d.workout(f)
+	w, reason := d.workout(f, source)
 	if reason != "" {
 		return invalidWorkout(reason)
 	}
 
-	return append([]ingest.Record{{Workout: w}}, seriesRecords(raw, w.Source)...)
+	var warning string
+	w.Route, warning = workoutRoute(f.Route)
+
+	return ingest.Record{Workout: w, Warning: warning}
 }
 
-// workout returns the workout of f, or the reason of an invalid workout.
-func (d *pointDecoder) workout(f workoutFields) (*ingest.Workout, string) {
+// workout returns the workout of f on source, without its route, or the reason of an invalid
+// workout.
+func (d *pointDecoder) workout(f workoutFields, source store.SourceInfo) (*ingest.Workout, string) {
 	start, ok := parseDate(f.Start)
 	end, endOK := parseDate(f.End)
 
@@ -119,7 +142,7 @@ func (d *pointDecoder) workout(f workoutFields) (*ingest.Workout, string) {
 		End:          formatTime(end),
 		Indoor:       f.IsIndoor,
 		LocationType: store.LocationUnknown,
-		Source:       sourceOrUnknown(f.Source),
+		Source:       source,
 	}
 
 	if location, ok := locationTypes[f.Location]; ok {
@@ -143,10 +166,6 @@ func (d *pointDecoder) workout(f workoutFields) (*ingest.Workout, string) {
 	}
 
 	w.Metadata = encode(metadata)
-
-	if w.Route, reason = workoutRoute(f.Route); reason != "" {
-		return nil, reason
-	}
 
 	return w, ""
 }
@@ -219,8 +238,9 @@ const (
 
 // workoutMetadata returns the metadata of the workout of f: the entries of its metadata, and its
 // temperature, humidity and intensity under the keys of an XML workout, each a string of its
-// quantity and its unit as received, such as 6.5 degC. It returns the reason of an invalid workout
-// instead, for one of them without qty.
+// quantity and its unit as the XML export writes them, such as 6.5 degC. The XML export writes a
+// humidity of 83.42 percent as 8342 %, so a humidity in percent is multiplied by 100. It returns the
+// reason of an invalid workout instead, for one of them without qty.
 func workoutMetadata(f workoutFields) (map[string]json.RawMessage, string) {
 	metadata := maps.Clone(f.Metadata)
 	if metadata == nil {
@@ -243,26 +263,33 @@ func workoutMetadata(f workoutFields) (map[string]json.RawMessage, string) {
 			return nil, "workout has " + entry.name + " without qty"
 		}
 
-		value := strings.TrimSpace(strconv.FormatFloat(*entry.q.Qty, 'f', -1, 64) + " " + entry.q.Units)
+		qty := *entry.q.Qty
+		if entry.key == metadataHumidity && entry.q.Units == percent {
+			qty *= 100
+		}
+
+		value := strings.TrimSpace(strconv.FormatFloat(qty, 'f', -1, 64) + " " + entry.q.Units)
 		metadata[entry.key] = mustMarshal(value)
 	}
 
 	return metadata, ""
 }
 
-// workoutRoute returns the route of points, the route of a workout, nil when it has none, or the
-// reason of an invalid workout, for a point without coordinates or time.
-func workoutRoute(points []routePoint) ([]ingest.RoutePoint, string) {
+// workoutRoute returns the route of points, the points of the route of a workout, nil when it has
+// none. A point that is not an object, or without coordinates or a timestamp that is a date of the
+// app, leaves the whole route out, with a warning that names it, as the XML import leaves out a route
+// file that it cannot read.
+func workoutRoute(points []json.RawMessage) ([]ingest.RoutePoint, string) {
 	var route []ingest.RoutePoint
 
-	for _, p := range points {
-		if p.Latitude == nil || p.Longitude == nil {
-			return nil, "workout has a route point without latitude or longitude"
-		}
-
+	for i, raw := range points {
+		var p routePoint
+		err := json.Unmarshal(raw, &p)
 		at, ok := parseDate(p.Timestamp)
-		if !ok {
-			return nil, "workout has a route point whose timestamp is not a date of the app"
+
+		if err != nil || !isObject(raw) || p.Latitude == nil || p.Longitude == nil || !ok {
+			return nil, fmt.Sprintf("route point %d has no latitude, longitude or timestamp that is a date of the app, "+
+				"so the route is left out", i)
 		}
 
 		route = append(route, ingest.RoutePoint{
@@ -360,8 +387,10 @@ func (s series) point(position int64, item json.RawMessage) ingest.Record {
 		return s.invalid(position, "item of "+s.name+" of a workout is not an object")
 	}
 
+	isHeartRate := s.typ == heartRateType
+
 	key := "qty"
-	if s.typ == heartRateType {
+	if isHeartRate {
 		key = "Avg"
 	}
 
@@ -385,7 +414,7 @@ func (s series) point(position int64, item json.RawMessage) ingest.Record {
 		PreAggregated: true, Source: s.source,
 	}
 
-	if s.typ == heartRateType {
+	if isHeartRate {
 		if minimum, ok := p.number("Min"); ok {
 			sample.Min = new(fromPercent(minimum, isPercent))
 		}
@@ -403,9 +432,9 @@ func (s series) invalid(position int64, reason string) ingest.Record {
 	return ingest.Record{Position: position, Invalid: &ingest.Invalid{Of: ingest.SampleRecord, Type: s.typ, Reason: reason}}
 }
 
-// invalidWorkout returns the records of an invalid workout, for reason.
-func invalidWorkout(reason string) []ingest.Record {
-	return []ingest.Record{{Invalid: &ingest.Invalid{Of: ingest.WorkoutRecord, Reason: reason}}}
+// invalidWorkout returns the record of an invalid workout, for reason.
+func invalidWorkout(reason string) ingest.Record {
+	return ingest.Record{Invalid: &ingest.Invalid{Of: ingest.WorkoutRecord, Reason: reason}}
 }
 
 // fieldError returns the reason of an invalid workout whose fields fail to decode with err, which

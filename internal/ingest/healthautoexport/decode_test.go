@@ -1513,6 +1513,7 @@ func TestRecords_InvalidWorkout_IsAnInvalidRecord(t *testing.T) {
 	const secret = "6E3C"
 
 	series := `"heartRateData": [{"date": "2026-11-29 07:30:00 +0100", "Min": 96, "Avg": 104, "Max": 112, "units": "bpm"}]`
+	watchSource := `"source": {"name": "Apple Watch", "identifier": "com.apple.health.4E2D9A10-5B3C-4F6E-8A7D-1C2B3A4F5E6D"}`
 
 	tests := []struct {
 		name     string
@@ -1525,13 +1526,13 @@ func TestRecords_InvalidWorkout_IsAnInvalidRecord(t *testing.T) {
 		{
 			name: "start not a date",
 			workout: `{"id": "8C1F0E52-6B7A-4D3E-9F21-0A5B6C7D8E9A", "name": "Running", "start": "` + secret + `",
-			  "end": "2026-11-29 08:12:30 +0100", ` + series + `}`,
+			  "end": "2026-11-29 08:12:30 +0100", ` + watchSource + `, ` + series + `}`,
 			reason: "workout has no start and end that are dates of the app",
 		},
 		{
 			name: "no end",
 			workout: `{"id": "8C1F0E52-6B7A-4D3E-9F21-0A5B6C7D8E9A", "name": "Running", "start": "2026-11-29 07:30:00 +0100", ` +
-				series + `}`,
+				watchSource + `, ` + series + `}`,
 			reason: "workout has no start and end that are dates of the app",
 		},
 		{name: "id not a string", workout: runWorkout(`"id": 6, ` + series), reason: "workout has id of the wrong type"},

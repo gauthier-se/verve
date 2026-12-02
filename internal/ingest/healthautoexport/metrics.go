@@ -427,21 +427,16 @@ func (d *pointDecoder) span(p point, from, to string) (start, end string, ok boo
 // metadata, and otherwise the source of the point, or the unknown source for a point without one.
 func (d *pointDecoder) source(p point, summarized bool) (store.SourceInfo, map[string]json.RawMessage) {
 	metadata := make(map[string]json.RawMessage)
-	info, ok := sourceOf(p["source"])
 
-	if summarized {
-		if ok {
-			metadata["source"] = mustMarshal(info.Name)
-		}
-
-		return store.SourceInfo{Name: summarizedSourceName, Kind: store.SourceAggregated}, metadata
+	if !summarized {
+		return sourceOrUnknown(p["source"]), metadata
 	}
 
-	if !ok {
-		return store.SourceInfo{Name: unknownSourceName}, metadata
+	if info, ok := sourceOf(p["source"]); ok {
+		metadata["source"] = mustMarshal(info.Name)
 	}
 
-	return info, metadata
+	return store.SourceInfo{Name: summarizedSourceName, Kind: store.SourceAggregated}, metadata
 }
 
 // sourceOrUnknown returns the source of raw, as sourceOf reads it, or the unknown source when it has
