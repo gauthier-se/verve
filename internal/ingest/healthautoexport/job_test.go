@@ -84,7 +84,8 @@ func (h *hookedPipeline) set(before func(ctx context.Context, index int) error) 
 }
 
 // jobEnv is a migrated store with the shipped catalog and a user, an inbox, and a worker that runs
-// the import.hae jobs through a pipeline of batches of one record, all on one fake clock.
+// the import.hae jobs through a pipeline, of batches of one record unless newJobEnvWithBatches sets
+// another size, all on one fake clock.
 type jobEnv struct {
 	store  store.Store
 	clk    *clock.Fake
@@ -96,6 +97,13 @@ type jobEnv struct {
 }
 
 func newJobEnv(t *testing.T) *jobEnv {
+	t.Helper()
+
+	return newJobEnvWithBatches(t, 1)
+}
+
+// newJobEnvWithBatches returns a jobEnv whose pipeline writes batches of batchSize records.
+func newJobEnvWithBatches(t *testing.T, batchSize int) *jobEnv {
 	t.Helper()
 
 	ctx := t.Context()
@@ -136,7 +144,7 @@ func newJobEnv(t *testing.T) *jobEnv {
 		Catalog:    cat,
 		Activities: activities,
 		Codec:      route.NewCodec(enc, dec),
-		BatchSize:  1,
+		BatchSize:  batchSize,
 	})}
 
 	dir := t.TempDir()
@@ -322,28 +330,35 @@ func TestImportJob_SectionsStoredLater_CompletesWithoutCountingThem(t *testing.T
 
 // Given a payload with a workout in version 1 shape after a stateOfMind item, when its job reaches
 // the workout, then the import fails without retry, with a sample error message that tells to set
-// Export Version to 2 in the automation, the item before it stays counted, and its inbox file stays.
+// Export Version to 2 in the automation, the item before it stays counted, also when it shares its
+// batch with the workout, and its inbox file stays.
 func TestImportJob_WorkoutInVersion1Shape_FailsWithoutRetryAndKeepsTheFile(t *testing.T) {
 	t.Parallel()
 
-	e := newJobEnv(t)
-	imp, queued := e.push(t, fixture(t, "version1.json"), appClient())
+	for _, batchSize := range []int{1, ingest.DefaultBatchSize} {
+		t.Run(fmt.Sprintf("batches of %d", batchSize), func(t *testing.T) {
+			t.Parallel()
 
-	e.tick(t.Context(), t)
+			e := newJobEnvWithBatches(t, batchSize)
+			imp, queued := e.push(t, fixture(t, "version1.json"), appClient())
 
-	got := e.importOf(t, imp.ID)
-	require.Equal(t, store.ImportFailed, got.Status)
-	require.False(t, got.FinishedAt.IsZero())
-	require.Equal(t, []string{healthautoexport.ErrVersion1.Error()}, got.Report.Errors)
-	require.Contains(t, got.Report.Errors[0], "set Export Version to 2 in the automation")
-	require.Equal(t, store.ImportCounters{Received: 1, Unsupported: 1}, got.Report.Total,
-		"the stateOfMind item before the workout stays counted, the ecg item after it is never read")
-	e.requireInboxFile(t, got, true)
+			e.tick(t.Context(), t)
 
-	job := e.jobOf(t, queued.ID)
-	require.Equal(t, store.JobFailed, job.Status, "the job is not retried")
-	require.Equal(t, int64(1), job.Attempts)
-	e.requireIdle(t)
+			got := e.importOf(t, imp.ID)
+			require.Equal(t, store.ImportFailed, got.Status)
+			require.False(t, got.FinishedAt.IsZero())
+			require.Equal(t, []string{healthautoexport.ErrVersion1.Error()}, got.Report.Errors)
+			require.Contains(t, got.Report.Errors[0], "set Export Version to 2 in the automation")
+			require.Equal(t, store.ImportCounters{Received: 1, Unsupported: 1}, got.Report.Total,
+				"the stateOfMind item before the workout stays counted, the ecg item after it is never read")
+			e.requireInboxFile(t, got, true)
+
+			job := e.jobOf(t, queued.ID)
+			require.Equal(t, store.JobFailed, job.Status, "the job is not retried")
+			require.Equal(t, int64(1), job.Attempts)
+			e.requireIdle(t)
+		})
+	}
 }
 
 // Given a body that is not JSON, or whose top level has no data object, when its job runs, then the
