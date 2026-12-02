@@ -31,11 +31,11 @@ func newHAEAutomationsTest(t *testing.T) haeAutomationsTest {
 	return a
 }
 
-// request sends method on path with the session of alice, as the web app does.
-func (a haeAutomationsTest) request(t *testing.T, method, path string) *httptest.ResponseRecorder {
+// remove sends DELETE path with the session of alice, as the web app does.
+func (a haeAutomationsTest) remove(t *testing.T, path string) *httptest.ResponseRecorder {
 	t.Helper()
 
-	return accountRequest(t, a.handler(t, a.inbox()), method, path, "", a.aliceCookie)
+	return accountRequest(t, a.handler(t, a.inbox()), http.MethodDelete, path, "", a.aliceCookie)
 }
 
 // Given automations of two users, when a user lists them with a session or a token with the read
@@ -109,13 +109,13 @@ func TestHAEAutomations_Delete_ForgetsTheAutomationOfTheUser(t *testing.T) {
 	require.NoError(t, a.store.HAEAutomations().RecordRequest(ctx, a.alice.ID, "auto 2/é", "Verve events"))
 	require.NoError(t, a.store.HAEAutomations().RecordRequest(ctx, a.bob.ID, "bobs", "Bob"))
 
-	requireProblem(t, a.request(t, http.MethodDelete, haeAutomationsPath+"/bobs"), http.StatusNotFound, "not_found")
-	requireProblem(t, a.request(t, http.MethodDelete, haeAutomationsPath+"/missing"), http.StatusNotFound, "not_found")
+	requireProblem(t, a.remove(t, haeAutomationsPath+"/bobs"), http.StatusNotFound, "not_found")
+	requireProblem(t, a.remove(t, haeAutomationsPath+"/missing"), http.StatusNotFound, "not_found")
 
-	rec := a.request(t, http.MethodDelete, haeAutomationsPath+"/auto-1")
+	rec := a.remove(t, haeAutomationsPath+"/auto-1")
 	require.Equal(t, http.StatusNoContent, rec.Code, rec.Body.String())
 
-	rec = a.request(t, http.MethodDelete, haeAutomationsPath+"/auto%202%2F%C3%A9")
+	rec = a.remove(t, haeAutomationsPath+"/auto%202%2F%C3%A9")
 	require.Equal(t, http.StatusNoContent, rec.Code, rec.Body.String())
 
 	alice, err := a.store.HAEAutomations().List(ctx, a.alice.ID)

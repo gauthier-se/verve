@@ -445,12 +445,12 @@ func haePush(t *testing.T, h http.Handler, body io.Reader, cookie, token string,
 	return rec
 }
 
-// mustHAEPush pushes body on h as Health Auto Export, requires 202 and returns the import of the
+// mustHAEPush pushes haePayload on h as Health Auto Export, requires 202 and returns the import of the
 // response with the stored import.
-func (it ingestTest) mustHAEPush(t *testing.T, h http.Handler, body, cookie, token string, headers map[string]string) (pushedImport, store.Import) {
+func (it ingestTest) mustHAEPush(t *testing.T, h http.Handler, cookie, token string, headers map[string]string) (pushedImport, store.Import) {
 	t.Helper()
 
-	rec := haePush(t, h, strings.NewReader(body), cookie, token, headers)
+	rec := haePush(t, h, strings.NewReader(haePayload), cookie, token, headers)
 	require.Equal(t, http.StatusAccepted, rec.Code, rec.Body.String())
 
 	var got pushedImport
@@ -493,7 +493,7 @@ func TestIngestHAE_SessionOrToken_StoresTheBodyAndQueuesTheImport(t *testing.T) 
 				cookie, tokenName, tokenID = "", record.Name, record.ID
 			}
 
-			got, stored := it.mustHAEPush(t, h, haePayload, cookie, token, nil)
+			got, stored := it.mustHAEPush(t, h, cookie, token, nil)
 			require.Positive(t, got.ID)
 			require.Equal(t, "hae", got.Origin)
 			require.Equal(t, "queued", got.Status)
@@ -600,7 +600,7 @@ func TestIngestHAE_ContentTypeOtherThanJSON_Answers415BeforeReadingTheBody(t *te
 			h := it.handler(t, it.inbox())
 			token, _ := it.mustCreateToken(t, it.alice, time.Time{}, store.ScopeIngest)
 
-			_, stored := it.mustHAEPush(t, h, haePayload, "", token, map[string]string{"Content-Type": contentType})
+			_, stored := it.mustHAEPush(t, h, "", token, map[string]string{"Content-Type": contentType})
 			require.Equal(t, []string{stored.InboxFile}, it.inboxFiles(t))
 		})
 	}
@@ -707,7 +707,7 @@ func TestIngestHAE_HeadersOfTheApp_BecomeTheClientOfTheImport(t *testing.T) {
 			h := it.handler(t, it.inbox())
 			token, _ := it.mustCreateToken(t, it.alice, time.Time{}, store.ScopeIngest)
 
-			got, stored := it.mustHAEPush(t, h, haePayload, "", token, tt.headers)
+			got, stored := it.mustHAEPush(t, h, "", token, tt.headers)
 			require.Equal(t, tt.want, got.Client)
 			require.Equal(t, tt.want, stored.Client)
 			require.Equal(t, store.ImportQueued, stored.Status, "the client is set before the job runs")
@@ -727,7 +727,7 @@ func TestIngestHAE_PushWithAutomationID_RecordsTheAutomation(t *testing.T) {
 	token, _ := it.mustCreateToken(t, it.alice, time.Time{}, store.ScopeIngest)
 	headers := map[string]string{"automation-id": "auto-1", "automation-name": "Verve metrics"}
 
-	it.mustHAEPush(t, h, haePayload, "", token, headers)
+	it.mustHAEPush(t, h, "", token, headers)
 
 	got, err := it.store.HAEAutomations().List(t.Context(), it.alice.ID)
 	require.NoError(t, err)
@@ -735,7 +735,7 @@ func TestIngestHAE_PushWithAutomationID_RecordsTheAutomation(t *testing.T) {
 
 	it.clock.Advance(time.Hour)
 	headers["automation-name"] = "Renamed"
-	it.mustHAEPush(t, h, haePayload, it.aliceCookie, "", headers)
+	it.mustHAEPush(t, h, it.aliceCookie, "", headers)
 
 	got, err = it.store.HAEAutomations().List(t.Context(), it.alice.ID)
 	require.NoError(t, err)
@@ -751,8 +751,8 @@ func TestIngestHAE_PushWithoutAutomationID_RecordsNoAutomation(t *testing.T) {
 	h := it.handler(t, it.inbox())
 	token, _ := it.mustCreateToken(t, it.alice, time.Time{}, store.ScopeIngest)
 
-	it.mustHAEPush(t, h, haePayload, "", token, nil)
-	it.mustHAEPush(t, h, haePayload, "", token, map[string]string{"automation-name": "Verve metrics"})
+	it.mustHAEPush(t, h, "", token, nil)
+	it.mustHAEPush(t, h, "", token, map[string]string{"automation-name": "Verve metrics"})
 
 	got, err := it.store.HAEAutomations().List(t.Context(), it.alice.ID)
 	require.NoError(t, err)
@@ -789,18 +789,18 @@ func TestIngestHAE_PushOfAForgottenAutomation_CreatesItsRowAgain(t *testing.T) {
 	token, _ := it.mustCreateToken(t, it.alice, time.Time{}, store.ScopeIngest)
 	headers := map[string]string{"automation-id": "auto-1", "automation-name": "Verve metrics"}
 
-	it.mustHAEPush(t, h, haePayload, "", token, headers)
+	it.mustHAEPush(t, h, "", token, headers)
 	require.NoError(t, it.store.HAEAutomations().Delete(t.Context(), it.alice.ID, "auto-1"))
 
 	it.clock.Advance(time.Hour)
-	it.mustHAEPush(t, h, haePayload, "", token, headers)
+	it.mustHAEPush(t, h, "", token, headers)
 
 	got, err := it.store.HAEAutomations().List(t.Context(), it.alice.ID)
 	require.NoError(t, err)
 	require.Equal(t, []store.HAEAutomation{{ID: "auto-1", Name: "Verve metrics", LastRequestAt: authTestNow.Add(time.Hour)}}, got)
 
 	long := strings.Repeat("a", 200)
-	it.mustHAEPush(t, h, haePayload, "", token, map[string]string{"automation-id": long})
+	it.mustHAEPush(t, h, "", token, map[string]string{"automation-id": long})
 
 	got, err = it.store.HAEAutomations().List(t.Context(), it.alice.ID)
 	require.NoError(t, err)
