@@ -53,6 +53,7 @@ type pushOutput struct {
 // /api/v1/ingest/health-auto-export for a push of Health Auto Export, with the job import.hae.
 func registerIngest(api huma.API, deps APIDeps) {
 	registerHealthAutoExportPush(api, deps)
+	registerHAEAutomations(api, deps)
 
 	huma.Register(api, huma.Operation{
 		OperationID: "push-native",
@@ -106,6 +107,8 @@ type pushImport struct {
 	// client is the client metadata of the import, nil for a push whose job records it.
 	client map[string]string
 	job    func(userID, importID int64) (store.NewJob, error)
+	// onQueued, when set, runs in the transaction that creates the import, with its repositories.
+	onQueued func(ctx context.Context, tx store.Repositories, userID int64) error
 }
 
 // acceptPush writes the body of the request of in to the inbox, then creates the import that p
@@ -132,8 +135,11 @@ func acceptPush(ctx context.Context, deps APIDeps, principal auth.Principal, in 
 			Client:    p.client,
 			InboxFile: name,
 		}, func(importID int64) (store.NewJob, error) { return p.job(principal.UserID, importID) })
+		if err != nil || p.onQueued == nil {
+			return err
+		}
 
-		return err
+		return p.onQueued(ctx, tx, principal.UserID)
 	})
 	if err != nil {
 		err = fmt.Errorf("queue import of push: %w", err)
@@ -204,10 +210,21 @@ func registerHealthAutoExportPush(api huma.API, deps APIDeps) {
 			return nil, err
 		}
 
+		client := healthautoexport.Client(in.request.Header)
+
 		imp, err := acceptPush(ctx, deps, principal, in, pushImport{
 			origin: store.OriginHAE,
-			client: healthautoexport.Client(in.request.Header),
+			client: client,
 			job:    healthautoexport.Job,
+			// The automation of the request, when it names one (FR-13).
+			onQueued: func(ctx context.Context, tx store.Repositories, userID int64) error {
+				id, name := healthautoexport.AutomationOf(client)
+				if id == "" {
+					return nil
+				}
+
+				return tx.HAEAutomations().RecordRequest(ctx, userID, id, name)
+			},
 		})
 		if err != nil {
 			return nil, err

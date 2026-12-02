@@ -15,8 +15,8 @@ func Client(header http.Header) map[string]string {
 	client := map[string]string{"name": clientName}
 
 	for _, field := range []struct{ key, header string }{
-		{key: "automationId", header: "automation-id"},
-		{key: "automationName", header: "automation-name"},
+		{key: clientAutomationID, header: "automation-id"},
+		{key: clientAutomationName, header: "automation-name"},
 		{key: "aggregation", header: "automation-aggregation"},
 		{key: "period", header: "automation-period"},
 		{key: "sessionId", header: "session-id"},
@@ -42,4 +42,16 @@ func truncate(s string, n int) string {
 	}
 
 	return s
+}
+
+// The keys of the client of an import that hold the automation of its request.
+const (
+	clientAutomationID   = "automationId"
+	clientAutomationName = "automationName"
+)
+
+// AutomationOf returns the id and the name of the automation that client, the client metadata of
+// an import of a push of the app, records. The id is empty for a request without automation-id.
+func AutomationOf(client map[string]string) (id, name string) {
+	return client[clientAutomationID], client[clientAutomationName]
 }

@@ -1016,6 +1016,46 @@
         },
         "type": "object"
       },
+      "HAEAutomation": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The automation-id header of the requests of the automation.",
+            "examples": [
+              "0F3C6A2E-1B4D-4E7F-9A08-2C5D7E9F1A3B"
+            ],
+            "type": "string"
+          },
+          "lastCompletedAt": {
+            "description": "When the import of one of its requests last completed, left out until one does.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "lastDataAt": {
+            "description": "When the import of one of its requests that received at least one record last completed, left out until one does. An empty payload, as a locked iPhone sends, does not change it.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "lastRequestAt": {
+            "description": "When the automation last sent a request.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "name": {
+            "description": "The automation-name header of its last request, empty when it had none.",
+            "examples": [
+              "Verve metrics"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "lastRequestAt"
+        ],
+        "type": "object"
+      },
       "Import": {
         "additionalProperties": false,
         "properties": {
@@ -1560,6 +1600,22 @@
           "attempts",
           "createdAt",
           "finishedAt"
+        ],
+        "type": "object"
+      },
+      "ListHAEAutomationsOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "description": "The automations of the user, newest request first.",
+            "items": {
+              "$ref": "#/components/schemas/HAEAutomation"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -5660,6 +5716,140 @@
           }
         ],
         "summary": "Push data from Health Auto Export",
+        "tags": [
+          "Ingestion"
+        ]
+      }
+    },
+    "/api/v1/ingest/health-auto-export/automations": {
+      "get": {
+        "description": "Returns the automations of the current user that sent a request, identified by the `automation-id` header, newest request first, with their last request, their last completed import and their last import that received at least one record. `lastDataAt` is apart from `lastCompletedAt` because a locked iPhone sends empty payloads that complete. Accepts a session or a token with the `read` scope.",
+        "operationId": "list-health-auto-export-automations",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListHAEAutomationsOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": [
+              "read"
+            ]
+          }
+        ],
+        "summary": "List the Health Auto Export automations",
+        "tags": [
+          "Ingestion"
+        ]
+      }
+    },
+    "/api/v1/ingest/health-auto-export/automations/{id}": {
+      "delete": {
+        "description": "Forgets an automation of the current user that was removed from the app, so that it stops looking stale, and answers 204. A later request of that automation creates it again. An id that the user does not have answers 404 `not_found`.",
+        "operationId": "delete-health-auto-export-automation",
+        "parameters": [
+          {
+            "description": "The id of the automation, its automation-id header.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The id of the automation, its automation-id header.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Forget a Health Auto Export automation",
         "tags": [
           "Ingestion"
         ]

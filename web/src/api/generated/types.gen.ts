@@ -506,6 +506,29 @@ export type ErrorDetail = {
     value?: unknown;
 };
 
+export type HaeAutomation = {
+    /**
+     * The automation-id header of the requests of the automation.
+     */
+    id: string;
+    /**
+     * When the import of one of its requests last completed, left out until one does.
+     */
+    lastCompletedAt?: string;
+    /**
+     * When the import of one of its requests that received at least one record last completed, left out until one does. An empty payload, as a locked iPhone sends, does not change it.
+     */
+    lastDataAt?: string;
+    /**
+     * When the automation last sent a request.
+     */
+    lastRequestAt: string;
+    /**
+     * The automation-name header of its last request, empty when it had none.
+     */
+    name: string;
+};
+
 export type Import = {
     /**
      * The metadata of the client that sent the data, left out when there is none. A push stores it once its job reads the payload.
@@ -786,6 +809,13 @@ export type Job = {
      * The status of the job.
      */
     status: 'completed' | 'failed' | 'cancelled';
+};
+
+export type ListHaeAutomationsOutputBody = {
+    /**
+     * The automations of the user, newest request first.
+     */
+    items: Array<HaeAutomation>;
 };
 
 export type LoginInputBody = {
@@ -2779,6 +2809,81 @@ export type PushHealthAutoExportResponses = {
 };
 
 export type PushHealthAutoExportResponse = PushHealthAutoExportResponses[keyof PushHealthAutoExportResponses];
+
+export type ListHealthAutoExportAutomationsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/ingest/health-auto-export/automations';
+};
+
+export type ListHealthAutoExportAutomationsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Internal Server Error
+     */
+    500: Problem;
+};
+
+export type ListHealthAutoExportAutomationsError = ListHealthAutoExportAutomationsErrors[keyof ListHealthAutoExportAutomationsErrors];
+
+export type ListHealthAutoExportAutomationsResponses = {
+    /**
+     * OK
+     */
+    200: ListHaeAutomationsOutputBody;
+};
+
+export type ListHealthAutoExportAutomationsResponse = ListHealthAutoExportAutomationsResponses[keyof ListHealthAutoExportAutomationsResponses];
+
+export type DeleteHealthAutoExportAutomationData = {
+    body?: never;
+    path: {
+        /**
+         * The id of the automation, its automation-id header.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/ingest/health-auto-export/automations/{id}';
+};
+
+export type DeleteHealthAutoExportAutomationErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Unprocessable Entity
+     */
+    422: Problem;
+    /**
+     * Internal Server Error
+     */
+    500: Problem;
+};
+
+export type DeleteHealthAutoExportAutomationError = DeleteHealthAutoExportAutomationErrors[keyof DeleteHealthAutoExportAutomationErrors];
+
+export type DeleteHealthAutoExportAutomationResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type DeleteHealthAutoExportAutomationResponse = DeleteHealthAutoExportAutomationResponses[keyof DeleteHealthAutoExportAutomationResponses];
 
 export type AcceptInvitationData = {
     body: AcceptInvitationInputBody;
