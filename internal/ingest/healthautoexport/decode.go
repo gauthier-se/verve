@@ -63,7 +63,7 @@ func (p *Payload) Records(ctx context.Context) iter.Seq2[ingest.Record, error] {
 	return func(yield func(ingest.Record, error) bool) {
 		dec, err := openData(ctx, p.r)
 		if err == nil {
-			err = (&reader{ctx: ctx, dec: dec, yield: yield}).read()
+			err = (&reader{dec: dec, yield: yield}).read(ctx)
 		}
 
 		if err != nil && !errors.Is(err, errStopped) {
@@ -77,16 +77,15 @@ var errStopped = errors.New("stopped by the consumer")
 
 // reader reads the data object of a payload, and yields its records.
 type reader struct {
-	ctx   context.Context
 	dec   *json.Decoder
 	yield func(ingest.Record, error) bool
 }
 
 // read reads the members of the data object, whose opening brace dec read, then the rest of the
 // payload, which must end with its top-level object.
-func (r *reader) read() error {
+func (r *reader) read(ctx context.Context) error {
 	for r.dec.More() {
-		if err := r.ctx.Err(); err != nil {
+		if err := ctx.Err(); err != nil {
 			return fmt.Errorf("read data: %w", err)
 		}
 
@@ -97,7 +96,7 @@ func (r *reader) read() error {
 
 		key := tok.(string)
 
-		if err := r.section(key); err != nil {
+		if err := r.section(ctx, key); err != nil {
 			return err
 		}
 	}
@@ -106,32 +105,33 @@ func (r *reader) read() error {
 		return readError(err)
 	}
 
-	return finish(r.dec)
+	return finishPayload(ctx, r.dec)
 }
 
 // section reads the value of the member key of the data object. Each section of the app has its
 // reader, and a key that the app may add in a later version is skipped.
-func (r *reader) section(key string) error {
+func (r *reader) section(ctx context.Context, key string) error {
 	switch key {
 	case "ecg":
-		return r.items(key, r.unsupported(electrocardiogram))
+		return r.items(ctx, key, r.unsupported(electrocardiogram))
 	case "medications":
-		return r.items(key, r.unsupported(medicationDose))
+		return r.items(ctx, key, r.unsupported(medicationDose))
 	case "stateOfMind":
-		return r.items(key, r.unsupported(stateOfMind))
+		return r.items(ctx, key, r.unsupported(stateOfMind))
 	case "workouts":
-		return r.items(key, r.workout)
+		return r.items(ctx, key, r.workout)
 	case "metrics", "symptoms", "cycleTracking", "heartRateNotifications":
-		// Stored by later stories: #316, #317 and #318.
-		return r.items(key, r.skipItem)
+		// Stored by later stories: #316, #317 and #318. An item such as a metric holds all its
+		// points, so it is skipped token by token.
+		return r.items(ctx, key, func(ctx context.Context) error { return skip(ctx, r.dec) })
 	default:
-		return skip(r.dec)
+		return skip(ctx, r.dec)
 	}
 }
 
 // items reads the array of the section name, calling item for each of its items, which reads it
 // whole. A null section counts as left out.
-func (r *reader) items(name string, item func() error) error {
+func (r *reader) items(ctx context.Context, name string, item func(ctx context.Context) error) error {
 	tok, err := r.dec.Token()
 
 	switch {
@@ -144,11 +144,11 @@ func (r *reader) items(name string, item func() error) error {
 	}
 
 	for r.dec.More() {
-		if err := r.ctx.Err(); err != nil {
+		if err := ctx.Err(); err != nil {
 			return fmt.Errorf("read %s: %w", name, err)
 		}
 
-		if err := item(); err != nil {
+		if err := item(ctx); err != nil {
 			return err
 		}
 	}
@@ -160,8 +160,8 @@ func (r *reader) items(name string, item func() error) error {
 	return nil
 }
 
-// next decodes the next item of an array, and returns it with its byte offset in the payload.
-func (r *reader) next() (json.RawMessage, int64, error) {
+// nextItem decodes the next item of an array, and returns it with its byte offset in the payload.
+func (r *reader) nextItem() (json.RawMessage, int64, error) {
 	var raw json.RawMessage
 	if err := r.dec.Decode(&raw); err != nil {
 		return nil, 0, readError(err)
@@ -172,9 +172,9 @@ func (r *reader) next() (json.RawMessage, int64, error) {
 
 // unsupported returns the reader of an item that counts as unsupported under identifier, whatever
 // its content (FR-12).
-func (r *reader) unsupported(identifier string) func() error {
-	return func() error {
-		_, position, err := r.next()
+func (r *reader) unsupported(identifier string) func(context.Context) error {
+	return func(context.Context) error {
+		_, position, err := r.nextItem()
 		if err != nil {
 			return err
 		}
@@ -189,8 +189,8 @@ func (r *reader) unsupported(identifier string) func() error {
 
 // workout reads a workout, and returns an error wrapping ErrVersion1 for a workout in version 1
 // shape. A workout of version 2 is read past, until #317 stores it.
-func (r *reader) workout() error {
-	raw, position, err := r.next()
+func (r *reader) workout(context.Context) error {
+	raw, position, err := r.nextItem()
 	if err != nil {
 		return err
 	}
@@ -200,12 +200,6 @@ func (r *reader) workout() error {
 	}
 
 	return nil
-}
-
-// skipItem reads an item that is not stored yet, token by token, since an item such as a metric
-// holds all its points.
-func (r *reader) skipItem() error {
-	return skip(r.dec)
 }
 
 // isVersion1 reports whether the workout raw is in the shape of export version 1 (FR-2): with
@@ -275,7 +269,7 @@ func openData(ctx context.Context, r io.ReaderAt) (*json.Decoder, error) {
 		}
 
 		if tok.(string) != "data" {
-			if err := skip(dec); err != nil {
+			if err := skip(ctx, dec); err != nil {
 				return nil, err
 			}
 
@@ -301,15 +295,15 @@ func openData(ctx context.Context, r io.ReaderAt) (*json.Decoder, error) {
 	return nil, invalid("payload has no data object")
 }
 
-// finish reads the members of the top-level object after data, its closing brace, and checks that
-// nothing follows it.
-func finish(dec *json.Decoder) error {
+// finishPayload reads the members of the top-level object after data, its closing brace, and
+// checks that nothing follows it.
+func finishPayload(ctx context.Context, dec *json.Decoder) error {
 	for dec.More() {
 		if _, err := dec.Token(); err != nil {
 			return readError(err)
 		}
 
-		if err := skip(dec); err != nil {
+		if err := skip(ctx, dec); err != nil {
 			return err
 		}
 	}
@@ -329,8 +323,9 @@ func finish(dec *json.Decoder) error {
 	return nil
 }
 
-// skip reads a value, token by token, so that even a large one is never held in memory.
-func skip(dec *json.Decoder) error {
+// skip reads a value, token by token, so that even a large one is never held in memory. It stops
+// once ctx is done, checked at each object or array that the value holds.
+func skip(ctx context.Context, dec *json.Decoder) error {
 	depth := 0
 
 	for {
@@ -341,6 +336,10 @@ func skip(dec *json.Decoder) error {
 
 		switch tok {
 		case json.Delim('{'), json.Delim('['):
+			if err := ctx.Err(); err != nil {
+				return fmt.Errorf("skip value: %w", err)
+			}
+
 			depth++
 		case json.Delim('}'), json.Delim(']'):
 			depth--
