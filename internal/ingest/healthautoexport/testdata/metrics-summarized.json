@@ -1,0 +1,86 @@
+{
+  "data": {
+    "metrics": [
+      {
+        "name": "step_count",
+        "units": "count",
+        "data": [
+          {"date": "2026-11-30 10:00:00 +0100", "qty": 412, "source": "Apple Watch"},
+          {"date": "2026-11-30 11:00:00 +0100", "qty": 1033}
+        ]
+      },
+      {
+        "name": "heart_rate",
+        "units": "count/min",
+        "data": [
+          {"date": "2026-11-30 10:00:00 +0100", "Min": 58, "Avg": 72.5, "Max": 121, "source": "Apple Watch"},
+          {"date": "2026-11-30 11:00:00 +0100", "Min": 61, "Max": 94, "source": "Apple Watch"}
+        ]
+      },
+      {
+        "name": "blood_pressure",
+        "units": "mmHg",
+        "data": [
+          {"date": "2026-11-30 07:00:00 +0100", "systolic": 118, "diastolic": 76, "source": "Health"}
+        ]
+      },
+      {
+        "name": "blood_oxygen_saturation",
+        "units": "%",
+        "data": [
+          {"date": "2026-11-30 03:00:00 +0100", "qty": 97, "source": "Apple Watch"}
+        ]
+      },
+      {
+        "name": "walking_speed",
+        "units": "kmph",
+        "data": [
+          {"date": "2026-11-30 10:00:00 +0100", "qty": 4.8, "source": "iPhone"}
+        ]
+      },
+      {
+        "name": "blood_glucose",
+        "units": "mg/dL",
+        "data": [
+          {"date": "2026-11-30 08:00:00 +0100", "start": "2026-11-30 08:00:00 +0100", "end": "2026-11-30 08:30:00 +0100", "qty": 95, "mealTime": "Before Meal", "source": "Health"}
+        ]
+      },
+      {
+        "name": "insulin_delivery",
+        "units": "IU",
+        "data": [
+          {"date": "2026-11-30 08:00:00 +0100", "qty": 5, "reason": "Bolus", "source": "Health"}
+        ]
+      },
+      {
+        "name": "handwashing",
+        "units": "s",
+        "data": [
+          {"date": "2026-11-30 12:00:00 +0100", "qty": 24, "value": "Completed", "source": "Apple Watch"}
+        ]
+      },
+      {
+        "name": "apple_stand_hour",
+        "units": "count",
+        "data": [
+          {"date": "2026-11-30 10:00:00 +0100", "qty": 1, "source": "Apple Watch"},
+          {"date": "2026-11-30 11:00:00 +0100", "qty": 1, "source": "Apple Watch"}
+        ]
+      },
+      {
+        "name": "sexual_activity",
+        "units": "count",
+        "data": [
+          {"date": "2026-11-30 00:00:00 +0100", "Unspecified": 0, "Protection Used": 1, "Protection Not Used": 0, "source": "Health"}
+        ]
+      },
+      {
+        "name": "dietary_water",
+        "units": "furlong",
+        "data": [
+          {"date": "2026-11-30 09:00:00 +0100", "qty": 0.25, "source": "Water Tracker"}
+        ]
+      }
+    ]
+  }
+}

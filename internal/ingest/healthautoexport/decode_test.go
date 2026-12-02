@@ -11,11 +11,14 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/gauthier-se/verve/internal/catalog"
 	"github.com/gauthier-se/verve/internal/ingest"
 	"github.com/gauthier-se/verve/internal/ingest/healthautoexport"
+	"github.com/gauthier-se/verve/internal/store"
 )
 
 // update rewrites the golden files, whose diff then shows every change of the decoding.
@@ -45,11 +48,44 @@ type errorLine struct {
 	Error string
 }
 
-// read opens payload and reads its records, until the end or the first error, which it returns.
+// paris is the time zone of the user of the tests.
+var paris = func() *time.Location {
+	loc, err := time.LoadLocation("Europe/Paris")
+	if err != nil {
+		panic(err)
+	}
+
+	return loc
+}()
+
+// options returns the options of the decoding of a request whose automation-aggregation header is
+// aggregation, with the shipped catalog, for a user in Paris.
+func options(t *testing.T, aggregation string) healthautoexport.Options {
+	t.Helper()
+
+	cat, err := catalog.Shipped()
+	require.NoError(t, err)
+
+	grouping, err := healthautoexport.ParseGrouping(aggregation)
+	require.NoError(t, err)
+
+	return healthautoexport.Options{Catalog: cat, Grouping: grouping, Location: paris}
+}
+
+// read opens payload as the payload of an unsummarized request, and reads its records, until the end
+// or the first error, which it returns.
 func read(t *testing.T, payload []byte) ([]ingest.Record, error) {
 	t.Helper()
 
-	p, err := healthautoexport.Open(t.Context(), bytes.NewReader(payload))
+	return readWith(t, payload, options(t, "Default"))
+}
+
+// readWith opens payload with opts, and reads its records, until the end or the first error, which it
+// returns.
+func readWith(t *testing.T, payload []byte, opts healthautoexport.Options) ([]ingest.Record, error) {
+	t.Helper()
+
+	p, err := healthautoexport.Open(t.Context(), bytes.NewReader(payload), opts)
 	if err != nil {
 		return nil, err
 	}
@@ -80,9 +116,31 @@ func readFixture(t *testing.T, name string) ([]byte, []ingest.Record) {
 	return payload, records
 }
 
-// Given the payloads of Health Auto Export in testdata, when they are decoded, then they yield the
-// records of their golden files, one per line, at the byte offset of their item, and a payload
-// whose read fails ends with its error. -update rewrites them.
+// fixtureAggregations are the automation-aggregation headers that the payloads of testdata are sent
+// with: Default for the others.
+var fixtureAggregations = map[string]string{
+	"metrics-summarized.json": "Hours",
+	"sleep-summarized.json":   "Days",
+	"batch-1.json":            "Hours",
+	"batch-2.json":            "Hours",
+}
+
+// fixtureOptions returns the options of the decoding of the payload of testdata named name.
+func fixtureOptions(t *testing.T, name string) healthautoexport.Options {
+	t.Helper()
+
+	aggregation, ok := fixtureAggregations[name]
+	if !ok {
+		aggregation = "Default"
+	}
+
+	return options(t, aggregation)
+}
+
+// Given the payloads of Health Auto Export in testdata, each sent with its automation-aggregation
+// header, when they are decoded, then they yield the records of their golden files, one per line, at
+// the byte offset of their item, and a payload whose read fails ends with its error. -update rewrites
+// them.
 func TestRecords_PayloadsOfTestdata_MatchGoldenFiles(t *testing.T) {
 	t.Parallel()
 
@@ -97,7 +155,7 @@ func TestRecords_PayloadsOfTestdata_MatchGoldenFiles(t *testing.T) {
 			payload, err := os.ReadFile(path) //nolint:gosec // G304: a payload of testdata
 			require.NoError(t, err)
 
-			records, readErr := read(t, payload)
+			records, readErr := readWith(t, payload, fixtureOptions(t, filepath.Base(path)))
 
 			var got bytes.Buffer
 
@@ -146,13 +204,13 @@ func TestRecords_EcgMedicationsAndStateOfMind_AreUnsupportedUnderTheirIdentifier
 	require.Equal(t, []string{electrocardiogram, medicationDose, medicationDose, stateOfMind, stateOfMind}, identifiers)
 }
 
-// Given payloads with items in metrics, workouts in version 2, symptoms, cycleTracking and
-// heartRateNotifications, and a section that the help center does not list, when they are decoded,
-// then they yield no records and no error: later stories store those sections.
+// Given payloads with workouts in version 2, symptoms, cycleTracking and heartRateNotifications, and a
+// section that the help center does not list, when they are decoded, then they yield no records and
+// no error: later stories store those sections.
 func TestRecords_SectionsStoredLaterAndUnknownSections_YieldNoRecords(t *testing.T) {
 	t.Parallel()
 
-	for _, name := range []string{"metrics.json", "workouts.json", "events.json", "batch-1.json"} {
+	for _, name := range []string{"workouts.json", "events.json"} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
@@ -320,8 +378,9 @@ func (r *readCounter) ReadAt(p []byte, off int64) (int, error) {
 }
 
 // Given a large payload, with a large metric before its items, when its records are read, then the
-// first record comes after reading a small part of the payload past the metric, so that decoding
-// never holds the whole payload in memory.
+// first point comes after reading a small part of the metric, and the first item after the metric
+// after reading a small part of the payload past it, so that decoding never holds the whole payload,
+// or a whole metric, in memory.
 func TestRecords_LargePayload_StreamsItemByItem(t *testing.T) {
 	t.Parallel()
 
@@ -354,24 +413,28 @@ func TestRecords_LargePayload_StreamsItemByItem(t *testing.T) {
 
 	payload := &readCounter{payload: []byte(body.String())}
 
-	p, err := healthautoexport.Open(t.Context(), payload)
+	p, err := healthautoexport.Open(t.Context(), payload, options(t, "Hours"))
 	require.NoError(t, err)
 
 	n := 0
 
 	for r, err := range p.Records(t.Context()) {
 		require.NoError(t, err)
-		require.NotNil(t, r.Unsupported)
 
-		if n == 0 {
+		switch {
+		case n == 0:
+			require.NotNil(t, r.Quantity)
+			require.Less(t, payload.read.Load(), int64(metricEnd/100), "the first point needs most of its metric")
+		case n == count:
+			require.NotNil(t, r.Unsupported)
 			require.Less(t, payload.read.Load(), int64(metricEnd+(len(payload.payload)-metricEnd)/100),
-				"the first record needs most of the payload")
+				"the first item after the metric needs most of the payload")
 		}
 
 		n++
 	}
 
-	require.Equal(t, count, n)
+	require.Equal(t, 2*count, n)
 }
 
 // errRead is the error of a failingReader.
@@ -402,13 +465,13 @@ func TestOpenAndRecords_ReadFailure_YieldsTheError(t *testing.T) {
 	r := &failingReader{payload: payload}
 	r.fail.Store(true)
 
-	_, err = healthautoexport.Open(t.Context(), r)
+	_, err = healthautoexport.Open(t.Context(), r, options(t, "Default"))
 	require.ErrorIs(t, err, errRead)
 	require.NotErrorIs(t, err, healthautoexport.ErrInvalidPayload)
 
 	r.fail.Store(false)
 
-	p, err := healthautoexport.Open(t.Context(), r)
+	p, err := healthautoexport.Open(t.Context(), r, options(t, "Default"))
 	require.NoError(t, err)
 
 	r.fail.Store(true)
@@ -438,11 +501,11 @@ func TestOpenAndRecords_CancelledContext_Stop(t *testing.T) {
 	cancelled, cancel := context.WithCancel(t.Context())
 	cancel()
 
-	_, err = healthautoexport.Open(cancelled, bytes.NewReader(payload))
+	_, err = healthautoexport.Open(cancelled, bytes.NewReader(payload), options(t, "Default"))
 	require.ErrorIs(t, err, context.Canceled)
 	require.NotErrorIs(t, err, healthautoexport.ErrInvalidPayload)
 
-	p, err := healthautoexport.Open(t.Context(), bytes.NewReader(payload))
+	p, err := healthautoexport.Open(t.Context(), bytes.NewReader(payload), options(t, "Default"))
 	require.NoError(t, err)
 
 	var got error
@@ -454,4 +517,539 @@ func TestOpenAndRecords_CancelledContext_Stop(t *testing.T) {
 	}
 
 	require.ErrorIs(t, got, context.Canceled)
+}
+
+// The HealthKit identifiers of the types and values that the metrics of the tests map to.
+const (
+	stepCount         = "HKQuantityTypeIdentifierStepCount"
+	heartRate         = "HKQuantityTypeIdentifierHeartRate"
+	walkingSpeed      = "HKQuantityTypeIdentifierWalkingSpeed"
+	oxygenSaturation  = "HKQuantityTypeIdentifierOxygenSaturation"
+	systolic          = "HKQuantityTypeIdentifierBloodPressureSystolic"
+	diastolic         = "HKQuantityTypeIdentifierBloodPressureDiastolic"
+	bloodGlucose      = "HKQuantityTypeIdentifierBloodGlucose"
+	insulinDelivery   = "HKQuantityTypeIdentifierInsulinDelivery"
+	handwashingEvent  = "HKCategoryTypeIdentifierHandwashingEvent"
+	toothbrushing     = "HKCategoryTypeIdentifierToothbrushingEvent"
+	sexualActivity    = "HKCategoryTypeIdentifierSexualActivity"
+	sleepAnalysis     = "HKCategoryTypeIdentifierSleepAnalysis"
+	notApplicable     = "HKCategoryValueNotApplicable"
+	summarizedSource  = "Health Auto Export (summarized)"
+	unknownSourceName = "Unknown (Health Auto Export)"
+)
+
+// The sources of the records of the tests.
+var (
+	summarized    = store.SourceInfo{Name: summarizedSource, Kind: store.SourceAggregated}
+	unknownSource = store.SourceInfo{Name: unknownSourceName}
+	watch         = store.SourceInfo{Name: "Apple Watch"}
+)
+
+// ptr returns a pointer to v.
+func ptr(v float64) *float64 {
+	return &v
+}
+
+// metricsPayload returns a payload whose metrics are metrics, JSON objects joined by commas.
+func metricsPayload(metrics string) []byte {
+	return []byte(`{"data": {"metrics": [` + metrics + `]}}`)
+}
+
+// recordsOf reads the records of a payload of metrics, sent with the automation-aggregation header
+// aggregation, and returns them without their positions.
+func recordsOf(t *testing.T, aggregation, metrics string) []ingest.Record {
+	t.Helper()
+
+	records, err := readWith(t, metricsPayload(metrics), options(t, aggregation))
+	require.NoError(t, err)
+
+	for i := range records {
+		records[i].Position = 0
+	}
+
+	return records
+}
+
+// Given an automation-aggregation header that names a grouping, whatever its case, when it is parsed,
+// then the request is summarized, and Default or a missing header make it unsummarized.
+func TestParseGrouping_KnownValue_TellsWhetherTheRequestIsSummarized(t *testing.T) {
+	t.Parallel()
+
+	for _, aggregation := range []string{"Seconds", "Minutes", "Hours", "hours", "HOURS", "Days", "Weeks", "Months", "Years", "years"} {
+		grouping, err := healthautoexport.ParseGrouping(aggregation)
+		require.NoError(t, err, aggregation)
+		require.True(t, grouping.Summarized(), aggregation)
+	}
+
+	for _, aggregation := range []string{"Default", "default", ""} {
+		grouping, err := healthautoexport.ParseGrouping(aggregation)
+		require.NoError(t, err, aggregation)
+		require.False(t, grouping.Summarized(), aggregation)
+	}
+
+	hours, err := healthautoexport.ParseGrouping("HOURS")
+	require.NoError(t, err)
+	require.Equal(t, healthautoexport.Grouping{}, mustGrouping(t, ""), "the zero grouping is unsummarized")
+	require.Equal(t, mustGrouping(t, "Hours"), hours)
+}
+
+// mustGrouping parses aggregation, and requires no error.
+func mustGrouping(t *testing.T, aggregation string) healthautoexport.Grouping {
+	t.Helper()
+
+	grouping, err := healthautoexport.ParseGrouping(aggregation)
+	require.NoError(t, err)
+
+	return grouping
+}
+
+// Given an automation-aggregation header that names no grouping, such as Fortnights, when it is
+// parsed, then it fails with ErrUnknownGrouping, whose message names it.
+func TestParseGrouping_OtherValue_FailsNamingIt(t *testing.T) {
+	t.Parallel()
+
+	for _, aggregation := range []string{"Fortnights", "Hour", "Quarters", " Hours"} {
+		_, err := healthautoexport.ParseGrouping(aggregation)
+		require.ErrorIs(t, err, healthautoexport.ErrUnknownGrouping, aggregation)
+		require.Contains(t, err.Error(), `"`+aggregation+`"`)
+	}
+}
+
+// Given a summarized request, when a point has a date only, then it lasts the length of the grouping:
+// a fixed length for Seconds, Minutes and Hours, and a calendar length in the time zone of the user
+// for Days, Weeks, Months and Years, so that a Days point on a day that changes to or from daylight
+// saving time lasts 23 or 25 hours. A point with start and end takes them.
+func TestRecords_SummarizedPoint_LastsItsGrouping(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		aggregation string
+		point       string
+		start, end  string
+	}{
+		{"Seconds", `"date": "2026-11-30 10:00:05 +0100"`, "2026-11-30T10:00:05+01:00", "2026-11-30T10:00:06+01:00"},
+		{"Minutes", `"date": "2026-11-30 10:01:00 +0100"`, "2026-11-30T10:01:00+01:00", "2026-11-30T10:02:00+01:00"},
+		{"Hours", `"date": "2026-11-30 10:00:00 +0100"`, "2026-11-30T10:00:00+01:00", "2026-11-30T11:00:00+01:00"},
+		{"hours", `"date": "2026-11-30 23:00:00 +0100"`, "2026-11-30T23:00:00+01:00", "2026-12-01T00:00:00+01:00"},
+		{"HOURS", `"date": "2026-03-29 01:00:00 +0100"`, "2026-03-29T01:00:00+01:00", "2026-03-29T02:00:00+01:00"},
+		{"Days", `"date": "2026-11-30 00:00:00 +0100"`, "2026-11-30T00:00:00+01:00", "2026-12-01T00:00:00+01:00"},
+		{"Days", `"date": "2026-03-29 00:00:00 +0100"`, "2026-03-29T00:00:00+01:00", "2026-03-30T00:00:00+02:00"},
+		{"Days", `"date": "2026-10-25 00:00:00 +0200"`, "2026-10-25T00:00:00+02:00", "2026-10-26T00:00:00+01:00"},
+		{"Weeks", `"date": "2026-03-23 00:00:00 +0100"`, "2026-03-23T00:00:00+01:00", "2026-03-30T00:00:00+02:00"},
+		{"Months", `"date": "2026-03-01 00:00:00 +0100"`, "2026-03-01T00:00:00+01:00", "2026-04-01T00:00:00+02:00"},
+		{"Years", `"date": "2026-01-01 00:00:00 +0100"`, "2026-01-01T00:00:00+01:00", "2027-01-01T00:00:00+01:00"},
+		{
+			"Days", `"date": "2026-11-30 00:00:00 +0100", "start": "2026-11-30 08:00:00 +0100", "end": "2026-11-30 09:30:00 +0100"`,
+			"2026-11-30T08:00:00+01:00", "2026-11-30T09:30:00+01:00",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.aggregation+" "+tt.start, func(t *testing.T) {
+			t.Parallel()
+
+			records := recordsOf(t, tt.aggregation, `{"name": "step_count", "units": "count", "data": [{`+tt.point+`, "qty": 412}]}`)
+			require.Len(t, records, 1)
+			require.NotNil(t, records[0].Quantity)
+			require.Equal(t, tt.start, records[0].Quantity.Start)
+			require.Equal(t, tt.end, records[0].Quantity.End)
+		})
+	}
+}
+
+// Given a request with automation-aggregation Hours, when it brings a step_count point dated 10:00,
+// then it is a pre-aggregated sample from 10:00 to 11:00 on the source "Health Auto Export
+// (summarized)", of kind aggregated, with the source of the point in its metadata.
+func TestRecords_SummarizedPoint_IsPreAggregatedOnTheSummarizedSource(t *testing.T) {
+	t.Parallel()
+
+	records := recordsOf(t, "Hours", `{"name": "step_count", "units": "count", "data": [
+	  {"date": "2026-11-30 10:00:00 +0100", "qty": 412, "source": "Apple Watch"},
+	  {"date": "2026-11-30 11:00:00 +0100", "qty": 1033}]}`)
+
+	require.Equal(t, []ingest.Record{
+		{Quantity: &ingest.QuantitySample{
+			Type: stepCount, Start: "2026-11-30T10:00:00+01:00", End: "2026-11-30T11:00:00+01:00", Value: 412, Unit: "count",
+			PreAggregated: true, Source: summarized, Metadata: json.RawMessage(`{"source":"Apple Watch"}`),
+		}},
+		{Quantity: &ingest.QuantitySample{
+			Type: stepCount, Start: "2026-11-30T11:00:00+01:00", End: "2026-11-30T12:00:00+01:00", Value: 1033, Unit: "count",
+			PreAggregated: true, Source: summarized,
+		}},
+	}, records)
+}
+
+// Given an unsummarized request, then a point with start and end is a raw sample over them, a point
+// with date only an instant, its source the name of a source without device model, and a point
+// without source lands in the source "Unknown (Health Auto Export)".
+func TestRecords_UnsummarizedPoint_IsARawSampleOnItsSource(t *testing.T) {
+	t.Parallel()
+
+	for _, aggregation := range []string{"Default", ""} {
+		records := recordsOf(t, aggregation, `{"name": "step_count", "units": "count", "data": [
+		  {"date": "2026-11-30 10:02:11 +0100", "start": "2026-11-30 10:02:11 +0100", "end": "2026-11-30 10:09:43 +0100", "qty": 642, "source": "Apple Watch"},
+		  {"date": "2026-11-30 10:15:00 +0100", "qty": 120},
+		  {"date": "2026-11-30 10:16:00 +0100", "qty": 8, "source": ""}]}`)
+
+		require.Equal(t, []ingest.Record{
+			{Quantity: &ingest.QuantitySample{
+				Type: stepCount, Start: "2026-11-30T10:02:11+01:00", End: "2026-11-30T10:09:43+01:00", Value: 642, Unit: "count", Source: watch,
+			}},
+			{Quantity: &ingest.QuantitySample{
+				Type: stepCount, Start: "2026-11-30T10:15:00+01:00", End: "2026-11-30T10:15:00+01:00", Value: 120, Unit: "count", Source: unknownSource,
+			}},
+			{Quantity: &ingest.QuantitySample{
+				Type: stepCount, Start: "2026-11-30T10:16:00+01:00", End: "2026-11-30T10:16:00+01:00", Value: 8, Unit: "count", Source: unknownSource,
+			}},
+		}, records, aggregation)
+	}
+}
+
+// Given heart_rate points, then a summarized one is a pre-aggregated point of value Avg with its Min
+// and Max, an unsummarized one a raw sample of value Avg when Min, Avg and Max are equal, and a
+// pre-aggregated point on its source otherwise. A point without Avg is invalid.
+func TestRecords_HeartRate_IsAPointOfItsAverage(t *testing.T) {
+	t.Parallel()
+
+	const metric = `{"name": "heart_rate", "units": "count/min", "data": [
+	  {"date": "2026-11-30 10:00:00 +0100", "Min": 58, "Avg": 72.5, "Max": 121, "source": "Apple Watch"},
+	  {"date": "2026-11-30 11:00:00 +0100", "Min": 74, "Avg": 74, "Max": 74, "source": "Apple Watch"},
+	  {"date": "2026-11-30 12:00:00 +0100", "Min": 61, "Max": 94, "qty": 70, "source": "Apple Watch"}]}`
+
+	invalid := ingest.Record{Invalid: &ingest.Invalid{
+		Of: ingest.SampleRecord, Type: heartRate, Reason: "point of metric heart_rate has no Avg",
+	}}
+
+	require.Equal(t, []ingest.Record{
+		{Quantity: &ingest.QuantitySample{
+			Type: heartRate, Start: "2026-11-30T10:00:00+01:00", End: "2026-11-30T11:00:00+01:00", Value: 72.5, Unit: "count/min",
+			Min: ptr(58), Max: ptr(121), PreAggregated: true, Source: summarized, Metadata: json.RawMessage(`{"source":"Apple Watch"}`),
+		}},
+		{Quantity: &ingest.QuantitySample{
+			Type: heartRate, Start: "2026-11-30T11:00:00+01:00", End: "2026-11-30T12:00:00+01:00", Value: 74, Unit: "count/min",
+			Min: ptr(74), Max: ptr(74), PreAggregated: true, Source: summarized, Metadata: json.RawMessage(`{"source":"Apple Watch"}`),
+		}},
+		invalid,
+	}, recordsOf(t, "Hours", metric))
+
+	require.Equal(t, []ingest.Record{
+		{Quantity: &ingest.QuantitySample{
+			Type: heartRate, Start: "2026-11-30T10:00:00+01:00", End: "2026-11-30T10:00:00+01:00", Value: 72.5, Unit: "count/min",
+			Min: ptr(58), Max: ptr(121), PreAggregated: true, Source: watch,
+		}},
+		{Quantity: &ingest.QuantitySample{
+			Type: heartRate, Start: "2026-11-30T11:00:00+01:00", End: "2026-11-30T11:00:00+01:00", Value: 74, Unit: "count/min", Source: watch,
+		}},
+		invalid,
+	}, recordsOf(t, "Default", metric))
+}
+
+// Given a blood_pressure point, then it is a blood_pressure_systolic and a blood_pressure_diastolic
+// sample of the same interval, at two positions that follow each other.
+func TestRecords_BloodPressure_IsTwoSamples(t *testing.T) {
+	t.Parallel()
+
+	const point = `{"date": "2026-11-30 07:30:00 +0100", "start": "2026-11-30 07:30:00 +0100", "end": "2026-11-30 07:31:00 +0100", "systolic": 121, "diastolic": 79, "source": "Health"}`
+
+	payload := metricsPayload(`{"name": "blood_pressure", "units": "mmHg", "data": [` + point + `]}`)
+	position := int64(bytes.Index(payload, []byte(point)))
+	health := store.SourceInfo{Name: "Health"}
+
+	records, err := read(t, payload)
+	require.NoError(t, err)
+	require.Equal(t, []ingest.Record{
+		{Position: position, Quantity: &ingest.QuantitySample{
+			Type: systolic, Start: "2026-11-30T07:30:00+01:00", End: "2026-11-30T07:31:00+01:00", Value: 121, Unit: "mmHg", Source: health,
+		}},
+		{Position: position + 1, Quantity: &ingest.QuantitySample{
+			Type: diastolic, Start: "2026-11-30T07:30:00+01:00", End: "2026-11-30T07:31:00+01:00", Value: 79, Unit: "mmHg", Source: health,
+		}},
+	}, records)
+
+	summarizedRecords := recordsOf(t, "Hours", `{"name": "blood_pressure", "units": "mmHg", "data": [
+	  {"date": "2026-11-30 07:00:00 +0100", "systolic": 118, "diastolic": 76}]}`)
+	require.Equal(t, []ingest.Record{
+		{Quantity: &ingest.QuantitySample{
+			Type: systolic, Start: "2026-11-30T07:00:00+01:00", End: "2026-11-30T08:00:00+01:00", Value: 118, Unit: "mmHg",
+			PreAggregated: true, Source: summarized,
+		}},
+		{Quantity: &ingest.QuantitySample{
+			Type: diastolic, Start: "2026-11-30T07:00:00+01:00", End: "2026-11-30T08:00:00+01:00", Value: 76, Unit: "mmHg",
+			PreAggregated: true, Source: summarized,
+		}},
+	}, summarizedRecords)
+}
+
+// Given blood_glucose with mealTime and insulin_delivery with reason, then each is a quantity sample
+// with that field in its metadata, under its name in the payload.
+func TestRecords_BloodGlucoseAndInsulinDelivery_KeepTheirFieldInMetadata(t *testing.T) {
+	t.Parallel()
+
+	const metrics = `{"name": "blood_glucose", "units": "mg/dL", "data": [
+	  {"date": "2026-11-30 13:30:00 +0100", "qty": 132, "mealTime": "After Meal", "source": "Health"}]},
+	  {"name": "insulin_delivery", "units": "IU", "data": [
+	  {"date": "2026-11-30 08:00:00 +0100", "qty": 5, "reason": "Bolus", "source": "Health"}]}`
+
+	health := store.SourceInfo{Name: "Health"}
+
+	require.Equal(t, []ingest.Record{
+		{Quantity: &ingest.QuantitySample{
+			Type: bloodGlucose, Start: "2026-11-30T13:30:00+01:00", End: "2026-11-30T13:30:00+01:00", Value: 132, Unit: "mg/dL",
+			Source: health, Metadata: json.RawMessage(`{"mealTime":"After Meal"}`),
+		}},
+		{Quantity: &ingest.QuantitySample{
+			Type: insulinDelivery, Start: "2026-11-30T08:00:00+01:00", End: "2026-11-30T08:00:00+01:00", Value: 5, Unit: "IU",
+			Source: health, Metadata: json.RawMessage(`{"reason":"Bolus"}`),
+		}},
+	}, recordsOf(t, "Default", metrics))
+
+	require.Equal(t, []ingest.Record{
+		{Quantity: &ingest.QuantitySample{
+			Type: bloodGlucose, Start: "2026-11-30T13:30:00+01:00", End: "2026-11-30T14:30:00+01:00", Value: 132, Unit: "mg/dL",
+			PreAggregated: true, Source: summarized, Metadata: json.RawMessage(`{"mealTime":"After Meal","source":"Health"}`),
+		}},
+		{Quantity: &ingest.QuantitySample{
+			Type: insulinDelivery, Start: "2026-11-30T08:00:00+01:00", End: "2026-11-30T09:00:00+01:00", Value: 5, Unit: "IU",
+			PreAggregated: true, Source: summarized, Metadata: json.RawMessage(`{"reason":"Bolus","source":"Health"}`),
+		}},
+	}, recordsOf(t, "Hours", metrics))
+}
+
+// Given unsummarized handwashing and toothbrushing points, then each is a category sample of
+// handwashing_event or toothbrushing_event over its start and end, with its value in metadata. A
+// summarized one counts as unsupported under its name.
+func TestRecords_HandwashingAndToothbrushing_AreEvents(t *testing.T) {
+	t.Parallel()
+
+	const metrics = `{"name": "handwashing", "units": "s", "data": [
+	  {"date": "2026-11-30 12:00:00 +0100", "start": "2026-11-30 12:00:00 +0100", "end": "2026-11-30 12:00:25 +0100", "qty": 25, "value": "Completed", "source": "Apple Watch"}]},
+	  {"name": "toothbrushing", "units": "s", "data": [
+	  {"date": "2026-11-30 08:00:00 +0100", "start": "2026-11-30 08:00:00 +0100", "end": "2026-11-30 08:01:10 +0100", "qty": 70, "value": "Incomplete"}]}`
+
+	require.Equal(t, []ingest.Record{
+		{Category: &ingest.CategorySample{
+			Type: handwashingEvent, Start: "2026-11-30T12:00:00+01:00", End: "2026-11-30T12:00:25+01:00", Value: notApplicable,
+			Source: watch, Metadata: json.RawMessage(`{"value":"Completed"}`),
+		}},
+		{Category: &ingest.CategorySample{
+			Type: toothbrushing, Start: "2026-11-30T08:00:00+01:00", End: "2026-11-30T08:01:10+01:00", Value: notApplicable,
+			Source: unknownSource, Metadata: json.RawMessage(`{"value":"Incomplete"}`),
+		}},
+	}, recordsOf(t, "Default", metrics))
+
+	records := recordsOf(t, "Hours", metrics)
+	require.Len(t, records, 2)
+
+	for i, name := range []string{"handwashing", "toothbrushing"} {
+		require.NotNil(t, records[i].Unsupported, name)
+		require.Equal(t, name, records[i].Unsupported.Identifier)
+		require.NotEmpty(t, records[i].Unsupported.Reason)
+	}
+}
+
+// Given sleep_analysis, whatever the header, then a point with a value and start and end, or
+// startDate and endDate, is a sleep_analysis sample over that interval, of the value of FR-6, and a
+// summarized entry counts as unsupported under sleep_analysis, with a reason that tells to turn
+// Summarize Data off in the sleep automation.
+func TestRecords_SleepAnalysis_IsReadByTheShapeOfItsPoints(t *testing.T) {
+	t.Parallel()
+
+	const metric = `{"name": "sleep_analysis", "units": "hr", "data": [
+	  {"date": "2026-11-29 23:21:00 +0100", "start": "2026-11-29 23:21:00 +0100", "end": "2026-11-30 00:40:00 +0100", "startDate": "2026-11-29 23:21:00 +0100", "endDate": "2026-11-30 00:40:00 +0100", "qty": 1.3, "value": "Core", "source": "Apple Watch"},
+	  {"date": "2026-11-30 00:40:00 +0100", "startDate": "2026-11-30 00:40:00 +0100", "endDate": "2026-11-30 01:45:00 +0100", "qty": 1.1, "value": "Asleep"},
+	  {"date": "2026-11-30 00:00:00 +0100", "totalSleep": 7.42, "asleep": 0, "core": 4.1, "deep": 1.12, "rem": 2.2, "awake": 0.35, "inBed": 7.9,
+	   "sleepStart": "2026-11-29 23:21:00 +0100", "sleepEnd": "2026-11-30 07:05:00 +0100", "source": "Apple Watch"}]}`
+
+	for _, aggregation := range []string{"Default", "Hours", "Days"} {
+		records := recordsOf(t, aggregation, metric)
+		require.Len(t, records, 3, aggregation)
+
+		require.Equal(t, []ingest.Record{
+			{Category: &ingest.CategorySample{
+				Type: sleepAnalysis, Start: "2026-11-29T23:21:00+01:00", End: "2026-11-30T00:40:00+01:00",
+				Value: "HKCategoryValueSleepAnalysisAsleepCore", Source: watch,
+			}},
+			{Category: &ingest.CategorySample{
+				Type: sleepAnalysis, Start: "2026-11-30T00:40:00+01:00", End: "2026-11-30T01:45:00+01:00",
+				Value: "HKCategoryValueSleepAnalysisAsleepUnspecified", Source: unknownSource,
+			}},
+		}, records[:2], aggregation)
+
+		require.NotNil(t, records[2].Unsupported, aggregation)
+		require.Equal(t, "sleep_analysis", records[2].Unsupported.Identifier)
+		require.Contains(t, records[2].Unsupported.Reason, "turn Summarize Data off in the sleep automation")
+	}
+}
+
+// Given a sleep_analysis point whose value is not a sleep value of the app, or without its interval,
+// then it is invalid, with a reason that names the metric and never quotes the value.
+func TestRecords_SleepAnalysisOfAnotherValueOrWithoutInterval_IsInvalid(t *testing.T) {
+	t.Parallel()
+
+	records := recordsOf(t, "Default", `{"name": "sleep_analysis", "units": "hr", "data": [
+	  {"start": "2026-11-30 06:50:00 +0100", "end": "2026-11-30 06:55:00 +0100", "value": "Napping"},
+	  {"date": "2026-11-30 06:50:00 +0100", "end": "2026-11-30 06:55:00 +0100", "value": "Core"}]}`)
+
+	require.Len(t, records, 2)
+
+	for _, r := range records {
+		require.NotNil(t, r.Invalid)
+		require.Equal(t, ingest.SampleRecord, r.Invalid.Of)
+		require.Equal(t, sleepAnalysis, r.Invalid.Type)
+		require.Contains(t, r.Invalid.Reason, "sleep_analysis")
+		require.NotContains(t, r.Invalid.Reason, "Napping")
+	}
+}
+
+// Given a metric name that the catalog does not list, then each of its points counts as unsupported
+// under the name as received, at the position of the point.
+func TestRecords_UnlistedMetricName_IsUnsupportedUnderTheName(t *testing.T) {
+	t.Parallel()
+
+	const (
+		first  = `{"date": "2026-11-30 10:00:00 +0100", "qty": 1, "source": "Apple Watch"}`
+		second = `{"date": "2026-11-30 11:00:00 +0100", "qty": 1}`
+	)
+
+	for _, name := range []string{"apple_stand_hour", "Step_Count", "walking_running_distance_v2"} {
+		payload := metricsPayload(`{"name": "` + name + `", "units": "count", "data": [` + first + `, ` + second + `]}`)
+
+		records, err := readWith(t, payload, options(t, "Hours"))
+		require.NoError(t, err)
+		require.Len(t, records, 2, name)
+
+		for i, point := range []string{first, second} {
+			require.Equal(t, int64(bytes.Index(payload, []byte(point))), records[i].Position, name)
+			require.NotNil(t, records[i].Unsupported, name)
+			require.Equal(t, name, records[i].Unsupported.Identifier)
+			require.NotEmpty(t, records[i].Unsupported.Reason)
+		}
+	}
+}
+
+// Given a point of another shape, such as sexual_activity with its counts, a quantity without qty or
+// a point without date, then it is invalid, with a reason that names the metric.
+func TestRecords_PointOfAnotherShape_IsInvalidNamingTheMetric(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name   string
+		metric string
+		typ    string
+	}{
+		{
+			name: "sexual_activity",
+			metric: `{"name": "sexual_activity", "units": "count", "data": [
+			  {"date": "2026-11-30 00:00:00 +0100", "Unspecified": 0, "Protection Used": 1, "Protection Not Used": 0, "source": "Health"}]}`,
+			typ: sexualActivity,
+		},
+		{
+			name:   "step_count",
+			metric: `{"name": "step_count", "units": "count", "data": [{"date": "2026-11-30 10:00:00 +0100", "value": "412"}]}`,
+			typ:    stepCount,
+		},
+		{
+			name:   "step_count",
+			metric: `{"name": "step_count", "units": "count", "data": [{"qty": 412}]}`,
+			typ:    stepCount,
+		},
+		{
+			name:   "step_count",
+			metric: `{"name": "step_count", "units": "count", "data": [{"date": "30/11/2026 10:00", "qty": 412}]}`,
+			typ:    stepCount,
+		},
+		{
+			name:   "blood_pressure",
+			metric: `{"name": "blood_pressure", "units": "mmHg", "data": [{"date": "2026-11-30 07:00:00 +0100", "systolic": 118}]}`,
+		},
+		{
+			name:   "step_count",
+			metric: `{"name": "step_count", "units": "count", "data": [412]}`,
+			typ:    stepCount,
+		},
+	}
+
+	for _, tt := range tests {
+		for _, aggregation := range []string{"Default", "Hours"} {
+			records := recordsOf(t, aggregation, tt.metric)
+			require.Len(t, records, 1, tt.metric)
+			require.NotNil(t, records[0].Invalid, tt.metric)
+			require.Equal(t, ingest.SampleRecord, records[0].Invalid.Of)
+			require.Equal(t, tt.typ, records[0].Invalid.Type, tt.metric)
+			require.Contains(t, records[0].Invalid.Reason, tt.name, tt.metric)
+			require.NotContains(t, records[0].Invalid.Reason, "412", "a reason never quotes a value")
+		}
+	}
+}
+
+// Given units, then bpm, mph and kmph are read as count/min, mi/hr and km/hr, a % value of 97 is read
+// as 0.97, and another unit is kept as received, for the pipeline to find it invalid.
+func TestRecords_Units_AreThoseOfHealthKit(t *testing.T) {
+	t.Parallel()
+
+	records := recordsOf(t, "Default", `
+	  {"name": "heart_rate", "units": "bpm", "data": [{"date": "2026-11-30 10:00:00 +0100", "Min": 70, "Avg": 72, "Max": 81}]},
+	  {"name": "walking_speed", "units": "mph", "data": [{"date": "2026-11-30 10:00:00 +0100", "qty": 3.1}]},
+	  {"name": "walking_speed", "units": "kmph", "data": [{"date": "2026-11-30 10:00:00 +0100", "qty": 4.8}]},
+	  {"name": "blood_oxygen_saturation", "units": "%", "data": [{"date": "2026-11-30 03:00:00 +0100", "qty": 97}]},
+	  {"name": "step_count", "units": "furlong", "data": [{"date": "2026-11-30 10:00:00 +0100", "qty": 4}]}`)
+
+	require.Len(t, records, 5)
+
+	got := make([]ingest.Quantity, 0, len(records))
+	for _, r := range records {
+		require.NotNil(t, r.Quantity)
+
+		got = append(got, ingest.Quantity{Value: r.Quantity.Value, Unit: r.Quantity.Unit})
+	}
+
+	require.Equal(t, []ingest.Quantity{
+		{Value: 72, Unit: "count/min"},
+		{Value: 3.1, Unit: "mi/hr"},
+		{Value: 4.8, Unit: "km/hr"},
+		{Value: 0.97, Unit: "%"},
+		{Value: 4, Unit: "furlong"},
+	}, got)
+	require.Equal(t, ptr(70), records[0].Quantity.Min)
+	require.Equal(t, walkingSpeed, records[1].Quantity.Type)
+	require.Equal(t, oxygenSaturation, records[3].Quantity.Type)
+}
+
+// Given a metric whose data comes before its name and its units, when it is decoded, then it yields
+// the records of the same metric in the usual order.
+func TestRecords_DataBeforeNameAndUnits_YieldsTheSameRecords(t *testing.T) {
+	t.Parallel()
+
+	const points = `[{"date": "2026-11-30 10:00:00 +0100", "qty": 412, "source": "Apple Watch"},
+	  {"date": "2026-11-30 11:00:00 +0100", "qty": 1033}]`
+
+	usual := recordsOf(t, "Hours", `{"name": "step_count", "units": "count", "data": `+points+`}`)
+	reversed := recordsOf(t, "Hours", `{"data": `+points+`, "units": "count", "name": "step_count"}`)
+	require.Len(t, usual, 2)
+	require.Equal(t, usual, reversed)
+}
+
+// Given a metric that is not an object, or without a name, or whose data is not an array, when it is
+// decoded, then it is invalid at its position, and the read goes on with the next metric.
+func TestRecords_MetricThatIsNotAMetric_IsInvalid(t *testing.T) {
+	t.Parallel()
+
+	for _, metric := range []string{
+		`["step_count"]`,
+		`"step_count"`,
+		`{"units": "count", "data": [{"date": "2026-11-30 10:00:00 +0100", "qty": 412}]}`,
+		`{"name": 12, "units": "count", "data": [{"date": "2026-11-30 10:00:00 +0100", "qty": 412}]}`,
+		`{"name": "step_count", "units": "count", "data": {"qty": 412}}`,
+	} {
+		payload := metricsPayload(metric + `, {"name": "step_count", "units": "count", "data": [{"date": "2026-11-30 10:00:00 +0100", "qty": 412}]}`)
+
+		records, err := read(t, payload)
+		require.NoError(t, err, metric)
+		require.Len(t, records, 2, metric)
+		require.Equal(t, int64(bytes.Index(payload, []byte(metric))), records[0].Position, metric)
+		require.NotNil(t, records[0].Invalid, metric)
+		require.Equal(t, ingest.SampleRecord, records[0].Invalid.Of)
+		require.NotEmpty(t, records[0].Invalid.Reason)
+		require.NotNil(t, records[1].Quantity, metric)
+	}
 }

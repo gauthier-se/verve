@@ -151,7 +151,7 @@ func newJobEnvWithBatches(t *testing.T, batchSize int) *jobEnv {
 	inbox := ingest.NewInbox(dir, clk)
 
 	registry := jobs.NewRegistry()
-	healthautoexport.Register(registry, healthautoexport.JobDeps{Store: s, Pipeline: hook, Inbox: inbox})
+	healthautoexport.Register(registry, healthautoexport.JobDeps{Store: s, Pipeline: hook, Inbox: inbox}, cat)
 
 	worker := jobs.NewWorker(s, registry, clk, slog.New(slog.DiscardHandler), jobs.Options{
 		Lease:             jobLease,
@@ -303,13 +303,13 @@ func TestImportJob_EcgMedicationsAndStateOfMind_CompletesWithThemUnsupported(t *
 	require.Equal(t, store.JobCompleted, job.Status)
 }
 
-// Given payloads with items in metrics, workouts in version 2, symptoms, cycleTracking and
-// heartRateNotifications, and a section that the help center does not list, when their job runs,
-// then the import completes without counting them, and its inbox file is deleted.
+// Given payloads with workouts in version 2, symptoms, cycleTracking and heartRateNotifications, and
+// a section that the help center does not list, when their job runs, then the import completes
+// without counting them, and its inbox file is deleted.
 func TestImportJob_SectionsStoredLater_CompletesWithoutCountingThem(t *testing.T) {
 	t.Parallel()
 
-	for _, name := range []string{"metrics.json", "workouts.json", "events.json"} {
+	for _, name := range []string{"workouts.json", "events.json"} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
@@ -483,8 +483,8 @@ func TestImportJob_BatchedRun_EachRequestCompletesOnItsOwn(t *testing.T) {
 	require.Equal(t, store.ImportCompleted, gotSecond.Status)
 	require.Equal(t, batchClient["sessionId"], gotFirst.Client["sessionId"])
 	require.Equal(t, batchClient["sessionId"], gotSecond.Client["sessionId"])
-	require.Zero(t, gotFirst.Report.Total, "the metrics of the first request are stored by #316")
-	require.Equal(t, store.ImportCounters{Received: 1, Unsupported: 1}, gotSecond.Report.Total)
+	require.Equal(t, store.ImportCounters{Received: 2, Inserted: 2}, gotFirst.Report.Total)
+	require.Equal(t, store.ImportCounters{Received: 3, Inserted: 2, Unsupported: 1}, gotSecond.Report.Total)
 	e.requireInboxFile(t, gotFirst, false)
 	e.requireInboxFile(t, gotSecond, false)
 }
