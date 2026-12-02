@@ -1677,3 +1677,62 @@ func TestRecords_NullSeries_YieldsNothing(t *testing.T) {
 	require.Len(t, records, 1)
 	require.NotNil(t, records[0].Workout)
 }
+
+// Given route points outside the time range of the workout, then they are dropped with a warning
+// that counts them, as the XML import drops them, so that the pipeline does not refuse the workout.
+func TestRecords_RoutePointsOutsideTheWorkout_AreDroppedWithAWarning(t *testing.T) {
+	t.Parallel()
+
+	point := func(at string) string {
+		return `{"latitude": 45.0001, "longitude": 5.0001, "timestamp": "2026-11-29 ` + at + ` +0100"}`
+	}
+
+	tests := []struct {
+		name    string
+		points  []string
+		times   []string
+		warning string
+	}{
+		{
+			name:   "within, bounds included",
+			points: []string{point("07:30:00"), point("07:50:00"), point("08:12:30")},
+			times:  []string{"2026-11-29T07:30:00+01:00", "2026-11-29T07:50:00+01:00", "2026-11-29T08:12:30+01:00"},
+		},
+		{
+			name:    "one before the start",
+			points:  []string{point("07:29:59"), point("07:30:01")},
+			times:   []string{"2026-11-29T07:30:01+01:00"},
+			warning: "1 route point outside the workout is dropped",
+		},
+		{
+			name:    "one before and one after",
+			points:  []string{point("07:29:59"), point("07:50:00"), point("08:12:31")},
+			times:   []string{"2026-11-29T07:50:00+01:00"},
+			warning: "2 route points outside the workout are dropped",
+		},
+		{
+			name:    "all outside",
+			points:  []string{point("06:00:00"), point("09:00:00")},
+			warning: "2 route points outside the workout are dropped",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			records := workoutRecords(t, runWorkout(`"route": [`+strings.Join(tt.points, ", ")+`]`))
+
+			require.Len(t, records, 1)
+			require.NotNil(t, records[0].Workout, "%+v", records[0])
+			require.Equal(t, tt.warning, records[0].Warning)
+
+			var times []string
+			for _, p := range records[0].Workout.Route {
+				times = append(times, p.Time)
+			}
+
+			require.Equal(t, tt.times, times)
+		})
+	}
+}
