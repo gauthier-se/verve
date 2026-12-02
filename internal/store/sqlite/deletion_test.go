@@ -170,6 +170,11 @@ var userRowSeeders = map[string]func(ctx context.Context, t *testing.T, s store.
 		})
 		require.NoError(t, err)
 	},
+	"hae_automations": func(ctx context.Context, t *testing.T, s store.Store, user store.User) {
+		t.Helper()
+
+		require.NoError(t, s.HAEAutomations().RecordRequest(ctx, user.ID, "automation-1", "Verve metrics"))
+	},
 	"jobs": func(ctx context.Context, t *testing.T, s store.Store, user store.User) {
 		t.Helper()
 

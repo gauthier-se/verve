@@ -409,3 +409,16 @@ func TestStore_BlockRulesContract(t *testing.T) {
 		return s
 	})
 }
+
+// Given the contract suite storetest.RunHAEAutomations, then the SQLite implementation passes it.
+func TestStore_HAEAutomationsContract(t *testing.T) {
+	t.Parallel()
+
+	storetest.RunHAEAutomations(t, func(t *testing.T, clk clock.Clock) store.Store {
+		t.Helper()
+
+		s, _ := newTestStore(t, clk)
+
+		return s
+	})
+}
