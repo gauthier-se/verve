@@ -66,7 +66,7 @@ func reject(err error) error {
 // automation-id: its completion time, and its data time when the import received at least one
 // record (FR-13). It runs in the transaction that completes the import.
 func recordCompletion(ctx context.Context, tx store.Repositories, imp store.Import) error {
-	id := imp.Client[clientAutomationID]
+	id, _ := AutomationOf(imp.Client)
 	if id == "" {
 		return nil
 	}
