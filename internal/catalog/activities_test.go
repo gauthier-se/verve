@@ -356,7 +356,8 @@ var haeWorkoutNames = map[string]string{
 	"Running":  "running",
 	"Cycling":  "cycling",
 	"Swimming": "swimming",
-	// Sources of the format: mattppal/tools samples and zdrowskit
+	// Receivers of the Sources of the format: the mattppal/tools samples (Outdoor Run, Traditional
+	// Strength Training) and zdrowskit (Indoor Run)
 	"Outdoor Run":                   "running",
 	"Indoor Run":                    "running",
 	"Traditional Strength Training": "traditional_strength_training",

@@ -14,8 +14,9 @@
 #   jumps, is other.
 # - hae lists the workout names that Health Auto Export gives the activity type, compared as
 #   received (FR-5 of docs/features/ingestion-health-auto-export.md). They come from the help center
-#   of the app (Running, Cycling, Swimming) and from the Sources of the format of that spec (Outdoor
-#   Run, Indoor Run, Traditional Strength Training). No name is listed for two activity types.
+#   of the app (Running, Cycling, Swimming) and from the open source receivers that the Sources of
+#   the format of that spec lists: Outdoor Run and Traditional Strength Training in the mattppal/tools
+#   samples, Indoor Run in zdrowskit. No name is listed for two activity types.
 # - Names live in web/src/locales/<language>/activities.json, keyed by the activity key.
 #
 # A key is what the API and the workouts store: never change the key of an activity type once
