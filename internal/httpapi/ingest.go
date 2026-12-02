@@ -90,7 +90,7 @@ func registerIngest(api huma.API, deps APIDeps) {
 			return nil, err
 		}
 
-		imp, err := acceptPush(ctx, deps, principal, in, pushSpec{origin: store.OriginNative, job: native.Job})
+		imp, err := acceptPush(ctx, deps, principal, in, pushImport{origin: store.OriginNative, job: native.Job})
 		if err != nil {
 			return nil, err
 		}
@@ -99,9 +99,9 @@ func registerIngest(api huma.API, deps APIDeps) {
 	})
 }
 
-// pushSpec is what a push endpoint records of a request: the origin and the client of its import, and
+// pushImport is the import that a push endpoint creates for a request: its origin and its client, and
 // the job that processes it.
-type pushSpec struct {
+type pushImport struct {
 	origin store.Origin
 	// client is the client metadata of the import, nil for a push whose job records it.
 	client map[string]string
@@ -109,8 +109,8 @@ type pushSpec struct {
 }
 
 // acceptPush writes the body of the request of in to the inbox, then creates the import that p
-// describes and its job, and returns the import. A failure leaves no file.
-func acceptPush(ctx context.Context, deps APIDeps, principal auth.Principal, in *pushInput, p pushSpec) (store.Import, error) {
+// describes, and its job, and returns the import. A failure leaves no file.
+func acceptPush(ctx context.Context, deps APIDeps, principal auth.Principal, in *pushInput, p pushImport) (store.Import, error) {
 	if in.request.ContentLength > deps.MaxIngestBody {
 		return store.Import{}, bodyTooLarge(deps.MaxIngestBody)
 	}
@@ -142,49 +142,6 @@ func acceptPush(ctx context.Context, deps APIDeps, principal auth.Principal, in 
 	}
 
 	return imp, nil
-}
-
-// haeClientName is the name of the client of a Health Auto Export push.
-const haeClientName = "Health Auto Export"
-
-// maxHAEHeader is the number of characters of a header of the app that the client of an import
-// keeps (FR-3 of Health Auto Export endpoint).
-const maxHAEHeader = 128
-
-// haeClient returns the client of the import of a Health Auto Export push, from the headers of the
-// app in header: each field left out when its header is missing or empty, and cut to maxHAEHeader
-// characters.
-func haeClient(header http.Header) map[string]string {
-	client := map[string]string{"name": haeClientName}
-
-	for _, field := range []struct{ key, header string }{
-		{key: "automationId", header: "automation-id"},
-		{key: "automationName", header: "automation-name"},
-		{key: "aggregation", header: "automation-aggregation"},
-		{key: "period", header: "automation-period"},
-		{key: "sessionId", header: "session-id"},
-	} {
-		if value := header.Get(field.header); value != "" {
-			client[field.key] = truncate(value, maxHAEHeader)
-		}
-	}
-
-	return client
-}
-
-// truncate returns the first n characters of s, or s when it is not longer.
-func truncate(s string, n int) string {
-	count := 0
-
-	for i := range s {
-		if count == n {
-			return s[:i]
-		}
-
-		count++
-	}
-
-	return s
 }
 
 // isJSON reports whether contentType names application/json, whatever its case and its parameters.
@@ -247,9 +204,9 @@ func registerHealthAutoExportPush(api huma.API, deps APIDeps) {
 			return nil, err
 		}
 
-		imp, err := acceptPush(ctx, deps, principal, in, pushSpec{
+		imp, err := acceptPush(ctx, deps, principal, in, pushImport{
 			origin: store.OriginHAE,
-			client: haeClient(in.request.Header),
+			client: healthautoexport.Client(in.request.Header),
 			job:    healthautoexport.Job,
 		})
 		if err != nil {
