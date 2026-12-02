@@ -251,14 +251,16 @@ func (e *jobEnv) requireInboxFile(t *testing.T, imp store.Import, want bool) {
 	}
 }
 
-// client is the client that the request of a push records, from the headers of the app.
-var client = map[string]string{
-	"name":           "Health Auto Export",
-	"automationId":   "0F3C6A2E-1B4D-4E7F-9A08-2C5D7E9F1A3B",
-	"automationName": "Verve events",
-	"aggregation":    "Default",
-	"period":         "Since Last Sync",
-	"sessionId":      "7A9B1C3D-5E6F-4071-8293-A4B5C6D7E8F9",
+// appClient returns the client that the request of a push records, from the headers of the app.
+func appClient() map[string]string {
+	return map[string]string{
+		"name":           "Health Auto Export",
+		"automationId":   "0F3C6A2E-1B4D-4E7F-9A08-2C5D7E9F1A3B",
+		"automationName": "Verve events",
+		"aggregation":    "Default",
+		"period":         "Since Last Sync",
+		"sessionId":      "7A9B1C3D-5E6F-4071-8293-A4B5C6D7E8F9",
+	}
 }
 
 // Given a payload with items in ecg, medications and stateOfMind, when its job runs, then each item
@@ -268,7 +270,7 @@ func TestImportJob_EcgMedicationsAndStateOfMind_CompletesWithThemUnsupported(t *
 	t.Parallel()
 
 	e := newJobEnv(t)
-	imp, queued := e.push(t, fixture(t, "unsupported.json"), client)
+	imp, queued := e.push(t, fixture(t, "unsupported.json"), appClient())
 	require.Equal(t, store.ImportQueued, imp.Status)
 
 	e.tick(t.Context(), t)
@@ -282,7 +284,7 @@ func TestImportJob_EcgMedicationsAndStateOfMind_CompletesWithThemUnsupported(t *
 		stateOfMind:       {Received: 2, Unsupported: 2},
 	}, got.Report.Types)
 	require.Empty(t, got.Report.Errors)
-	require.Equal(t, client, got.Client, "the job keeps the client of the request")
+	require.Equal(t, appClient(), got.Client, "the job keeps the client of the request")
 	e.requireInboxFile(t, got, false)
 
 	job := e.jobOf(t, queued.ID)
@@ -304,7 +306,7 @@ func TestImportJob_SectionsStoredLater_CompletesWithoutCountingThem(t *testing.T
 			t.Parallel()
 
 			e := newJobEnv(t)
-			imp, _ := e.push(t, fixture(t, name), client)
+			imp, _ := e.push(t, fixture(t, name), appClient())
 
 			e.tick(t.Context(), t)
 
@@ -325,7 +327,7 @@ func TestImportJob_WorkoutInVersion1Shape_FailsWithoutRetryAndKeepsTheFile(t *te
 	t.Parallel()
 
 	e := newJobEnv(t)
-	imp, queued := e.push(t, fixture(t, "version1.json"), client)
+	imp, queued := e.push(t, fixture(t, "version1.json"), appClient())
 
 	e.tick(t.Context(), t)
 
@@ -345,8 +347,8 @@ func TestImportJob_WorkoutInVersion1Shape_FailsWithoutRetryAndKeepsTheFile(t *te
 }
 
 // Given a body that is not JSON, or whose top level has no data object, when its job runs, then the
-// import fails without retry with a fixed reason as its sample error message, nothing is counted,
-// and its inbox file stays.
+// import fails without retry with a fixed reason as its sample error message, and its inbox file
+// stays. The job reads the body in one pass: what the batches before the invalid part counted stays.
 func TestImportJob_BodyThatIsNotAPayload_FailsWithoutRetry(t *testing.T) {
 	t.Parallel()
 
@@ -354,11 +356,15 @@ func TestImportJob_BodyThatIsNotAPayload_FailsWithoutRetry(t *testing.T) {
 		name    string
 		payload string
 		reason  string
+		total   store.ImportCounters
 	}{
 		{name: "not JSON", payload: "Date/Time,Step Count (count)\n2026-11-30 08:00:00,1240\n", reason: "invalid payload: payload is not valid JSON at byte 1"},
 		{name: "no data object", payload: `{"metrics": []}`, reason: "invalid payload: payload has no data object"},
 		{name: "data not an object", payload: `{"data": []}`, reason: "invalid payload: data is not an object"},
-		{name: "invalid after some items", payload: `{"data": {"stateOfMind": [{}], "ecg": {}}}`, reason: "invalid payload: ecg is not an array"},
+		{
+			name: "invalid after some items", payload: `{"data": {"stateOfMind": [{}], "ecg": {}}}`,
+			reason: "invalid payload: ecg is not an array", total: store.ImportCounters{Received: 1, Unsupported: 1},
+		},
 	}
 
 	for _, tt := range tests {
@@ -366,13 +372,14 @@ func TestImportJob_BodyThatIsNotAPayload_FailsWithoutRetry(t *testing.T) {
 			t.Parallel()
 
 			e := newJobEnv(t)
-			imp, queued := e.push(t, []byte(tt.payload), client)
+			imp, queued := e.push(t, []byte(tt.payload), appClient())
 
 			e.tick(t.Context(), t)
 
 			got := e.importOf(t, imp.ID)
 			require.Equal(t, store.ImportFailed, got.Status)
 			require.Equal(t, []string{tt.reason}, got.Report.Errors)
+			require.Equal(t, tt.total, got.Report.Total)
 			e.requireInboxFile(t, got, true)
 
 			job := e.jobOf(t, queued.ID)
@@ -391,14 +398,14 @@ func TestImportJob_StoppedAfterSomeBatches_ResumesWithTheReportOfAnUninterrupted
 	payload := fixture(t, "unsupported.json")
 
 	uninterrupted := newJobEnv(t)
-	whole, _ := uninterrupted.push(t, payload, client)
+	whole, _ := uninterrupted.push(t, payload, appClient())
 	uninterrupted.tick(t.Context(), t)
 
 	want := uninterrupted.importOf(t, whole.ID).Report
 	require.Equal(t, int64(5), want.Total.Received)
 
 	e := newJobEnv(t)
-	imp, queued := e.push(t, payload, client)
+	imp, queued := e.push(t, payload, appClient())
 
 	stopped, stop := context.WithCancel(t.Context())
 

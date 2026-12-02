@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -508,7 +509,7 @@ func TestIngestHAE_SessionOrToken_StoresTheBodyAndQueuesTheImport(t *testing.T) 
 			body, err := os.ReadFile(filepath.Join(it.inboxDir, stored.InboxFile))
 			require.NoError(t, err)
 			require.JSONEq(t, haePayload, string(body))
-			require.Len(t, body, len(haePayload), "the body is stored as received")
+			require.True(t, bytes.Equal([]byte(haePayload), body), "the body is stored byte for byte as received")
 
 			it.requireQueuedJob(t, stored, healthautoexport.KindImport)
 			require.Equal(t, "import.hae", healthautoexport.KindImport)
