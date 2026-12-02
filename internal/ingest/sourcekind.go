@@ -38,8 +38,9 @@ const healthAppBundleID = "com.apple.Health"
 // export gives without bundle id.
 const healthAppName = "Health"
 
-// DetectKind returns the kind of the source of info (FR-2 of Deduplication and source priority).
-// The first rule that matches gives the kind:
+// DetectKind returns the kind of the source of info (FR-2 of Deduplication and source priority):
+// the kind that its adapter gave a synthetic source, such as aggregated, and otherwise the kind that
+// the first rule that matches gives:
 //   - a known vendor, by its bundle id, exactly, or its name, whatever its case: scale or ring;
 //   - the Health app, by its bundle id, exactly, or its name, whatever its case, on an iPhone:
 //     manual;
@@ -49,6 +50,10 @@ const healthAppName = "Health"
 //     phone;
 //   - otherwise unknown.
 func DetectKind(info store.SourceInfo) store.SourceKind {
+	if info.Kind != "" {
+		return info.Kind
+	}
+
 	for _, v := range vendors {
 		if v.matches(info) {
 			return v.kind

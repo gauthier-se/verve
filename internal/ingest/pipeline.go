@@ -419,14 +419,19 @@ func (b *batchRun) readRules(ctx context.Context, items []item, sources map[stor
 }
 
 // filter counts it as received, then drops it when it is unsupported, invalid or blocked, counting
-// why: a blocked record counts once in the report, and once under each rule that blocks it. A record
-// that it keeps is counted suspicious or under warnings when it is.
+// why: an unsupported record with a reason gets a sample error message, and a blocked record counts
+// once in the report, and once under each rule that blocks it. A record that it keeps is counted
+// suspicious or under warnings when it is.
 func (b *batchRun) filter(it *item) bool {
 	it.counter.add(&b.report, func(c *store.ImportCounters) { c.Received++ })
 
 	switch {
 	case it.unsupported:
 		it.counter.add(&b.report, func(c *store.ImportCounters) { c.Unsupported++ })
+
+		if it.Unsupported != nil && it.Unsupported.Reason != "" {
+			b.addError(it.Record, it.Unsupported.Reason)
+		}
 
 		return false
 	case it.reason != "":
@@ -1009,6 +1014,7 @@ func compareSourceInfo(a, b store.SourceInfo) int {
 		cmp.Compare(a.Manufacturer, b.Manufacturer),
 		cmp.Compare(a.HardwareVersion, b.HardwareVersion),
 		cmp.Compare(a.SoftwareVersion, b.SoftwareVersion),
+		cmp.Compare(a.Kind, b.Kind),
 	)
 }
 
@@ -1040,6 +1046,8 @@ func (r Record) typeName() string {
 		return r.Invalid.Type
 	case r.Invalid != nil:
 		return string(r.Invalid.Of)
+	case r.Unsupported != nil:
+		return r.Unsupported.Identifier
 	default:
 		return string(WorkoutRecord)
 	}
