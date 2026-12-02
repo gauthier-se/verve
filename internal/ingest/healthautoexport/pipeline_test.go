@@ -549,7 +549,7 @@ func TestPipeline_WorkoutsFixture_StoresWorkoutsRoutesAndSeries(t *testing.T) {
 	require.Equal(t, new(false), run.Indoor)
 	require.Nil(t, run.Events)
 	require.JSONEq(t, `{"HKTimeZone": "Europe/Paris", "customField": {"label": "Shoes", "quantity": 2},
-	  "HKWeatherTemperature": "6.5 degC", "HKWeatherHumidity": "81 %", "HKAverageMETs": "10.2 kcal/hr·kg"}`,
+	  "HKWeatherTemperature": "6.5 degC", "HKWeatherHumidity": "8100 %", "HKAverageMETs": "10.2 kcal/hr·kg"}`,
 		string(run.Metadata))
 
 	watch := e.sourceOf(t, run.SourceID)
@@ -611,7 +611,8 @@ func rerunWorkout(totalEnergy string, withRoute bool) []byte {
 }
 
 // Given a workout stored with its route, when the same workout is sent again, then it counts as a
-// duplicate and nothing of it is rewritten, its import id included. When it is sent again with a
+// duplicate and nothing of it is rewritten, its import id included, while its heart rate point,
+// pre-aggregated, is replaced and counts as updated (dedup FR-1). When it is sent again with a
 // changed field, then it is updated in place, and its route stays attached, even when the new
 // request leaves the route out.
 func TestPipeline_WorkoutSentAgain_IsADuplicateOrUpdatedWithItsRoute(t *testing.T) {
@@ -632,6 +633,8 @@ func TestPipeline_WorkoutSentAgain_IsADuplicateOrUpdatedWithItsRoute(t *testing.
 	require.Equal(t, store.ImportCounters{Received: 1, Duplicates: 1}, again.Report.Workouts)
 	require.Zero(t, again.Report.Routes, "the route is not stored again")
 	require.Equal(t, stored, e.workoutsOf(t, true), "nothing is rewritten")
+	require.Equal(t, map[string]store.ImportCounters{"heart_rate": {Received: 1, Updated: 1}}, again.Report.Types,
+		"a pre-aggregated point sent again is replaced, and always counts as updated (dedup FR-1)")
 	require.Len(t, e.samplesOf(t, "heart_rate"), 1, "the heart rate point is not stored twice")
 
 	changed := e.pushPayload(t, "Default", rerunWorkout("612.4", false))

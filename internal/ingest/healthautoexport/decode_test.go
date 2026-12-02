@@ -1138,7 +1138,8 @@ func onlyWorkout(t *testing.T, w string) ingest.Workout {
 // with id as external id, the activity type of its name, its start, end and duration in s, its
 // location type and indoor flag, its totals as received, the average and max heart rate of
 // heartRate, and the metadata entries of its temperature, humidity and intensity, each a string of
-// its quantity and unit, next to the entries of its metadata.
+// its quantity and unit as the XML export writes them, humidity in hundredths of a percent, next to
+// the entries of its metadata.
 func TestRecords_Workout_HasTheFieldsOfFR10(t *testing.T) {
 	t.Parallel()
 
@@ -1177,9 +1178,33 @@ func TestRecords_Workout_HasTheFieldsOfFR10(t *testing.T) {
 	  "HKTimeZone": "Europe/Paris",
 	  "customField": {"label": "Shoes", "quantity": 2},
 	  "HKWeatherTemperature": "6.5 degC",
-	  "HKWeatherHumidity": "81 %",
+	  "HKWeatherHumidity": "8100 %",
 	  "HKAverageMETs": "10.2 kcal/hr·kg"
 	}`, string(metadata))
+}
+
+// Given the humidity of a workout, then HKWeatherHumidity is on the scale of the XML export, which
+// writes 83.42 percent as 8342 %: a percent is multiplied by 100, and another unit is kept as
+// received.
+func TestRecords_WorkoutHumidity_IsOnTheScaleOfTheXMLExport(t *testing.T) {
+	t.Parallel()
+
+	for humidity, want := range map[string]string{
+		`{"qty": 81, "units": "%"}`:    "8100 %",
+		`{"qty": 83.42, "units": "%"}`: "8342 %",
+		`{"qty": 0, "units": "%"}`:     "0 %",
+		`{"qty": 0.81, "units": ""}`:   "0.81",
+	} {
+		t.Run(humidity, func(t *testing.T) {
+			t.Parallel()
+
+			w := onlyWorkout(t, runWorkout(`"humidity": `+humidity))
+
+			var metadata map[string]string
+			require.NoError(t, json.Unmarshal(w.Metadata, &metadata))
+			require.Equal(t, map[string]string{"HKWeatherHumidity": want}, metadata)
+		})
+	}
 }
 
 // Given a workout with only its id, name, start and end, when it is decoded, then the fields it lacks
@@ -1479,8 +1504,8 @@ func TestRecords_WorkoutPositions_AreTheOffsetsOfTheirItems(t *testing.T) {
 }
 
 // Given a workout that is not an object, whose start or end is not a date of the app, with a field of
-// the wrong type, a quantity without qty, or a route point without coordinates or time, then it is
-// one invalid workout record with a reason that never quotes a value, and its series yield nothing.
+// the wrong type, or a quantity without qty, then it is an invalid workout record with a reason that
+// never quotes a value. The points of its series, which stand on their own, follow it.
 func TestRecords_InvalidWorkout_IsAnInvalidRecord(t *testing.T) {
 	t.Parallel()
 
@@ -1490,12 +1515,13 @@ func TestRecords_InvalidWorkout_IsAnInvalidRecord(t *testing.T) {
 	series := `"heartRateData": [{"date": "2026-11-29 07:30:00 +0100", "Min": 96, "Avg": 104, "Max": 112, "units": "bpm"}]`
 
 	tests := []struct {
-		name    string
-		workout string
-		reason  string
+		name     string
+		workout  string
+		reason   string
+		noSeries bool
 	}{
-		{name: "not an object", workout: `"` + secret + `"`, reason: "workout is not an object"},
-		{name: "array", workout: `[1, 2]`, reason: "workout is not an object"},
+		{name: "not an object", workout: `"` + secret + `"`, reason: "workout is not an object", noSeries: true},
+		{name: "array", workout: `[1, 2]`, reason: "workout is not an object", noSeries: true},
 		{
 			name: "start not a date",
 			workout: `{"id": "8C1F0E52-6B7A-4D3E-9F21-0A5B6C7D8E9A", "name": "Running", "start": "` + secret + `",
@@ -1508,24 +1534,18 @@ func TestRecords_InvalidWorkout_IsAnInvalidRecord(t *testing.T) {
 				series + `}`,
 			reason: "workout has no start and end that are dates of the app",
 		},
-		{name: "id not a string", workout: runWorkout(`"id": 6`), reason: "workout has id of the wrong type"},
+		{name: "id not a string", workout: runWorkout(`"id": 6, ` + series), reason: "workout has id of the wrong type"},
 		{name: "distance not a quantity", workout: runWorkout(`"distance": "` + secret + `", ` + series), reason: "workout has distance of the wrong type"},
-		{name: "qty not a number", workout: runWorkout(`"totalEnergy": {"qty": "` + secret + `", "units": "kcal"}`), reason: "workout has totalEnergy.qty of the wrong type"},
-		{name: "duration not a number", workout: runWorkout(`"duration": "` + secret + `"`), reason: "workout has duration of the wrong type"},
-		{name: "isIndoor not a boolean", workout: runWorkout(`"isIndoor": "` + secret + `"`), reason: "workout has isIndoor of the wrong type"},
-		{name: "metadata not an object", workout: runWorkout(`"metadata": ["` + secret + `"]`), reason: "workout has metadata of the wrong type"},
-		{name: "quantity without qty", workout: runWorkout(`"distance": {"units": "km"}`), reason: "workout has distance without qty"},
-		{name: "heart rate without qty", workout: runWorkout(`"heartRate": {"avg": {"units": "bpm"}}`), reason: "workout has heartRate.avg without qty"},
 		{
-			name:    "route point without latitude",
-			workout: runWorkout(`"route": [{"longitude": 5.0001, "timestamp": "2026-11-29 07:30:00 +0100"}]`),
-			reason:  "workout has a route point without latitude or longitude",
+			name:    "qty not a number",
+			workout: runWorkout(`"totalEnergy": {"qty": "` + secret + `", "units": "kcal"}, ` + series),
+			reason:  "workout has totalEnergy.qty of the wrong type",
 		},
-		{
-			name:    "route point whose timestamp is not a date",
-			workout: runWorkout(`"route": [{"latitude": 45, "longitude": 5, "timestamp": "` + secret + `"}]`),
-			reason:  "workout has a route point whose timestamp is not a date of the app",
-		},
+		{name: "duration not a number", workout: runWorkout(`"duration": "` + secret + `", ` + series), reason: "workout has duration of the wrong type"},
+		{name: "isIndoor not a boolean", workout: runWorkout(`"isIndoor": "` + secret + `", ` + series), reason: "workout has isIndoor of the wrong type"},
+		{name: "metadata not an object", workout: runWorkout(`"metadata": ["` + secret + `"], ` + series), reason: "workout has metadata of the wrong type"},
+		{name: "quantity without qty", workout: runWorkout(`"distance": {"units": "km"}, ` + series), reason: "workout has distance without qty"},
+		{name: "heart rate without qty", workout: runWorkout(`"heartRate": {"avg": {"units": "bpm"}}, ` + series), reason: "workout has heartRate.avg without qty"},
 	}
 
 	for _, tt := range tests {
@@ -1534,10 +1554,48 @@ func TestRecords_InvalidWorkout_IsAnInvalidRecord(t *testing.T) {
 
 			records := workoutRecords(t, tt.workout)
 
-			require.Equal(t, []ingest.Record{
-				{Invalid: &ingest.Invalid{Of: ingest.WorkoutRecord, Reason: tt.reason}},
-			}, records)
+			want := []ingest.Record{{Invalid: &ingest.Invalid{Of: ingest.WorkoutRecord, Reason: tt.reason}}}
+			if !tt.noSeries {
+				want = append(want, ingest.Record{Quantity: &ingest.QuantitySample{
+					Type: heartRate, Start: "2026-11-29T07:30:00+01:00", End: "2026-11-29T07:30:00+01:00",
+					Value: 104, Unit: "count/min", Min: ptr(96), Max: ptr(112), PreAggregated: true, Source: runSource,
+				}})
+			}
+
+			require.Equal(t, want, records)
 			require.NotContains(t, tt.reason, secret)
+		})
+	}
+}
+
+// Given a route with a point without coordinates, or whose timestamp is not a date of the app, then
+// the workout is stored without its route, with a warning that names the point and never a value,
+// as the XML import leaves out a route file that it cannot read.
+func TestRecords_UnreadableRoutePoint_LeavesTheRouteOutWithAWarning(t *testing.T) {
+	t.Parallel()
+
+	const secret = "6E3C"
+
+	valid := `{"latitude": 45.0001, "longitude": 5.0001, "timestamp": "2026-11-29 07:30:00 +0100"}`
+
+	for name, point := range map[string]string{
+		"no latitude":           `{"longitude": 5.0001, "timestamp": "2026-11-29 07:30:10 +0100"}`,
+		"no longitude":          `{"latitude": 45.0001, "timestamp": "2026-11-29 07:30:10 +0100"}`,
+		"timestamp not a date":  `{"latitude": 45, "longitude": 5, "timestamp": "` + secret + `"}`,
+		"no timestamp":          `{"latitude": 45, "longitude": 5}`,
+		"latitude not a number": `{"latitude": "` + secret + `", "longitude": 5, "timestamp": "2026-11-29 07:30:10 +0100"}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			records := workoutRecords(t, runWorkout(`"distance": {"qty": 7.42, "units": "km"}, "route": [`+valid+`, `+point+`]`))
+
+			require.Len(t, records, 1)
+			require.NotNil(t, records[0].Workout, "%+v", records[0])
+			require.Nil(t, records[0].Workout.Route)
+			require.Equal(t, &ingest.Quantity{Value: 7.42, Unit: "km"}, records[0].Workout.Totals.Distance)
+			require.Equal(t, "route point 1 has no latitude, longitude or timestamp that is a date of the app, so the route is left out",
+				records[0].Warning)
 		})
 	}
 }
