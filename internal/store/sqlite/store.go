@@ -128,6 +128,10 @@ func (r repositories) BlockRules() store.BlockRulesRepository {
 	return blockRules(r)
 }
 
+func (r repositories) HAEAutomations() store.HAEAutomationsRepository {
+	return haeAutomations(r)
+}
+
 func (r repositories) AfterCommit(fn func()) {
 	r.q.afterCommit(fn)
 }

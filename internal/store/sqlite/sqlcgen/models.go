@@ -96,6 +96,15 @@ type BlockRule struct {
 	PreAggregated sql.NullInt64
 }
 
+type HaeAutomation struct {
+	UserID          int64
+	AutomationID    string
+	Name            string
+	LastRequestAt   int64
+	LastCompletedAt sql.NullInt64
+	LastDataAt      sql.NullInt64
+}
+
 type Import struct {
 	ID           int64
 	UserID       int64
