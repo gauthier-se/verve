@@ -75,7 +75,9 @@ func NewPipeline(cfg Config) *Pipeline {
 // its last batch with the report of an uninterrupted run (FR-5).
 //
 // It returns the error of records, which stops the run, and the error of ctx once it is done, at
-// the next batch boundary: the batches committed before stay.
+// the next batch boundary: the batches committed before stay. Before the error of a payload that
+// fails as a whole (see Reject), it commits the records read before it, which stay counted whatever
+// the size of the batches, since the import will not resume.
 func (p *Pipeline) Run(ctx context.Context, userID, importID int64, records iter.Seq2[Record, error]) error {
 	imp, err := p.cfg.Store.Imports().Get(ctx, userID, importID)
 	if err != nil {
@@ -87,7 +89,15 @@ func (p *Pipeline) Run(ctx context.Context, userID, importID int64, records iter
 
 	for r, err := range records {
 		if err != nil {
-			return fmt.Errorf("read records of import %d: %w", importID, err)
+			err = fmt.Errorf("read records of import %d: %w", importID, err)
+
+			if _, rejected := errors.AsType[*rejectedError](err); rejected && len(batch) > 0 {
+				if _, writeErr := p.write(ctx, imp, report, batch); writeErr != nil {
+					return errors.Join(err, writeErr)
+				}
+			}
+
+			return err
 		}
 
 		if r.Position < imp.Position {
