@@ -42,6 +42,8 @@ const (
 type Options struct {
 	// Catalog maps the names of the app to the types of the catalog (FR-5).
 	Catalog *catalog.Catalog
+	// Activities maps the workout names of the app to the activity types of the catalog (FR-10).
+	Activities *catalog.Activities
 	// Grouping is the grouping of the points of the request (FR-7).
 	Grouping Grouping
 	// Location is the time zone of the user, which the calendar groupings follow, UTC when nil.
@@ -68,13 +70,16 @@ func Open(ctx context.Context, r io.ReaderAt, opts Options) (*Payload, error) {
 		loc = time.UTC
 	}
 
-	return &Payload{r: r, points: &pointDecoder{catalog: opts.Catalog, grouping: opts.Grouping, loc: loc}}, nil
+	return &Payload{r: r, points: &pointDecoder{
+		catalog: opts.Catalog, activities: opts.Activities, grouping: opts.Grouping, loc: loc,
+	}}, nil
 }
 
 // Records reads the records of the payload, as a stream, section by section in the order of the
 // payload, with a reader per key of the data object. The position of a record is the byte offset of
 // its item in the payload, the item of a metric being each of its points, and the second record of
-// a point, the diastolic sample of a blood pressure reading, the next offset. Each call reads the
+// a point, the diastolic sample of a blood pressure reading, the next offset. The points of the
+// series of a workout follow its workout, each at the offset of its item. Each call reads the
 // payload again, and yields the same records.
 //
 // It yields an error, and stops, at the first workout in version 1 shape (ErrVersion1), at a part
@@ -103,7 +108,7 @@ type reader struct {
 	// payload is the payload that dec reads, which the points of a metric are read again from when
 	// they come before its name.
 	payload io.ReaderAt
-	// points turns the points of the metrics into records.
+	// points turns the points of the metrics and the workouts into records.
 	points *pointDecoder
 }
 
@@ -210,8 +215,8 @@ func (r *reader) unsupported(identifier string) func(context.Context) error {
 	}
 }
 
-// workout reads a workout, and returns an error wrapping ErrVersion1 for a workout in version 1
-// shape. A workout of version 2 is read past, until #317 stores it.
+// workout reads a workout, and yields its records: the workout, then the points of its series. It
+// returns an error wrapping ErrVersion1 for a workout in version 1 shape.
 func (r *reader) workout(context.Context) error {
 	raw, position, err := r.nextItem()
 	if err != nil {
@@ -220,6 +225,14 @@ func (r *reader) workout(context.Context) error {
 
 	if isVersion1(raw) {
 		return fmt.Errorf("workout at byte %d: %w", position, ErrVersion1)
+	}
+
+	for _, record := range r.points.workoutRecords(raw) {
+		record.Position += position
+
+		if err := r.emit(record); err != nil {
+			return err
+		}
 	}
 
 	return nil

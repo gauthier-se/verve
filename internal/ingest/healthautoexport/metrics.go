@@ -101,20 +101,39 @@ type metric struct {
 	shape shape
 }
 
-// pointDecoder turns the points of the metrics of a payload into records, with the options of the
-// payload.
+// pointDecoder turns the points of the metrics and the workouts of a payload into records, with the
+// options of the payload.
 type pointDecoder struct {
-	catalog  *catalog.Catalog
-	grouping Grouping
-	loc      *time.Location
+	catalog    *catalog.Catalog
+	activities *catalog.Activities
+	grouping   Grouping
+	loc        *time.Location
+}
+
+// unitOf returns units, a unit of the app, as HealthKit writes it, and whether it is a percentage
+// from 0 to 100 (Data and API notes).
+func unitOf(units string) (unit string, isPercent bool) {
+	if alias, ok := unitAliases[units]; ok {
+		return alias, false
+	}
+
+	return units, units == percent
+}
+
+// fromPercent returns v, a value in a unit that unitOf reads, in its HealthKit unit: a fraction for
+// a percentage.
+func fromPercent(v float64, isPercent bool) float64 {
+	if isPercent {
+		return v / 100
+	}
+
+	return v
 }
 
 // metricOf returns the metric of name, whose values are in units.
 func (d *pointDecoder) metricOf(name, units string) metric {
-	m := metric{name: name, unit: units, percent: units == percent}
-	if alias, ok := unitAliases[units]; ok {
-		m.unit = alias
-	}
+	m := metric{name: name}
+	m.unit, m.percent = unitOf(units)
 
 	if name == bloodPressure {
 		m.shape = shapeBloodPressure
@@ -343,11 +362,7 @@ func (m metric) unsupported(reason string) []ingest.Record {
 
 // value returns v, a value of m, in its HealthKit unit: a fraction for a percentage.
 func (m metric) value(v float64) float64 {
-	if m.percent {
-		return v / 100
-	}
-
-	return v
+	return fromPercent(v, m.percent)
 }
 
 // interval returns the start and the end of p as RFC 3339 strings: its start and end when it has
@@ -427,6 +442,16 @@ func (d *pointDecoder) source(p point, summarized bool) (store.SourceInfo, map[s
 	}
 
 	return info, metadata
+}
+
+// sourceOrUnknown returns the source of raw, as sourceOf reads it, or the unknown source when it has
+// none (FR-9).
+func sourceOrUnknown(raw json.RawMessage) store.SourceInfo {
+	if info, ok := sourceOf(raw); ok {
+		return info
+	}
+
+	return store.SourceInfo{Name: unknownSourceName}
 }
 
 // sourceOf returns the source of raw, the source of a point (FR-9): a string is the name of a source
