@@ -604,7 +604,8 @@ func mustGrouping(t *testing.T, aggregation string) healthautoexport.Grouping {
 }
 
 // Given an automation-aggregation header that names no grouping, such as Fortnights, when it is
-// parsed, then it fails with ErrUnknownGrouping, whose message names it.
+// parsed, then it fails with ErrUnknownGrouping, whose message names it and tells what to change in
+// the automation.
 func TestParseGrouping_OtherValue_FailsNamingIt(t *testing.T) {
 	t.Parallel()
 
@@ -612,6 +613,7 @@ func TestParseGrouping_OtherValue_FailsNamingIt(t *testing.T) {
 		_, err := healthautoexport.ParseGrouping(aggregation)
 		require.ErrorIs(t, err, healthautoexport.ErrUnknownGrouping, aggregation)
 		require.Contains(t, err.Error(), `"`+aggregation+`"`)
+		require.Contains(t, err.Error(), "Time Grouping")
 	}
 }
 
@@ -707,14 +709,16 @@ func TestRecords_UnsummarizedPoint_IsARawSampleOnItsSource(t *testing.T) {
 
 // Given heart_rate points, then a summarized one is a pre-aggregated point of value Avg with its Min
 // and Max, an unsummarized one a raw sample of value Avg when Min, Avg and Max are equal, and a
-// pre-aggregated point on its source otherwise. A point without Avg is invalid.
+// pre-aggregated point on its source otherwise, a point without Min or Max included. A point without
+// Avg is invalid.
 func TestRecords_HeartRate_IsAPointOfItsAverage(t *testing.T) {
 	t.Parallel()
 
 	const metric = `{"name": "heart_rate", "units": "count/min", "data": [
 	  {"date": "2026-11-30 10:00:00 +0100", "Min": 58, "Avg": 72.5, "Max": 121, "source": "Apple Watch"},
 	  {"date": "2026-11-30 11:00:00 +0100", "Min": 74, "Avg": 74, "Max": 74, "source": "Apple Watch"},
-	  {"date": "2026-11-30 12:00:00 +0100", "Min": 61, "Max": 94, "qty": 70, "source": "Apple Watch"}]}`
+	  {"date": "2026-11-30 12:00:00 +0100", "Min": 61, "Max": 94, "qty": 70, "source": "Apple Watch"},
+	  {"date": "2026-11-30 13:00:00 +0100", "Avg": 80, "source": "Apple Watch"}]}`
 
 	invalid := ingest.Record{Invalid: &ingest.Invalid{
 		Of: ingest.SampleRecord, Type: heartRate, Reason: "point of metric heart_rate has no Avg",
@@ -730,6 +734,10 @@ func TestRecords_HeartRate_IsAPointOfItsAverage(t *testing.T) {
 			Min: ptr(74), Max: ptr(74), PreAggregated: true, Source: summarized, Metadata: json.RawMessage(`{"source":"Apple Watch"}`),
 		}},
 		invalid,
+		{Quantity: &ingest.QuantitySample{
+			Type: heartRate, Start: "2026-11-30T13:00:00+01:00", End: "2026-11-30T14:00:00+01:00", Value: 80, Unit: "count/min",
+			PreAggregated: true, Source: summarized, Metadata: json.RawMessage(`{"source":"Apple Watch"}`),
+		}},
 	}, recordsOf(t, "Hours", metric))
 
 	require.Equal(t, []ingest.Record{
@@ -741,6 +749,10 @@ func TestRecords_HeartRate_IsAPointOfItsAverage(t *testing.T) {
 			Type: heartRate, Start: "2026-11-30T11:00:00+01:00", End: "2026-11-30T11:00:00+01:00", Value: 74, Unit: "count/min", Source: watch,
 		}},
 		invalid,
+		{Quantity: &ingest.QuantitySample{
+			Type: heartRate, Start: "2026-11-30T13:00:00+01:00", End: "2026-11-30T13:00:00+01:00", Value: 80, Unit: "count/min",
+			PreAggregated: true, Source: watch,
+		}},
 	}, recordsOf(t, "Default", metric))
 }
 
@@ -911,7 +923,7 @@ func TestRecords_UnlistedMetricName_IsUnsupportedUnderTheName(t *testing.T) {
 		second = `{"date": "2026-11-30 11:00:00 +0100", "qty": 1}`
 	)
 
-	for _, name := range []string{"apple_stand_hour", "Step_Count", "walking_running_distance_v2"} {
+	for _, name := range []string{"new_metric", "Step_Count", "walking_running_distance_v2"} {
 		payload := metricsPayload(`{"name": "` + name + `", "units": "count", "data": [` + first + `, ` + second + `]}`)
 
 		records, err := readWith(t, payload, options(t, "Hours"))
@@ -927,8 +939,9 @@ func TestRecords_UnlistedMetricName_IsUnsupportedUnderTheName(t *testing.T) {
 	}
 }
 
-// Given a point of another shape, such as sexual_activity with its counts, a quantity without qty or
-// a point without date, then it is invalid, with a reason that names the metric.
+// Given a point of another shape, such as sexual_activity with its counts, a qty for a category type
+// such as apple_stand_hour, a quantity without qty or a point without date, then it is invalid, with
+// a reason that names the metric.
 func TestRecords_PointOfAnotherShape_IsInvalidNamingTheMetric(t *testing.T) {
 	t.Parallel()
 
@@ -957,6 +970,16 @@ func TestRecords_PointOfAnotherShape_IsInvalidNamingTheMetric(t *testing.T) {
 			name:   "step_count",
 			metric: `{"name": "step_count", "units": "count", "data": [{"date": "30/11/2026 10:00", "qty": 412}]}`,
 			typ:    stepCount,
+		},
+		{
+			name:   "apple_stand_hour",
+			metric: `{"name": "apple_stand_hour", "units": "count", "data": [{"date": "2026-11-30 10:00:00 +0100", "qty": 1}]}`,
+			typ:    "HKCategoryTypeIdentifierAppleStandHour",
+		},
+		{
+			name:   "mindful_minutes",
+			metric: `{"name": "mindful_minutes", "units": "min", "data": [{"date": "2026-11-30 10:00:00 +0100", "qty": 10}]}`,
+			typ:    "HKCategoryTypeIdentifierMindfulSession",
 		},
 		{
 			name:   "blood_pressure",

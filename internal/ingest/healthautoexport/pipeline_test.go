@@ -201,7 +201,7 @@ func TestPipeline_UnlistedNameAndOtherShape_StoreNothing(t *testing.T) {
 	before, err := e.store.MetricTypes().List(t.Context())
 	require.NoError(t, err)
 
-	imp := e.pushMetrics(t, "Hours", `{"name": "apple_stand_hour", "units": "count", "data": [
+	imp := e.pushMetrics(t, "Hours", `{"name": "new_metric", "units": "count", "data": [
 	  {"date": "2026-11-30 10:00:00 +0100", "qty": 1, "source": "Apple Watch"},
 	  {"date": "2026-11-30 11:00:00 +0100", "qty": 1, "source": "Apple Watch"}]},
 	  {"name": "sexual_activity", "units": "count", "data": [
@@ -210,10 +210,10 @@ func TestPipeline_UnlistedNameAndOtherShape_StoreNothing(t *testing.T) {
 	require.Equal(t, store.ImportCompleted, imp.Status)
 	require.Equal(t, store.ImportCounters{Received: 3, Unsupported: 2, Invalid: 1}, imp.Report.Total)
 	require.Equal(t, map[string]store.ImportCounters{
-		"apple_stand_hour": {Received: 2, Unsupported: 2},
-		"sexual_activity":  {Received: 1, Invalid: 1},
+		"new_metric":      {Received: 2, Unsupported: 2},
+		"sexual_activity": {Received: 1, Invalid: 1},
 	}, imp.Report.Types)
-	requireError(t, imp, "(apple_stand_hour)", "the catalog lists no type for this metric name")
+	requireError(t, imp, "(new_metric)", "the catalog lists no type for this metric name")
 	requireError(t, imp, "sexual_activity", "has a shape that Verve does not read")
 
 	after, err := e.store.MetricTypes().List(t.Context())
@@ -237,6 +237,7 @@ func TestPipeline_UnknownGrouping_FailsWithoutRetry(t *testing.T) {
 	require.Equal(t, store.ImportFailed, got.Status)
 	require.Len(t, got.Report.Errors, 1)
 	require.Contains(t, got.Report.Errors[0], `"Fortnights"`)
+	require.Contains(t, got.Report.Errors[0], "Time Grouping", "the message tells what to change in the automation")
 	require.Zero(t, got.Report.Total)
 	require.Empty(t, e.samplesOf(t, "step_count"))
 	e.requireInboxFile(t, got, true)
@@ -362,7 +363,7 @@ func TestPipeline_MetricFixtures_ImportWithTheirCounters(t *testing.T) {
 	t.Parallel()
 
 	tests := map[string]store.ImportCounters{
-		"metrics-summarized.json":   {Received: 15, Inserted: 9, Invalid: 3, Unsupported: 3},
+		"metrics-summarized.json":   {Received: 16, Inserted: 9, Invalid: 5, Unsupported: 2},
 		"metrics-unsummarized.json": {Received: 12, Inserted: 11, Invalid: 1},
 		"sleep-unsummarized.json":   {Received: 8, Inserted: 7, Invalid: 1},
 		"sleep-summarized.json":     {Received: 2, Unsupported: 2},

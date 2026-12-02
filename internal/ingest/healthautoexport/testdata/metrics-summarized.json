@@ -68,6 +68,13 @@
         ]
       },
       {
+        "name": "new_metric",
+        "units": "count",
+        "data": [
+          {"date": "2026-11-30 10:00:00 +0100", "qty": 3, "source": "Apple Watch"}
+        ]
+      },
+      {
         "name": "sexual_activity",
         "units": "count",
         "data": [

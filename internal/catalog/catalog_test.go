@@ -532,6 +532,7 @@ var haeMetrics = map[string]string{
 	"Swimming Distance":                  "distance_swimming",
 	"Walking + Running Distance":         "distance_walking_running",
 	"Wheelchair Distance":                "distance_wheelchair",
+	"Apple Stand Hour":                   "stand_hour",
 	"Flights Climbed":                    "flights_climbed",
 	"Push Count (Wheelchair)":            "push_count",
 	"Swimming Stroke Count":              "swimming_stroke_count",
@@ -636,6 +637,7 @@ var haeMetrics = map[string]string{
 	"Number of Times Fallen": "number_of_times_fallen",
 	"Alcohol Consumption":    "number_of_alcoholic_beverages",
 	"Blood Alcohol Content":  "blood_alcohol_content",
+	"Mindful Minutes":        "mindful_session",
 	// Environmental
 	"Environmental Audio Exposure": "environmental_audio_exposure",
 	"Headphone Audio Exposure":     "headphone_audio_exposure",
@@ -647,9 +649,8 @@ var haeMetrics = map[string]string{
 }
 
 // haeUnlisted are the health metrics of the supported data page that no type lists: Blood Pressure,
-// which the adapter writes as its two types, and the metrics that the app sends as a quantity for a
-// category type of the catalog, whose samples have no quantity, so that they count as unsupported.
-var haeUnlisted = []string{"Blood Pressure", "Apple Stand Hour", "Mindful Minutes"}
+// which the adapter writes as its two types.
+var haeUnlisted = []string{"Blood Pressure"}
 
 // nonAlphanumeric matches the runs of characters that the snake case of a name of the app joins.
 var nonAlphanumeric = regexp.MustCompile(`[^a-z0-9]+`)
