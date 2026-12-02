@@ -164,6 +164,22 @@ func TestParseActivities_BrokenRule_FailsNamingTheEntry(t *testing.T) {
 			data: "activities:\n  - {key: running, identifier: HKWorkoutActivityTypeRunning, raw_value: 37, family: running, name: Running}\n",
 			want: "line 2: field name not found",
 		},
+		{
+			name: "hae name of two activity types",
+			data: "activities:\n  - {key: running, identifier: HKWorkoutActivityTypeRunning, raw_value: 37, family: running, hae: [Running, Outdoor Run]}\n" +
+				"  - {key: walking, identifier: HKWorkoutActivityTypeWalking, raw_value: 52, family: walking, hae: [Walking, Outdoor Run]}\n",
+			want: `activity "walking" (HKWorkoutActivityTypeWalking): hae name "Outdoor Run" is already used`,
+		},
+		{
+			name: "hae name listed twice by one activity type",
+			data: "activities:\n  - {key: running, identifier: HKWorkoutActivityTypeRunning, raw_value: 37, family: running, hae: [Running, Running]}\n",
+			want: `activity "running" (HKWorkoutActivityTypeRunning): hae name "Running" is already used`,
+		},
+		{
+			name: "empty hae name",
+			data: "activities:\n  - {key: running, identifier: HKWorkoutActivityTypeRunning, raw_value: 37, family: running, hae: [\"\"]}\n",
+			want: `activity "running" (HKWorkoutActivityTypeRunning): hae name is missing`,
+		},
 	}
 
 	for _, tt := range tests {
@@ -215,12 +231,12 @@ func TestShippedActivities_ListTheValuesOfHKWorkoutActivityType(t *testing.T) {
 
 	for _, want := range []catalog.Activity{
 		{Key: "american_football", Identifier: "HKWorkoutActivityTypeAmericanFootball", RawValue: 1, Family: catalog.FamilyTeamSport},
-		{Key: "cycling", Identifier: "HKWorkoutActivityTypeCycling", RawValue: 13, Family: catalog.FamilyCycling},
+		{Key: "cycling", Identifier: "HKWorkoutActivityTypeCycling", RawValue: 13, Family: catalog.FamilyCycling, HAE: []string{"Cycling"}},
 		{Key: "dance", Identifier: "HKWorkoutActivityTypeDance", RawValue: 14, Family: catalog.FamilyDance},
 		{Key: "hiking", Identifier: "HKWorkoutActivityTypeHiking", RawValue: 24, Family: catalog.FamilyHiking},
-		{Key: "running", Identifier: "HKWorkoutActivityTypeRunning", RawValue: 37, Family: catalog.FamilyRunning},
-		{Key: "swimming", Identifier: "HKWorkoutActivityTypeSwimming", RawValue: 46, Family: catalog.FamilySwimming},
-		{Key: "traditional_strength_training", Identifier: "HKWorkoutActivityTypeTraditionalStrengthTraining", RawValue: 50, Family: catalog.FamilyStrength},
+		{Key: "running", Identifier: "HKWorkoutActivityTypeRunning", RawValue: 37, Family: catalog.FamilyRunning, HAE: []string{"Running", "Outdoor Run", "Indoor Run"}},
+		{Key: "swimming", Identifier: "HKWorkoutActivityTypeSwimming", RawValue: 46, Family: catalog.FamilySwimming, HAE: []string{"Swimming"}},
+		{Key: "traditional_strength_training", Identifier: "HKWorkoutActivityTypeTraditionalStrengthTraining", RawValue: 50, Family: catalog.FamilyStrength, HAE: []string{"Traditional Strength Training"}},
 		{Key: "walking", Identifier: "HKWorkoutActivityTypeWalking", RawValue: 52, Family: catalog.FamilyWalking},
 		{Key: "yoga", Identifier: "HKWorkoutActivityTypeYoga", RawValue: 57, Family: catalog.FamilyMindAndBody},
 		{Key: "high_intensity_interval_training", Identifier: "HKWorkoutActivityTypeHighIntensityIntervalTraining", RawValue: 63, Family: catalog.FamilyCardio},
@@ -271,4 +287,93 @@ func TestActivities_ChangedList_LeavesTheCatalogUnchanged(t *testing.T) {
 	a.All()[0].Key = "changed"
 
 	require.Equal(t, "running", a.All()[0].Key)
+}
+
+// withHAEActivities is a valid activity catalog whose activity types list the workout names of
+// Health Auto Export.
+const withHAEActivities = `
+activities:
+  - {key: running, identifier: HKWorkoutActivityTypeRunning, raw_value: 37, family: running, hae: [Running, Outdoor Run, Indoor Run]}
+  - {key: yoga, identifier: HKWorkoutActivityTypeYoga, raw_value: 57, family: mind_and_body}
+`
+
+// Given hae names on the activity types of a catalog, when ByHAEName runs with one of them, then it
+// returns its activity type.
+func TestActivitiesByHAEName_ListedName_ReturnsItsActivityType(t *testing.T) {
+	t.Parallel()
+
+	a, err := catalog.ParseActivities([]byte(withHAEActivities))
+	require.NoError(t, err)
+
+	for _, name := range []string{"Running", "Outdoor Run", "Indoor Run"} {
+		activity, ok := a.ByHAEName(name)
+
+		require.True(t, ok, name)
+		require.Equal(t, "running", activity.Key, name)
+		require.Equal(t, []string{"Running", "Outdoor Run", "Indoor Run"}, activity.HAE, name)
+	}
+}
+
+// Given hae names on the activity types of a catalog, when ByHAEName runs with a name that no
+// activity type lists, then it finds nothing: names are compared as received.
+func TestActivitiesByHAEName_UnlistedName_FindsNothing(t *testing.T) {
+	t.Parallel()
+
+	a, err := catalog.ParseActivities([]byte(withHAEActivities))
+	require.NoError(t, err)
+
+	for _, name := range []string{"Yoga", "running", "outdoor run", "Outdoor Run ", "HKWorkoutActivityTypeRunning", ""} {
+		activity, ok := a.ByHAEName(name)
+
+		require.False(t, ok, name)
+		require.Zero(t, activity, name)
+	}
+}
+
+// Given an activity type returned by ByHAEName or All, when the caller changes its hae names, then
+// the catalog keeps its own.
+func TestActivitiesByHAEName_ChangedResult_LeavesTheCatalogUnchanged(t *testing.T) {
+	t.Parallel()
+
+	a, err := catalog.ParseActivities([]byte(withHAEActivities))
+	require.NoError(t, err)
+
+	activity, _ := a.ByHAEName("Running")
+	activity.HAE[0] = "changed"
+	a.All()[0].HAE[1] = "changed"
+
+	again, ok := a.ByKey("running")
+	require.True(t, ok)
+	require.Equal(t, []string{"Running", "Outdoor Run", "Indoor Run"}, again.HAE)
+}
+
+// haeWorkoutNames are the workout names of Health Auto Export, with the key of the activity type of
+// the catalog that each one is: those of the help center
+// (https://help.healthyapps.dev/en/health-auto-export/export-format/workouts, as of 2026-10-31), and
+// those of the Sources of the format of docs/features/ingestion-health-auto-export.md.
+var haeWorkoutNames = map[string]string{
+	// Help center
+	"Running":  "running",
+	"Cycling":  "cycling",
+	"Swimming": "swimming",
+	// Receivers of the Sources of the format: the mattppal/tools samples (Outdoor Run, Traditional
+	// Strength Training) and zdrowskit (Indoor Run)
+	"Outdoor Run":                   "running",
+	"Indoor Run":                    "running",
+	"Traditional Strength Training": "traditional_strength_training",
+}
+
+// Given the shipped activity types, then each workout name of the help center and of the Sources of
+// the format maps to its activity type.
+func TestShippedActivities_HAEWorkoutNames_MapToTheirActivityTypes(t *testing.T) {
+	t.Parallel()
+
+	a := shippedActivities(t)
+
+	for name, key := range haeWorkoutNames {
+		activity, ok := a.ByHAEName(name)
+
+		require.True(t, ok, "%s is not listed", name)
+		require.Equal(t, key, activity.Key, name)
+	}
 }

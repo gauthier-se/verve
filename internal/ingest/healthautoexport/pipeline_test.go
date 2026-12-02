@@ -480,3 +480,240 @@ func TestPipeline_XMLStepsAndSummarizedSteps_CountTheDayOnce(t *testing.T) {
 	require.Equal(t, time.Date(2026, 11, 29, 23, 0, 0, 0, time.UTC), days[0].Start, "the local day of Paris")
 	require.InDelta(t, 800+950+310+50, days[0].Sum, 1e-9, "the Health Auto Export total, not %v steps of the watch next to it", 642+120+900+300)
 }
+
+// workoutsOf returns the workouts of the user, with their duplicates when withDuplicates is true, most
+// recent first.
+func (e *jobEnv) workoutsOf(t *testing.T, withDuplicates bool) []store.Workout {
+	t.Helper()
+
+	list, err := e.store.Workouts().List(t.Context(), e.user.ID, store.WorkoutsQuery{
+		From:           time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC),
+		To:             time.Date(2100, 1, 1, 0, 0, 0, 0, time.UTC),
+		Limit:          100,
+		WithDuplicates: withDuplicates,
+	})
+	require.NoError(t, err)
+
+	return list
+}
+
+// workoutOf returns the workout of the user whose external id is id.
+func (e *jobEnv) workoutOf(t *testing.T, id string) store.Workout {
+	t.Helper()
+
+	for _, w := range e.workoutsOf(t, true) {
+		if w.ExternalID == id {
+			return w
+		}
+	}
+
+	require.Failf(t, "workout not found", "no workout has the external id %s", id)
+
+	return store.Workout{}
+}
+
+// Given the workouts fixture, when its job runs, then its workouts are stored with their fields in
+// canonical units, the one whose name the catalog does not list as other with a warning, the run
+// with its route, and the points of the discrete series on the source of their workout, while the
+// cumulative series store and count nothing.
+func TestPipeline_WorkoutsFixture_StoresWorkoutsRoutesAndSeries(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	e := newJobEnv(t)
+
+	imp := e.pushPayload(t, "Default", fixture(t, "workouts.json"))
+
+	require.Equal(t, store.ImportCompleted, imp.Status)
+	require.Equal(t, store.ImportCounters{Received: 5, Inserted: 5, Warnings: 1}, imp.Report.Workouts)
+	require.Equal(t, int64(1), imp.Report.Routes)
+	require.Equal(t, map[string]store.ImportCounters{
+		"heart_rate":      {Received: 4, Inserted: 4},
+		"cycling_cadence": {Received: 2, Inserted: 2},
+		"cycling_power":   {Received: 1, Inserted: 1},
+		"cycling_speed":   {Received: 1, Inserted: 1},
+	}, imp.Report.Types, "the cumulative series count nowhere")
+	requireError(t, imp, "Kite Flying", "stored as other")
+
+	run := e.workoutOf(t, "8C1F0E52-6B7A-4D3E-9F21-0A5B6C7D8E91")
+	require.Equal(t, store.OriginHAE, run.Origin)
+	require.Equal(t, "running", run.Activity)
+	require.Equal(t, time.Date(2026, 11, 29, 6, 30, 0, 0, time.UTC), run.Start)
+	require.Equal(t, time.Date(2026, 11, 29, 7, 12, 30, 0, time.UTC), run.End)
+	require.Equal(t, 3600, run.UTCOffset)
+	require.InDelta(t, 2550, run.Duration, 1e-9)
+	require.InDelta(t, 7420, *run.Distance, 1e-9)
+	require.InDelta(t, 148, *run.AvgHeartRate, 1e-9)
+	require.InDelta(t, 171, *run.MaxHeartRate, 1e-9)
+	require.Equal(t, store.LocationOutdoor, run.LocationType)
+	require.Equal(t, new(false), run.Indoor)
+	require.Nil(t, run.Events)
+	require.JSONEq(t, `{"HKTimeZone": "Europe/Paris", "customField": {"label": "Shoes", "quantity": 2},
+	  "HKWeatherTemperature": "6.5 degC", "HKWeatherHumidity": "8100 %", "HKAverageMETs": "10.2 kcal/hr·kg"}`,
+		string(run.Metadata))
+
+	watch := e.sourceOf(t, run.SourceID)
+	require.Equal(t, "Apple Watch", watch.Name)
+	require.Equal(t, "com.apple.health.4E2D9A10-5B3C-4F6E-8A7D-1C2B3A4F5E6D", watch.BundleID)
+
+	route, err := e.store.Workouts().GetRoute(ctx, e.user.ID, run.ID)
+	require.NoError(t, err)
+	require.Equal(t, 2, route.PointCount)
+
+	cycling := e.workoutOf(t, "3A7E9C14-2D6B-4F80-B5C1-7E9A0D2F4B63")
+	require.InDelta(t, 18.6*1609.344, *cycling.Distance, 1e-6)
+	require.InDelta(t, 1020*0.3048, *cycling.ElevationGain, 1e-9)
+
+	swim := e.workoutOf(t, "D04B6E28-9A1C-4E37-8F52-6C3B1A0E9D74")
+	require.Equal(t, store.LocationPool, swim.LocationType)
+	require.Equal(t, unknownSourceName, e.sourceOf(t, swim.SourceID).Name)
+
+	require.Equal(t, "traditional_strength_training", e.workoutOf(t, "0C5D9E21-7B3A-4D88-A1F6-93E2B4C7D510").Activity)
+	require.Equal(t, "other", e.workoutOf(t, "5F8A2B70-C3D1-4E96-A0B7-2D4E6F8A1C35").Activity)
+
+	heartRates := e.samplesOf(t, "heart_rate")
+	require.Len(t, heartRates, 4)
+
+	for _, s := range heartRates {
+		require.Equal(t, run.SourceID, s.SourceID, "on the source of the workout")
+		require.Equal(t, s.Start, s.End, "an instant")
+		require.NotNil(t, s.Min)
+		require.NotNil(t, s.Max)
+	}
+
+	require.Equal(t, time.Date(2026, 11, 29, 6, 30, 0, 0, time.UTC), heartRates[0].Start)
+	require.InDelta(t, 104, heartRates[0].Value, 1e-9)
+	require.InDelta(t, 96, *heartRates[0].Min, 1e-9)
+	require.InDelta(t, 112, *heartRates[0].Max, 1e-9)
+
+	speeds := e.samplesOf(t, "cycling_speed")
+	require.Len(t, speeds, 1)
+	require.InDelta(t, 17.4*1609.344/3600, speeds[0].Value, 1e-9, "mph is read as mi/hr")
+
+	for _, key := range []string{"step_count", "active_energy_burned", "basal_energy_burned", "distance_walking_running",
+		"distance_cycling", "distance_swimming", "swimming_stroke_count"} {
+		require.Empty(t, e.samplesOf(t, key), "the series of %s is not stored", key)
+	}
+}
+
+// rerunWorkout is a run with a route and heart rate whose total energy is totalEnergy, and whose route
+// is left out unless withRoute is true.
+func rerunWorkout(totalEnergy string, withRoute bool) []byte {
+	fields := `"totalEnergy": {"qty": ` + totalEnergy + `, "units": "kcal"},
+	  "heartRateData": [{"date": "2026-11-29 07:30:00 +0100", "Min": 96, "Avg": 104, "Max": 112, "units": "bpm"}]`
+	if withRoute {
+		fields += `, "route": [
+		  {"latitude": 45.0001, "longitude": 5.0001, "timestamp": "2026-11-29 07:30:00 +0100"},
+		  {"latitude": 45.0002, "longitude": 5.0004, "timestamp": "2026-11-29 07:30:10 +0100"}]`
+	}
+
+	return workoutsPayload(runWorkout(fields))
+}
+
+// Given a workout stored with its route, when the same workout is sent again, then it counts as a
+// duplicate and nothing of it is rewritten, its import id included, while its heart rate point,
+// pre-aggregated, is replaced and counts as updated (dedup FR-1). When it is sent again with a
+// changed field, then it is updated in place, and its route stays attached, even when the new
+// request leaves the route out.
+func TestPipeline_WorkoutSentAgain_IsADuplicateOrUpdatedWithItsRoute(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	e := newJobEnv(t)
+
+	first := e.pushPayload(t, "Default", rerunWorkout("598.1", true))
+	require.Equal(t, store.ImportCounters{Received: 1, Inserted: 1}, first.Report.Workouts)
+	require.Equal(t, int64(1), first.Report.Routes)
+
+	stored := e.workoutsOf(t, true)
+	require.Len(t, stored, 1)
+
+	again := e.pushPayload(t, "Default", rerunWorkout("598.1", true))
+	require.Equal(t, store.ImportCompleted, again.Status)
+	require.Equal(t, store.ImportCounters{Received: 1, Duplicates: 1}, again.Report.Workouts)
+	require.Zero(t, again.Report.Routes, "the route is not stored again")
+	require.Equal(t, stored, e.workoutsOf(t, true), "nothing is rewritten")
+	require.Equal(t, map[string]store.ImportCounters{"heart_rate": {Received: 1, Updated: 1}}, again.Report.Types,
+		"a pre-aggregated point sent again is replaced, and always counts as updated (dedup FR-1)")
+	require.Len(t, e.samplesOf(t, "heart_rate"), 1, "the heart rate point is not stored twice")
+
+	changed := e.pushPayload(t, "Default", rerunWorkout("612.4", false))
+	require.Equal(t, store.ImportCounters{Received: 1, Updated: 1}, changed.Report.Workouts)
+
+	updated := e.workoutsOf(t, true)
+	require.Len(t, updated, 1)
+	require.Equal(t, stored[0].ID, updated[0].ID, "updated in place")
+	require.InDelta(t, 612.4, *updated[0].TotalEnergy, 1e-9)
+	require.Equal(t, changed.ID, updated[0].ImportID)
+
+	route, err := e.store.Workouts().GetRoute(ctx, e.user.ID, updated[0].ID)
+	require.NoError(t, err, "the route stays attached")
+	require.Equal(t, 2, route.PointCount)
+}
+
+// Given a run imported from the XML export of a watch, when the same run comes from Health Auto
+// Export under the name of the watch, then both land in the same source and are flagged as
+// duplicates: the one with a route is kept, or else the one imported first, so that the list of
+// workouts counts the run once.
+func TestPipeline_XMLRunAndHAERun_AreDuplicatesOfOneSource(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name      string
+		withRoute bool
+		kept      store.Origin
+	}{
+		{name: "Health Auto Export run with a route", withRoute: true, kept: store.OriginHAE},
+		{name: "Health Auto Export run without route", withRoute: false, kept: store.OriginXML},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			e := newJobEnv(t)
+
+			xml := e.importXML(t, []ingest.Record{{Workout: &ingest.Workout{
+				ActivityType: "HKWorkoutActivityTypeRunning",
+				Start:        "2026-11-29T07:30:00+01:00",
+				End:          "2026-11-29T08:12:30+01:00",
+				Duration:     &ingest.Quantity{Value: 42.5, Unit: "min"},
+				Totals:       ingest.WorkoutTotals{Distance: &ingest.Quantity{Value: 7.42, Unit: "km"}},
+				Indoor:       new(false),
+				Source: store.SourceInfo{
+					Name: "Apple Watch de Camille", DeviceModel: "Watch", DeviceName: "Apple Watch", Manufacturer: "Apple Inc.",
+				},
+				Metadata: json.RawMessage(`{"HKIndoorWorkout": "0"}`),
+			}}})
+			require.Equal(t, store.ImportCounters{Received: 1, Inserted: 1}, xml.Report.Workouts)
+
+			route := ""
+			if tt.withRoute {
+				route = `, "route": [{"latitude": 45.0001, "longitude": 5.0001, "timestamp": "2026-11-29 07:30:00 +0100"}]`
+			}
+
+			hae := e.pushPayload(t, "Default", workoutsPayload(`{"id": "8C1F0E52-6B7A-4D3E-9F21-0A5B6C7D8EA0",
+			  "name": "Outdoor Run", "start": "2026-11-29 07:30:00 +0100", "end": "2026-11-29 08:12:30 +0100",
+			  "duration": 2550, "location": "Outdoor", "isIndoor": false, "distance": {"qty": 7.42, "units": "km"},
+			  "source": {"name": "Apple Watch de Camille", "identifier": "com.apple.health.4E2D9A10-5B3C-4F6E-8A7D-1C2B3A4F5E6D"}`+
+				route+`}`))
+			require.Equal(t, store.ImportCounters{Received: 1, Inserted: 1}, hae.Report.Workouts)
+
+			all := e.workoutsOf(t, true)
+			require.Len(t, all, 2)
+			require.Equal(t, all[0].SourceID, all[1].SourceID, "both land in the source of the watch")
+			require.Len(t, e.sources(t), 1)
+
+			listed := e.workoutsOf(t, false)
+			require.Len(t, listed, 1, "the run counts once")
+			require.Equal(t, tt.kept, listed[0].Origin)
+			require.Zero(t, listed[0].DuplicateOf)
+
+			for _, w := range all {
+				if w.ID != listed[0].ID {
+					require.Equal(t, listed[0].ID, w.DuplicateOf, "the other run duplicates the kept one")
+				}
+			}
+		})
+	}
+}

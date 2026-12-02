@@ -812,7 +812,7 @@ func (b *batchRun) prepareWorkout(it *item) error {
 		AvgHeartRate:  n.AvgHeartRate,
 		MaxHeartRate:  n.MaxHeartRate,
 		Indoor:        w.Indoor,
-		LocationType:  locationType(w.Indoor),
+		LocationType:  locationType(w),
 		Events:        n.Events,
 		Metadata:      w.Metadata,
 		ImportID:      b.imp.ID,
@@ -831,10 +831,12 @@ func (b *batchRun) prepareWorkout(it *item) error {
 // does not list (FR-4 of Storage and aggregates).
 const otherActivity = "other"
 
-// locationType returns the location type of a workout of the indoor flag indoor, unknown when the
-// flag is nil.
-func locationType(indoor *bool) store.LocationType {
-	switch {
+// locationType returns the location type of w: the one its adapter gave, or else the one of its
+// indoor flag, unknown when the flag is nil.
+func locationType(w *Workout) store.LocationType {
+	switch indoor := w.Indoor; {
+	case w.LocationType != "":
+		return w.LocationType
 	case indoor == nil:
 		return store.LocationUnknown
 	case *indoor:

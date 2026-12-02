@@ -22,6 +22,7 @@ import (
 	"github.com/gauthier-se/verve/internal/jobs"
 	"github.com/gauthier-se/verve/internal/store"
 	"github.com/gauthier-se/verve/internal/store/sqlite"
+	"github.com/gauthier-se/verve/internal/workouts"
 	"github.com/gauthier-se/verve/internal/workouts/route"
 )
 
@@ -84,8 +85,8 @@ func (h *hookedPipeline) set(before func(ctx context.Context, index int) error) 
 }
 
 // jobEnv is a migrated store with the shipped catalog and a user, an inbox, and a worker that runs
-// the import.hae jobs through a pipeline, of batches of one record unless newJobEnvWithBatches sets
-// another size, all on one fake clock.
+// the import.hae jobs through a pipeline that flags duplicate workouts, of batches of one record
+// unless newJobEnvWithBatches sets another size, all on one fake clock.
 type jobEnv struct {
 	store  store.Store
 	clk    *clock.Fake
@@ -144,6 +145,7 @@ func newJobEnvWithBatches(t *testing.T, batchSize int) *jobEnv {
 		Catalog:    cat,
 		Activities: activities,
 		Codec:      route.NewCodec(enc, dec),
+		Duplicates: workouts.NewDetector(activities),
 		BatchSize:  batchSize,
 	})}
 
@@ -151,7 +153,7 @@ func newJobEnvWithBatches(t *testing.T, batchSize int) *jobEnv {
 	inbox := ingest.NewInbox(dir, clk)
 
 	registry := jobs.NewRegistry()
-	healthautoexport.Register(registry, healthautoexport.JobDeps{Store: s, Pipeline: hook, Inbox: inbox}, cat)
+	healthautoexport.Register(registry, healthautoexport.JobDeps{Store: s, Pipeline: hook, Inbox: inbox}, cat, activities)
 
 	worker := jobs.NewWorker(s, registry, clk, slog.New(slog.DiscardHandler), jobs.Options{
 		Lease:             jobLease,
@@ -303,29 +305,23 @@ func TestImportJob_EcgMedicationsAndStateOfMind_CompletesWithThemUnsupported(t *
 	require.Equal(t, store.JobCompleted, job.Status)
 }
 
-// Given payloads with workouts in version 2, symptoms, cycleTracking and heartRateNotifications, and
-// a section that the help center does not list, when their job runs, then the import completes
-// without counting them, and its inbox file is deleted.
+// Given a payload with symptoms, cycleTracking and heartRateNotifications, and a section that the
+// help center does not list, when its job runs, then the import completes without counting them,
+// and its inbox file is deleted.
 func TestImportJob_SectionsStoredLater_CompletesWithoutCountingThem(t *testing.T) {
 	t.Parallel()
 
-	for _, name := range []string{"workouts.json", "events.json"} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
+	e := newJobEnv(t)
+	imp, _ := e.push(t, fixture(t, "events.json"), appClient())
 
-			e := newJobEnv(t)
-			imp, _ := e.push(t, fixture(t, name), appClient())
+	e.tick(t.Context(), t)
 
-			e.tick(t.Context(), t)
-
-			got := e.importOf(t, imp.ID)
-			require.Equal(t, store.ImportCompleted, got.Status)
-			require.Zero(t, got.Report.Total)
-			require.Empty(t, got.Report.Types)
-			require.Empty(t, got.Report.Errors)
-			e.requireInboxFile(t, got, false)
-		})
-	}
+	got := e.importOf(t, imp.ID)
+	require.Equal(t, store.ImportCompleted, got.Status)
+	require.Zero(t, got.Report.Total)
+	require.Empty(t, got.Report.Types)
+	require.Empty(t, got.Report.Errors)
+	e.requireInboxFile(t, got, false)
 }
 
 // Given a payload with a workout in version 1 shape after a stateOfMind item, when its job reaches

@@ -525,6 +525,44 @@ func TestRun_SameRecordsWithoutModelAroundTwoModelsTwiceCountZeroInserts(t *test
 	require.Equal(t, store.ImportCounters{Received: 4, Duplicates: 4}, second.Report.Total)
 }
 
+// Given workouts with or without the location type of their adapter, then each stores the location
+// type of its adapter, or else the one of its indoor flag, unknown without flag.
+func TestRun_WorkoutLocationType_IsTheAdapterOneOrElseOfTheIndoorFlag(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		indoor   *bool
+		location store.LocationType
+		want     store.LocationType
+	}{
+		{name: "pool of the adapter, indoor flag", indoor: ptr(true), location: store.LocationPool, want: store.LocationPool},
+		{name: "open water of the adapter, no flag", location: store.LocationOpenWater, want: store.LocationOpenWater},
+		{name: "unknown of the adapter, outdoor flag", indoor: ptr(false), location: store.LocationUnknown, want: store.LocationUnknown},
+		{name: "indoor flag only", indoor: ptr(true), want: store.LocationIndoor},
+		{name: "outdoor flag only", indoor: ptr(false), want: store.LocationOutdoor},
+		{name: "neither", want: store.LocationUnknown},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			env := newPipelineEnv(t)
+			w := workout()
+			w.Indoor, w.LocationType = tt.indoor, tt.location
+
+			imp := env.run(t, store.OriginNative, workoutRecord(w))
+			require.Equal(t, store.ImportCounters{Received: 1, Inserted: 1}, imp.Report.Workouts)
+
+			stored := env.workouts(t)
+			require.Len(t, stored, 1)
+			require.Equal(t, tt.want, stored[0].LocationType)
+			require.Equal(t, tt.indoor, stored[0].Indoor)
+		})
+	}
+}
+
 // Given workouts, then their natural key and rule follow dedup FR-1: (origin, external id) with
 // update, or (activity type, source, start, end) with ignore, and their route is encoded and stored.
 func TestRun_WorkoutKeysFollowTheirRulesAndRoutesAreStored(t *testing.T) {

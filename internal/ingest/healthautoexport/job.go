@@ -32,18 +32,19 @@ func Job(userID, importID int64) (store.NewJob, error) {
 // reason as its sample error message, and the batches committed before stay. So does an
 // automation-aggregation that names no grouping, before any record. The client of the import is the
 // one that its request recorded, whose aggregation gives the grouping of its points, which cat maps
-// to its types, and the calendar groupings follow the time zone of the user.
-func Register(registry *jobs.Registry, deps JobDeps, cat *catalog.Catalog) {
+// to its types, activities maps its workout names to their activity types, and the calendar
+// groupings follow the time zone of the user.
+func Register(registry *jobs.Registry, deps JobDeps, cat *catalog.Catalog, activities *catalog.Activities) {
 	open := func(ctx context.Context, _ store.ImportsRepository, imp store.Import, f *os.File) (iter.Seq2[ingest.Record, error], error) {
-		return openRecords(ctx, deps.Store.Preferences(), cat, imp, f)
+		return openRecords(ctx, deps.Store.Preferences(), Options{Catalog: cat, Activities: activities}, imp, f)
 	}
 
 	ingest.RegisterImport(registry, KindImport, deps, open, ingest.OnCompleted(recordCompletion))
 }
 
 // openRecords opens the payload of f, the file of imp, and returns its records, decoded with the
-// grouping of the client of imp, the time zone of its user in prefs, and cat.
-func openRecords(ctx context.Context, prefs store.PreferencesRepository, cat *catalog.Catalog, imp store.Import,
+// catalogs of opts, the grouping of the client of imp and the time zone of its user in prefs.
+func openRecords(ctx context.Context, prefs store.PreferencesRepository, opts Options, imp store.Import,
 	f *os.File,
 ) (iter.Seq2[ingest.Record, error], error) {
 	grouping, err := ParseGrouping(imp.Client[clientAggregation])
@@ -56,7 +57,9 @@ func openRecords(ctx context.Context, prefs store.PreferencesRepository, cat *ca
 		return nil, fmt.Errorf("read time zone: %w", err)
 	}
 
-	payload, err := Open(ctx, f, Options{Catalog: cat, Grouping: grouping, Location: loc})
+	opts.Grouping, opts.Location = grouping, loc
+
+	payload, err := Open(ctx, f, opts)
 	if err != nil {
 		return nil, reject(err)
 	}

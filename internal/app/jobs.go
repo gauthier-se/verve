@@ -65,7 +65,7 @@ func registerJobs(registry *jobs.Registry, st store.Store, clk clock.Clock, cfg 
 	imports := ingest.ImportJobDeps{Store: st, Pipeline: ing.pipeline, Inbox: ing.inbox}
 	native.Register(registry, imports)
 	applexml.Register(registry, imports)
-	healthautoexport.Register(registry, imports, ing.catalog)
+	healthautoexport.Register(registry, imports, ing.catalog, ing.activities)
 
 	ingest.RegisterMerge(registry, ing.merger)
 	deletion.Register(registry, ing.deleter)

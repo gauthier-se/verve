@@ -54,6 +54,9 @@ type Activity struct {
 	// RawValue is its raw value in HealthKit, such as 37.
 	RawValue uint   `yaml:"raw_value"`
 	Family   Family `yaml:"family"`
+	// HAE lists the workout names that Health Auto Export gives the activity type, such as Outdoor
+	// Run (FR-5 of Health Auto Export endpoint).
+	HAE []string `yaml:"hae"`
 }
 
 // Activities is the parsed activity type catalog. It never changes once parsed, so that it can be
@@ -63,6 +66,7 @@ type Activities struct {
 	byKey        map[string]int // index in activities
 	byIdentifier map[string]int
 	byRawValue   map[uint]int
+	byHAEName    map[string]int
 }
 
 // activitiesFile is the layout of activities.yaml.
@@ -96,10 +100,13 @@ func ParseActivities(data []byte) (*Activities, error) {
 		byKey:        make(map[string]int, len(f.Activities)),
 		byIdentifier: make(map[string]int, len(f.Activities)),
 		byRawValue:   make(map[uint]int, len(f.Activities)),
+		byHAEName:    make(map[string]int),
 	}
 
+	haeNames := make(map[string]bool)
+
 	for i, activity := range f.Activities {
-		if err := a.add(i, activity); err != nil {
+		if err := a.add(i, activity, haeNames); err != nil {
 			return nil, fmt.Errorf("parse activities: activity %q (%s): %w", activity.Key, activity.Identifier, err)
 		}
 	}
@@ -107,8 +114,9 @@ func ParseActivities(data []byte) (*Activities, error) {
 	return a, nil
 }
 
-// add indexes the activity type at index i, once it checked the rules of the catalog.
-func (a *Activities) add(i int, activity Activity) error {
+// add indexes the activity type at index i, once it checked the rules of the catalog. haeNames are
+// the hae names of the activity types before it, which no other activity type may list.
+func (a *Activities) add(i int, activity Activity, haeNames map[string]bool) error {
 	switch {
 	case !snakeCase.MatchString(activity.Key):
 		return errors.New("key is not in snake case")
@@ -132,7 +140,15 @@ func (a *Activities) add(i int, activity Activity) error {
 		return fmt.Errorf("raw value %d is already used", activity.RawValue)
 	}
 
+	if err := validateHAE(activity.HAE, haeNames); err != nil {
+		return err
+	}
+
 	a.byKey[activity.Key], a.byIdentifier[activity.Identifier], a.byRawValue[activity.RawValue] = i, i, i
+
+	for _, name := range activity.HAE {
+		a.byHAEName[name] = i
+	}
 
 	return nil
 }
@@ -154,6 +170,12 @@ func (a *Activities) ByRawValue(rawValue uint) (Activity, bool) {
 	return lookup(a, a.byRawValue, rawValue)
 }
 
+// ByHAEName returns the activity type that lists name among its hae names, the workout names that
+// Health Auto Export gives it, compared as received, or false when no activity type lists it.
+func (a *Activities) ByHAEName(name string) (Activity, bool) {
+	return lookup(a, a.byHAEName, name)
+}
+
 // lookup returns the activity type that index holds under k, or false when it holds none.
 func lookup[K comparable](a *Activities, index map[K]int, k K) (Activity, bool) {
 	i, ok := index[k]
@@ -161,10 +183,22 @@ func lookup[K comparable](a *Activities, index map[K]int, k K) (Activity, bool) 
 		return Activity{}, false
 	}
 
-	return a.activities[i], true
+	return a.activities[i].clone(), true
 }
 
 // All returns every activity type, in the order of the catalog file.
 func (a *Activities) All() []Activity {
-	return slices.Clone(a.activities)
+	all := make([]Activity, len(a.activities))
+	for i, activity := range a.activities {
+		all[i] = activity.clone()
+	}
+
+	return all
+}
+
+// clone returns a copy of activity that shares nothing with it.
+func (activity Activity) clone() Activity {
+	activity.HAE = slices.Clone(activity.HAE)
+
+	return activity
 }

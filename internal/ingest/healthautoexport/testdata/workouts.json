@@ -13,25 +13,125 @@
         "distance": {"qty": 7.42, "units": "km"},
         "activeEnergyBurned": {"qty": 512.3, "units": "kcal"},
         "totalEnergy": {"qty": 598.1, "units": "kcal"},
+        "intensity": {"qty": 10.2, "units": "kcal/hr·kg"},
         "elevationUp": {"qty": 48.2, "units": "m"},
         "elevationDown": {"qty": 47.9, "units": "m"},
+        "speed": {"qty": 10.47, "units": "km/hr"},
+        "avgSpeed": {"qty": 10.47, "units": "km/hr"},
+        "maxSpeed": {"qty": 13.1, "units": "km/hr"},
+        "stepCadence": {"qty": 172, "units": "count/min"},
+        "flightsClimbed": {"qty": 3, "units": "count"},
         "heartRate": {"min": {"qty": 96, "units": "bpm"}, "avg": {"qty": 148, "units": "bpm"}, "max": {"qty": 171, "units": "bpm"}},
         "avgHeartRate": {"qty": 148, "units": "bpm"},
         "maxHeartRate": {"qty": 171, "units": "bpm"},
         "temperature": {"qty": 6.5, "units": "degC"},
         "humidity": {"qty": 81, "units": "%"},
+        "effortScore": {"qty": 7, "units": "appleEffortScore"},
+        "estimatedEffortScore": {"qty": 6.8, "units": "appleEffortScore"},
+        "metadata": {"HKTimeZone": "Europe/Paris", "customField": {"label": "Shoes", "quantity": 2}},
+        "events": [{"type": "pause", "date": "2026-11-29 07:50:00 +0100"}],
+        "segments": [{"start": "2026-11-29 07:30:00 +0100", "end": "2026-11-29 07:40:00 +0100"}],
+        "laps": [{"start": "2026-11-29 07:30:00 +0100", "end": "2026-11-29 07:36:00 +0100"}],
+        "splits": [{"distance": {"qty": 1, "units": "km"}, "duration": 344}],
         "heartRateData": [
           {"date": "2026-11-29 07:30:00 +0100", "Min": 96, "Avg": 104, "Max": 112, "units": "bpm", "source": "Apple Watch"},
           {"date": "2026-11-29 07:31:00 +0100", "Min": 110, "Avg": 121, "Max": 133, "units": "bpm", "source": "Apple Watch"}
+        ],
+        "heartRateRecovery": [
+          {"date": "2026-11-29 08:13:00 +0100", "Min": 128, "Avg": 139, "Max": 150, "units": "bpm", "source": "Apple Watch"},
+          {"date": "2026-11-29 08:14:00 +0100", "Min": 112, "Avg": 118, "Max": 127, "units": "bpm", "source": "Apple Watch"}
+        ],
+        "stepCount": [
+          {"date": "2026-11-29 07:30:00 +0100", "qty": 162, "units": "count", "source": "Apple Watch"}
         ],
         "activeEnergy": [
           {"date": "2026-11-29 07:30:00 +0100", "qty": 11.8, "units": "kcal", "source": "Apple Watch"},
           {"date": "2026-11-29 07:31:00 +0100", "qty": 12.4, "units": "kcal", "source": "Apple Watch"}
         ],
+        "basalEnergy": [
+          {"date": "2026-11-29 07:30:00 +0100", "qty": 1.2, "units": "kcal", "source": "Apple Watch"}
+        ],
+        "walkingAndRunningDistance": [
+          {"date": "2026-11-29 07:30:00 +0100", "qty": 0.17, "units": "km", "source": "Apple Watch"}
+        ],
         "route": [
           {"latitude": 45.0001, "longitude": 5.0001, "altitude": 172.4, "course": 92.1, "courseAccuracy": 5.2, "horizontalAccuracy": 3.1, "verticalAccuracy": 2.4, "timestamp": "2026-11-29 07:30:00 +0100", "speed": 2.9, "speedAccuracy": 0.4},
           {"latitude": 45.0002, "longitude": 5.0004, "altitude": 172.9, "course": 91.7, "courseAccuracy": 5.0, "horizontalAccuracy": 3.0, "verticalAccuracy": 2.4, "timestamp": "2026-11-29 07:30:10 +0100", "speed": 3.0, "speedAccuracy": 0.4}
         ]
+      },
+      {
+        "id": "3A7E9C14-2D6B-4F80-B5C1-7E9A0D2F4B63",
+        "name": "Cycling",
+        "start": "2026-11-29 14:00:00 +0100",
+        "end": "2026-11-29 15:05:00 +0100",
+        "duration": 3780,
+        "source": {"name": "Apple Watch", "identifier": "com.apple.health.4E2D9A10-5B3C-4F6E-8A7D-1C2B3A4F5E6D"},
+        "location": "Outdoor",
+        "isIndoor": false,
+        "distance": {"qty": 18.6, "units": "mi"},
+        "activeEnergyBurned": {"qty": 702, "units": "kcal"},
+        "totalEnergy": {"qty": 801.5, "units": "kcal"},
+        "elevationUp": {"qty": 1020, "units": "ft"},
+        "elevationDown": {"qty": 1004, "units": "ft"},
+        "avgHeartRate": {"qty": 139, "units": "bpm"},
+        "maxHeartRate": {"qty": 166, "units": "bpm"},
+        "cyclingCadence": [
+          {"date": "2026-11-29 14:00:00 +0100", "qty": 82, "units": "count/min", "source": "Apple Watch"},
+          {"date": "2026-11-29 14:01:00 +0100", "qty": 88, "units": "count/min", "source": "Apple Watch"}
+        ],
+        "cyclingPower": [
+          {"date": "2026-11-29 14:00:00 +0100", "qty": 176, "units": "W", "source": "Apple Watch"}
+        ],
+        "cyclingSpeed": [
+          {"date": "2026-11-29 14:00:00 +0100", "qty": 17.4, "units": "mph", "source": "Apple Watch"}
+        ],
+        "cyclingDistance": [
+          {"date": "2026-11-29 14:00:00 +0100", "qty": 0.29, "units": "mi", "source": "Apple Watch"}
+        ],
+        "activeEnergy": [
+          {"date": "2026-11-29 14:00:00 +0100", "qty": 10.9, "units": "kcal", "source": "Apple Watch"}
+        ]
+      },
+      {
+        "id": "D04B6E28-9A1C-4E37-8F52-6C3B1A0E9D74",
+        "name": "Swimming",
+        "start": "2026-11-28 18:00:00 +0100",
+        "end": "2026-11-28 18:40:00 +0100",
+        "duration": 2400,
+        "location": "Pool",
+        "isIndoor": true,
+        "distance": {"qty": 1500, "units": "m"},
+        "activeEnergyBurned": {"qty": 388, "units": "kcal"},
+        "lapLength": {"qty": 25, "units": "m"},
+        "strokeStyle": "Freestyle",
+        "swolfScore": 41,
+        "salinity": "Fresh Water",
+        "totalSwimmingStrokeCount": {"qty": 1180, "units": "count"},
+        "swimCadence": {"qty": 29, "units": "count/min"},
+        "swimDistance": [
+          {"date": "2026-11-28 18:00:00 +0100", "qty": 50, "units": "m"}
+        ],
+        "swimStroke": [
+          {"date": "2026-11-28 18:00:00 +0100", "qty": 38, "units": "count"}
+        ]
+      },
+      {
+        "id": "0C5D9E21-7B3A-4D88-A1F6-93E2B4C7D510",
+        "name": "Traditional Strength Training",
+        "start": "2026-11-29 17:00:00 +0100",
+        "end": "2026-11-29 17:52:00 +0100",
+        "duration": 3120,
+        "source": {"name": "Health Mate", "identifier": "com.withings.wiScaleNG"},
+        "activeEnergyBurned": {"qty": 210, "units": "kcal"}
+      },
+      {
+        "id": "5F8A2B70-C3D1-4E96-A0B7-2D4E6F8A1C35",
+        "name": "Kite Flying",
+        "start": "2026-11-29 11:00:00 +0100",
+        "end": "2026-11-29 11:45:00 +0100",
+        "duration": 2700,
+        "source": {"name": "Kites", "identifier": "com.example.kites"},
+        "isIndoor": false
       }
     ]
   }

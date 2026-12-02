@@ -68,9 +68,12 @@ type Workout struct {
 	Duration *Quantity
 	Totals   WorkoutTotals
 	// Indoor is the indoor flag of the workout, nil when unknown.
-	Indoor   *bool
-	Source   store.SourceInfo
-	Metadata json.RawMessage
+	Indoor *bool
+	// LocationType is the location type of the workout, empty when the adapter has none: the
+	// pipeline then takes the one of its indoor flag.
+	LocationType store.LocationType `json:",omitempty"`
+	Source       store.SourceInfo
+	Metadata     json.RawMessage
 	// Events are the events of the workout, in the order received.
 	Events []WorkoutEvent
 	// Route is the route of the workout, in time order, nil when it has none.
