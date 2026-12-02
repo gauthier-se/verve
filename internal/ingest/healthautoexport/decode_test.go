@@ -1062,6 +1062,8 @@ func TestRecords_MetricThatIsNotAMetric_IsInvalid(t *testing.T) {
 		`"step_count"`,
 		`{"units": "count", "data": [{"date": "2026-11-30 10:00:00 +0100", "qty": 412}]}`,
 		`{"name": 12, "units": "count", "data": [{"date": "2026-11-30 10:00:00 +0100", "qty": 412}]}`,
+		`{"name": null, "units": "count", "data": [{"date": "2026-11-30 10:00:00 +0100", "qty": 412}]}`,
+		`{"name": "", "units": "count", "data": [{"date": "2026-11-30 10:00:00 +0100", "qty": 412}]}`,
 		`{"name": "step_count", "units": "count", "data": {"qty": 412}}`,
 	} {
 		payload := metricsPayload(metric + `, {"name": "step_count", "units": "count", "data": [{"date": "2026-11-30 10:00:00 +0100", "qty": 412}]}`)
