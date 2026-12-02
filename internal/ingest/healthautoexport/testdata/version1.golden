@@ -1,0 +1,2 @@
+{"Position":41,"Unsupported":{"Identifier":"HKDataTypeIdentifierStateOfMind"}}
+{"Error":"workout at byte 383: the payload is in export version 1, which Verve does not read: set Export Version to 2 in the automation"}

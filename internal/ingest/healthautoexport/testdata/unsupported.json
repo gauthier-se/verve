@@ -1,0 +1,64 @@
+{
+  "data": {
+    "ecg": [
+      {
+        "start": "2026-11-28 09:12:00 +0100",
+        "end": "2026-11-28 09:12:30 +0100",
+        "classification": "Sinus Rhythm",
+        "averageHeartRate": 64,
+        "numberOfVoltageMeasurements": 3,
+        "voltageMeasurements": [
+          {"date": 1795853520, "voltage": 12.5, "units": "mcV"},
+          {"date": 1795853520.001953, "voltage": 14.25, "units": "mcV"},
+          {"date": 1795853520.003906, "voltage": 13.75, "units": "mcV"}
+        ],
+        "samplingFrequency": 512,
+        "source": "Apple Watch"
+      }
+    ],
+    "medications": [
+      {
+        "displayText": "Vitamin D3",
+        "start": "2026-11-28 08:05:00 +0100",
+        "scheduledDate": "2026-11-28 08:00:00 +0100",
+        "status": "Taken",
+        "isArchived": false,
+        "dosage": 1,
+        "units": "capsule",
+        "codings": [{"code": "000001", "system": "https://example.org/codes", "version": "1"}]
+      },
+      {
+        "displayText": "Magnesium",
+        "nickname": "Evening magnesium",
+        "start": "2026-11-28 21:30:00 +0100",
+        "status": "Skipped",
+        "isArchived": false,
+        "units": "tablet",
+        "codings": []
+      }
+    ],
+    "stateOfMind": [
+      {
+        "id": "3B9E1C40-7A2D-4F58-9C61-2D4E6F8A0B13",
+        "start": "2026-11-28T19:00:00Z",
+        "end": "2026-11-28T19:00:00Z",
+        "kind": "daily_mood",
+        "labels": ["Calm", "Content"],
+        "associations": ["Family"],
+        "valence": 0.4,
+        "valenceClassification": "Slightly Pleasant",
+        "metadata": {}
+      },
+      {
+        "id": "3B9E1C40-7A2D-4F58-9C61-2D4E6F8A0B14",
+        "start": "2026-11-28T12:30:00Z",
+        "end": "2026-11-28T12:30:00Z",
+        "kind": "momentary_emotion",
+        "labels": ["Stressed"],
+        "associations": ["Work"],
+        "valence": -0.3,
+        "valenceClassification": "Slightly Unpleasant"
+      }
+    ]
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "data": {
+    "metrics": [
+      {
+        "name": "active_energy",
+        "units": "kcal",
+        "data": [
+          {"date": "2026-11-30 10:00:00 +0100", "qty": 31.4, "source": "Apple Watch"},
+          {"date": "2026-11-30 11:00:00 +0100", "qty": 58.9, "source": "Apple Watch"}
+        ]
+      }
+    ],
+    "stateOfMind": [
+      {
+        "id": "5D0A7B21-9C3E-4E6F-8B12-7A9C1D3E5F70",
+        "start": "2026-11-30T10:45:00Z",
+        "end": "2026-11-30T10:45:00Z",
+        "kind": "momentary_emotion",
+        "labels": ["Happy"],
+        "associations": ["Fitness"],
+        "valence": 0.7,
+        "valenceClassification": "Pleasant"
+      }
+    ]
+  }
+}

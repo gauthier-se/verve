@@ -1,0 +1,38 @@
+{
+  "data": {
+    "workouts": [
+      {
+        "id": "8C1F0E52-6B7A-4D3E-9F21-0A5B6C7D8E91",
+        "name": "Outdoor Run",
+        "start": "2026-11-29 07:30:00 +0100",
+        "end": "2026-11-29 08:12:30 +0100",
+        "duration": 2550,
+        "source": {"name": "Apple Watch", "identifier": "com.apple.health.4E2D9A10-5B3C-4F6E-8A7D-1C2B3A4F5E6D"},
+        "location": "Outdoor",
+        "isIndoor": false,
+        "distance": {"qty": 7.42, "units": "km"},
+        "activeEnergyBurned": {"qty": 512.3, "units": "kcal"},
+        "totalEnergy": {"qty": 598.1, "units": "kcal"},
+        "elevationUp": {"qty": 48.2, "units": "m"},
+        "elevationDown": {"qty": 47.9, "units": "m"},
+        "heartRate": {"min": {"qty": 96, "units": "bpm"}, "avg": {"qty": 148, "units": "bpm"}, "max": {"qty": 171, "units": "bpm"}},
+        "avgHeartRate": {"qty": 148, "units": "bpm"},
+        "maxHeartRate": {"qty": 171, "units": "bpm"},
+        "temperature": {"qty": 6.5, "units": "degC"},
+        "humidity": {"qty": 81, "units": "%"},
+        "heartRateData": [
+          {"date": "2026-11-29 07:30:00 +0100", "Min": 96, "Avg": 104, "Max": 112, "units": "bpm", "source": "Apple Watch"},
+          {"date": "2026-11-29 07:31:00 +0100", "Min": 110, "Avg": 121, "Max": 133, "units": "bpm", "source": "Apple Watch"}
+        ],
+        "activeEnergy": [
+          {"date": "2026-11-29 07:30:00 +0100", "qty": 11.8, "units": "kcal", "source": "Apple Watch"},
+          {"date": "2026-11-29 07:31:00 +0100", "qty": 12.4, "units": "kcal", "source": "Apple Watch"}
+        ],
+        "route": [
+          {"latitude": 45.0001, "longitude": 5.0001, "altitude": 172.4, "course": 92.1, "courseAccuracy": 5.2, "horizontalAccuracy": 3.1, "verticalAccuracy": 2.4, "timestamp": "2026-11-29 07:30:00 +0100", "speed": 2.9, "speedAccuracy": 0.4},
+          {"latitude": 45.0002, "longitude": 5.0004, "altitude": 172.9, "course": 91.7, "courseAccuracy": 5.0, "horizontalAccuracy": 3.0, "verticalAccuracy": 2.4, "timestamp": "2026-11-29 07:30:10 +0100", "speed": 3.0, "speedAccuracy": 0.4}
+        ]
+      }
+    ]
+  }
+}
