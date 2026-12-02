@@ -12,6 +12,10 @@
 #   rarely overlap unless they are copies, so a family is broad: stretching, recovery and cooldown
 #   are mind_and_body like yoga, and track_and_field, whose examples in HKWorkout.h are throws and
 #   jumps, is other.
+# - hae lists the workout names that Health Auto Export gives the activity type, compared as
+#   received (FR-5 of docs/features/ingestion-health-auto-export.md). They come from the help center
+#   of the app (Running, Cycling, Swimming) and from the Sources of the format of that spec (Outdoor
+#   Run, Indoor Run, Traditional Strength Training). No name is listed for two activity types.
 # - Names live in web/src/locales/<language>/activities.json, keyed by the activity key.
 #
 # A key is what the API and the workouts store: never change the key of an activity type once
@@ -30,7 +34,7 @@ activities:
   - {key: cricket, identifier: HKWorkoutActivityTypeCricket, raw_value: 10, family: team_sport}
   - {key: cross_training, identifier: HKWorkoutActivityTypeCrossTraining, raw_value: 11, family: cardio}
   - {key: curling, identifier: HKWorkoutActivityTypeCurling, raw_value: 12, family: winter_sport}
-  - {key: cycling, identifier: HKWorkoutActivityTypeCycling, raw_value: 13, family: cycling}
+  - {key: cycling, identifier: HKWorkoutActivityTypeCycling, raw_value: 13, family: cycling, hae: [Cycling]}
   - {key: dance, identifier: HKWorkoutActivityTypeDance, raw_value: 14, family: dance}
   - {key: dance_inspired_training, identifier: HKWorkoutActivityTypeDanceInspiredTraining, raw_value: 15, family: dance}
   - {key: elliptical, identifier: HKWorkoutActivityTypeElliptical, raw_value: 16, family: cardio}
@@ -54,7 +58,7 @@ activities:
   - {key: racquetball, identifier: HKWorkoutActivityTypeRacquetball, raw_value: 34, family: racket_sport}
   - {key: rowing, identifier: HKWorkoutActivityTypeRowing, raw_value: 35, family: rowing}
   - {key: rugby, identifier: HKWorkoutActivityTypeRugby, raw_value: 36, family: team_sport}
-  - {key: running, identifier: HKWorkoutActivityTypeRunning, raw_value: 37, family: running}
+  - {key: running, identifier: HKWorkoutActivityTypeRunning, raw_value: 37, family: running, hae: [Running, Outdoor Run, Indoor Run]}
   - {key: sailing, identifier: HKWorkoutActivityTypeSailing, raw_value: 38, family: water_sport}
   - {key: skating_sports, identifier: HKWorkoutActivityTypeSkatingSports, raw_value: 39, family: winter_sport}
   - {key: snow_sports, identifier: HKWorkoutActivityTypeSnowSports, raw_value: 40, family: winter_sport}
@@ -63,11 +67,11 @@ activities:
   - {key: squash, identifier: HKWorkoutActivityTypeSquash, raw_value: 43, family: racket_sport}
   - {key: stair_climbing, identifier: HKWorkoutActivityTypeStairClimbing, raw_value: 44, family: cardio}
   - {key: surfing_sports, identifier: HKWorkoutActivityTypeSurfingSports, raw_value: 45, family: water_sport}
-  - {key: swimming, identifier: HKWorkoutActivityTypeSwimming, raw_value: 46, family: swimming}
+  - {key: swimming, identifier: HKWorkoutActivityTypeSwimming, raw_value: 46, family: swimming, hae: [Swimming]}
   - {key: table_tennis, identifier: HKWorkoutActivityTypeTableTennis, raw_value: 47, family: racket_sport}
   - {key: tennis, identifier: HKWorkoutActivityTypeTennis, raw_value: 48, family: racket_sport}
   - {key: track_and_field, identifier: HKWorkoutActivityTypeTrackAndField, raw_value: 49, family: other}
-  - {key: traditional_strength_training, identifier: HKWorkoutActivityTypeTraditionalStrengthTraining, raw_value: 50, family: strength}
+  - {key: traditional_strength_training, identifier: HKWorkoutActivityTypeTraditionalStrengthTraining, raw_value: 50, family: strength, hae: [Traditional Strength Training]}
   - {key: volleyball, identifier: HKWorkoutActivityTypeVolleyball, raw_value: 51, family: team_sport}
   - {key: walking, identifier: HKWorkoutActivityTypeWalking, raw_value: 52, family: walking}
   - {key: water_fitness, identifier: HKWorkoutActivityTypeWaterFitness, raw_value: 53, family: water_sport}
