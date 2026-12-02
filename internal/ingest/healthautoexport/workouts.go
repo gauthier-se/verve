@@ -8,6 +8,7 @@ import (
 	"maps"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gauthier-se/verve/internal/ingest"
 	"github.com/gauthier-se/verve/internal/store"
@@ -114,28 +115,25 @@ func (d *pointDecoder) workoutRecord(raw json.RawMessage, source store.SourceInf
 		return invalidWorkout(fieldError(err))
 	}
 
-	w, reason := d.workout(f, source)
+	w, warning, reason := d.workout(f, source)
 	if reason != "" {
 		return invalidWorkout(reason)
 	}
 
-	var warning string
-	w.Route, warning = workoutRoute(f.Route)
-
 	return ingest.Record{Workout: w, Warning: warning}
 }
 
-// workout returns the workout of f on source, without its route, or the reason of an invalid
-// workout.
-func (d *pointDecoder) workout(f workoutFields, source store.SourceInfo) (*ingest.Workout, string) {
+// workout returns the workout of f on source, with the warning of the route points that it dropped,
+// or the reason of an invalid workout.
+func (d *pointDecoder) workout(f workoutFields, source store.SourceInfo) (w *ingest.Workout, warning, reason string) {
 	start, ok := parseDate(f.Start)
 	end, endOK := parseDate(f.End)
 
 	if !ok || !endOK {
-		return nil, "workout has no start and end that are dates of the app"
+		return nil, "", "workout has no start and end that are dates of the app"
 	}
 
-	w := &ingest.Workout{
+	w = &ingest.Workout{
 		UUID:         f.ID,
 		ActivityType: d.activityType(f.Name),
 		Start:        formatTime(start),
@@ -153,21 +151,19 @@ func (d *pointDecoder) workout(f workoutFields, source store.SourceInfo) (*inges
 		w.Duration = &ingest.Quantity{Value: *f.Duration, Unit: "s"}
 	}
 
-	totals, reason := workoutTotals(f)
-	if reason != "" {
-		return nil, reason
+	if w.Totals, reason = workoutTotals(f); reason != "" {
+		return nil, "", reason
 	}
-
-	w.Totals = totals
 
 	metadata, reason := workoutMetadata(f)
 	if reason != "" {
-		return nil, reason
+		return nil, "", reason
 	}
 
 	w.Metadata = encode(metadata)
+	w.Route, warning = workoutRoute(f.Route, start, end)
 
-	return w, ""
+	return w, warning, ""
 }
 
 // activityType returns the identifier of the activity type that the catalog lists name for, and
@@ -275,12 +271,16 @@ func workoutMetadata(f workoutFields) (map[string]json.RawMessage, string) {
 	return metadata, ""
 }
 
-// workoutRoute returns the route of points, the points of the route of a workout, nil when it has
-// none. A point that is not an object, or without coordinates or a timestamp that is a date of the
-// app, leaves the whole route out, with a warning that names it, as the XML import leaves out a route
-// file that it cannot read.
-func workoutRoute(points []json.RawMessage) ([]ingest.RoutePoint, string) {
-	var route []ingest.RoutePoint
+// workoutRoute returns the route of points, the points of the route of a workout from start to end,
+// nil when it has none, with a warning when it is not stored whole, as the XML import does with a
+// route file (FR-6 of XML import). A point that is not an object, or without coordinates or a
+// timestamp that is a date of the app, leaves the whole route out, and the points outside the
+// workout are dropped, so that the pipeline does not refuse the workout.
+func workoutRoute(points []json.RawMessage, start, end time.Time) ([]ingest.RoutePoint, string) {
+	var (
+		route   []ingest.RoutePoint
+		dropped int
+	)
 
 	for i, raw := range points {
 		var p routePoint
@@ -290,6 +290,12 @@ func workoutRoute(points []json.RawMessage) ([]ingest.RoutePoint, string) {
 		if err != nil || !isObject(raw) || p.Latitude == nil || p.Longitude == nil || !ok {
 			return nil, fmt.Sprintf("route point %d has no latitude, longitude or timestamp that is a date of the app, "+
 				"so the route is left out", i)
+		}
+
+		if at.Before(start) || at.After(end) {
+			dropped++
+
+			continue
 		}
 
 		route = append(route, ingest.RoutePoint{
@@ -304,7 +310,14 @@ func workoutRoute(points []json.RawMessage) ([]ingest.RoutePoint, string) {
 		})
 	}
 
-	return route, ""
+	switch dropped {
+	case 0:
+		return route, ""
+	case 1:
+		return route, "1 route point outside the workout is dropped"
+	default:
+		return route, fmt.Sprintf("%d route points outside the workout are dropped", dropped)
+	}
 }
 
 // seriesRecords returns the points of the stored series of raw, a workout, on source, the source of
