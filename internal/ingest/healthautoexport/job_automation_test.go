@@ -57,7 +57,7 @@ func TestImportJob_CompletesWithoutRecords_SetsTheCompletionTimeOnly(t *testing.
 	e := newJobEnv(t)
 
 	e.recordRequest(t, appClient())
-	e.push(t, fixture(t, "metrics.json"), appClient())
+	e.push(t, []byte(`{"data": {"metrics": []}}`), appClient())
 
 	e.clk.Advance(time.Minute)
 	e.tick(t.Context(), t)
@@ -74,7 +74,7 @@ func TestImportJob_CompletesWithoutRecords_SetsTheCompletionTimeOnly(t *testing.
 
 	e.clk.Advance(time.Minute)
 	e.recordRequest(t, appClient())
-	e.push(t, fixture(t, "metrics.json"), appClient())
+	e.push(t, []byte(`{"data": {"metrics": []}}`), appClient())
 	e.tick(t.Context(), t)
 
 	got = e.automationsOf(t)

@@ -140,6 +140,135 @@ func TestLookup_OtherIdentifier_ReportsUnknown(t *testing.T) {
 	}
 }
 
+// withHAE is a valid catalog whose types and category values list the names of Health Auto Export.
+const withHAE = `
+types:
+  - key: heart_rate
+    identifier: HKQuantityTypeIdentifierHeartRate
+    kind: quantity
+    unit: count/min
+    aggregation: discrete
+    group: heart
+    hae: [heart_rate, pulse]
+  - key: resting_heart_rate
+    identifier: HKQuantityTypeIdentifierRestingHeartRate
+    kind: quantity
+    unit: count/min
+    aggregation: discrete
+    group: heart
+  - key: sleep_analysis
+    identifier: HKCategoryTypeIdentifierSleepAnalysis
+    kind: category
+    unit: count
+    aggregation: discrete
+    group: sleep
+    hae: [sleep_analysis]
+    values:
+      - {key: in_bed, identifier: HKCategoryValueSleepAnalysisInBed, hae: [In Bed]}
+      - {key: asleep_unspecified, identifier: HKCategoryValueSleepAnalysisAsleepUnspecified, hae: [Asleep, Unspecified]}
+      - {key: awake, identifier: HKCategoryValueSleepAnalysisAwake}
+`
+
+// parseWithHAE parses the withHAE catalog.
+func parseWithHAE(t *testing.T) *catalog.Catalog {
+	t.Helper()
+
+	c, err := catalog.Parse([]byte(withHAE))
+	require.NoError(t, err)
+
+	return c
+}
+
+// Given hae names on the types of a catalog, when ByHAEName runs with one of them, then it returns
+// the type that lists it, whichever of its names it is.
+func TestByHAEName_ListedName_ReturnsItsType(t *testing.T) {
+	t.Parallel()
+
+	c := parseWithHAE(t)
+
+	for name, identifier := range map[string]string{
+		"heart_rate":     "HKQuantityTypeIdentifierHeartRate",
+		"pulse":          "HKQuantityTypeIdentifierHeartRate",
+		"sleep_analysis": "HKCategoryTypeIdentifierSleepAnalysis",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			typ, ok := c.ByHAEName(name)
+
+			require.True(t, ok)
+			require.Equal(t, identifier, typ.Identifier)
+		})
+	}
+}
+
+// Given hae names on the types of a catalog, when ByHAEName runs with a name that no type lists,
+// such as a key, an identifier or a name in another case, then it finds nothing.
+func TestByHAEName_UnlistedName_FindsNothing(t *testing.T) {
+	t.Parallel()
+
+	c := parseWithHAE(t)
+
+	for _, name := range []string{
+		"resting_heart_rate",
+		"HKQuantityTypeIdentifierHeartRate",
+		"Heart_Rate",
+		"walking_running_distance",
+		"",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			typ, ok := c.ByHAEName(name)
+
+			require.False(t, ok)
+			require.Zero(t, typ)
+		})
+	}
+}
+
+// Given hae names on the values of a category type, when ValueByHAEName runs with one of them, then
+// it returns the value that lists it, and nothing for a name that no value lists.
+func TestValueByHAEName_NameOfAValue_ReturnsTheValue(t *testing.T) {
+	t.Parallel()
+
+	typ, ok := parseWithHAE(t).ByHAEName("sleep_analysis")
+	require.True(t, ok)
+
+	for name, key := range map[string]string{
+		"In Bed":      "in_bed",
+		"Asleep":      "asleep_unspecified",
+		"Unspecified": "asleep_unspecified",
+	} {
+		value, ok := typ.ValueByHAEName(name)
+		require.True(t, ok, name)
+		require.Equal(t, key, value.Key, name)
+	}
+
+	for _, name := range []string{"Awake", "in_bed", "in bed", "HKCategoryValueSleepAnalysisInBed", ""} {
+		value, ok := typ.ValueByHAEName(name)
+		require.False(t, ok, name)
+		require.Zero(t, value, name)
+	}
+}
+
+// Given a type returned by ByHAEName, when the caller changes its hae names, then the catalog keeps
+// its own.
+func TestByHAEName_ChangedResult_LeavesTheCatalogUnchanged(t *testing.T) {
+	t.Parallel()
+
+	c := parseWithHAE(t)
+
+	typ, _ := c.ByHAEName("sleep_analysis")
+	typ.HAE[0] = "changed"
+	typ.Values[0].HAE[0] = "changed"
+
+	again, ok := c.ByHAEName("sleep_analysis")
+	require.True(t, ok)
+	require.Equal(t, []string{"sleep_analysis"}, again.HAE)
+	require.Equal(t, []string{"In Bed"}, again.Values[0].HAE)
+}
+
 // Given a type returned by Lookup, when the caller changes its values, then the catalog keeps its own.
 func TestLookup_ChangedResult_LeavesTheCatalogUnchanged(t *testing.T) {
 	t.Parallel()
@@ -268,6 +397,34 @@ func TestParse_BrokenRule_FailsNamingTheEntry(t *testing.T) {
 			want: `unsupported prefix "": prefix is missing`,
 		},
 		{
+			name: "hae name of two types",
+			data: "types:\n  - {key: heart_rate, identifier: HKQuantityTypeIdentifierHeartRate, kind: quantity, unit: count/min, aggregation: discrete, group: heart, hae: [heart_rate]}\n" +
+				"  - {key: resting_heart_rate, identifier: HKQuantityTypeIdentifierRestingHeartRate, kind: quantity, unit: count/min, aggregation: discrete, group: heart, hae: [resting_heart_rate, heart_rate]}\n",
+			want: `type "resting_heart_rate" (HKQuantityTypeIdentifierRestingHeartRate): hae name "heart_rate" is already used`,
+		},
+		{
+			name: "hae name listed twice by one type",
+			data: "types:\n  - {key: heart_rate, identifier: HKQuantityTypeIdentifierHeartRate, kind: quantity, unit: count/min, aggregation: discrete, group: heart, hae: [heart_rate, heart_rate]}\n",
+			want: `type "heart_rate" (HKQuantityTypeIdentifierHeartRate): hae name "heart_rate" is already used`,
+		},
+		{
+			name: "empty hae name",
+			data: "types:\n  - {key: heart_rate, identifier: HKQuantityTypeIdentifierHeartRate, kind: quantity, unit: count/min, aggregation: discrete, group: heart, hae: [\"\"]}\n",
+			want: `type "heart_rate" (HKQuantityTypeIdentifierHeartRate): hae name is missing`,
+		},
+		{
+			name: "hae name of two values of one type",
+			data: "types:\n  - {key: stand_hour, identifier: HKCategoryTypeIdentifierAppleStandHour, kind: category, unit: count, aggregation: discrete, group: activity, values: [" +
+				"{key: stood, identifier: HKCategoryValueAppleStandHourStood, hae: [Stood]}, {key: idle, identifier: HKCategoryValueAppleStandHourIdle, hae: [Idle, Stood]}]}\n",
+			want: `type "stand_hour" (HKCategoryTypeIdentifierAppleStandHour): value "idle" (HKCategoryValueAppleStandHourIdle): hae name "Stood" is already used`,
+		},
+		{
+			name: "empty hae name of a value",
+			data: "types:\n  - {key: stand_hour, identifier: HKCategoryTypeIdentifierAppleStandHour, kind: category, unit: count, aggregation: discrete, group: activity, values: [" +
+				"{key: stood, identifier: HKCategoryValueAppleStandHourStood, hae: [\"\"]}]}\n",
+			want: `type "stand_hour" (HKCategoryTypeIdentifierAppleStandHour): value "stood" (HKCategoryValueAppleStandHourStood): hae name is missing`,
+		},
+		{
 			name: "unknown field",
 			data: "types:\n  - {key: heart_rate, identifier: HKQuantityTypeIdentifierHeartRate, kind: quantity, unit: count/min, aggregation: discrete, group: heart, name: Heart rate}\n",
 			want: "field name not found",
@@ -344,14 +501,226 @@ func TestShipped_CategoryListsItsValues(t *testing.T) {
 	typ, status := shipped(t).Lookup("HKCategoryTypeIdentifierSleepAnalysis")
 
 	require.Equal(t, catalog.Known, status)
-	require.ElementsMatch(t, []catalog.Value{
-		{Key: "in_bed", Identifier: "HKCategoryValueSleepAnalysisInBed"},
-		{Key: "awake", Identifier: "HKCategoryValueSleepAnalysisAwake"},
-		{Key: "asleep_core", Identifier: "HKCategoryValueSleepAnalysisAsleepCore"},
-		{Key: "asleep_deep", Identifier: "HKCategoryValueSleepAnalysisAsleepDeep"},
-		{Key: "asleep_rem", Identifier: "HKCategoryValueSleepAnalysisAsleepREM"},
-		{Key: "asleep_unspecified", Identifier: "HKCategoryValueSleepAnalysisAsleepUnspecified"},
-	}, typ.Values)
+
+	identifiers := make(map[string]string, len(typ.Values))
+	for _, v := range typ.Values {
+		identifiers[v.Key] = v.Identifier
+	}
+
+	require.Equal(t, map[string]string{
+		"in_bed":             "HKCategoryValueSleepAnalysisInBed",
+		"awake":              "HKCategoryValueSleepAnalysisAwake",
+		"asleep_core":        "HKCategoryValueSleepAnalysisAsleepCore",
+		"asleep_deep":        "HKCategoryValueSleepAnalysisAsleepDeep",
+		"asleep_rem":         "HKCategoryValueSleepAnalysisAsleepREM",
+		"asleep_unspecified": "HKCategoryValueSleepAnalysisAsleepUnspecified",
+	}, identifiers)
+}
+
+// haeMetrics are the health metrics of the supported data page of the help center of Health Auto
+// Export (https://help.healthyapps.dev/en/health-auto-export/getting-started/supported-data, as of
+// 2026-10-31), as the page names them, with the key of the type of the catalog that each one is.
+var haeMetrics = map[string]string{
+	// Activity
+	"Active Energy":                      "active_energy_burned",
+	"Apple Exercise Time":                "exercise_time",
+	"Apple Move Time":                    "move_time",
+	"Apple Stand Time":                   "stand_time",
+	"Basal Energy Burned":                "basal_energy_burned",
+	"Cycling Distance":                   "distance_cycling",
+	"Distance Downhill Snow Sports":      "distance_downhill_snow_sports",
+	"Swimming Distance":                  "distance_swimming",
+	"Walking + Running Distance":         "distance_walking_running",
+	"Wheelchair Distance":                "distance_wheelchair",
+	"Apple Stand Hour":                   "stand_hour",
+	"Flights Climbed":                    "flights_climbed",
+	"Push Count (Wheelchair)":            "push_count",
+	"Swimming Stroke Count":              "swimming_stroke_count",
+	"VO2 Max":                            "vo2_max",
+	"Step Count":                         "step_count",
+	"Cycling Cadence":                    "cycling_cadence",
+	"Cycling Functional Threshold Power": "cycling_functional_threshold_power",
+	"Cycling Power":                      "cycling_power",
+	"Cycling Speed":                      "cycling_speed",
+	"Running Power":                      "running_power",
+	"Running Speed":                      "running_speed",
+	"Apple Sleeping Wrist Temperature":   "sleeping_wrist_temperature",
+	"Underwater Depth":                   "underwater_depth",
+	"Physical Effort":                    "physical_effort",
+	// Body measurements
+	"Height":              "height",
+	"Weight & Body Mass":  "body_mass",
+	"Waist Circumference": "waist_circumference",
+	"Body Fat Percentage": "body_fat_percentage",
+	"Body Mass Index":     "body_mass_index",
+	"Lean Body Mass":      "lean_body_mass",
+	// Cardiovascular. Blood Pressure is two types, which the adapter writes.
+	"Heart Rate":                 "heart_rate",
+	"Resting Heart Rate":         "resting_heart_rate",
+	"Heart Rate Variability":     "heart_rate_variability_sdnn",
+	"Recovery HRV":               "heart_rate_variability_rmssd",
+	"Cardio Recovery":            "heart_rate_recovery_one_minute",
+	"Walking Heart Rate Average": "walking_heart_rate_average",
+	"Atrial Fibrillation Burden": "atrial_fibrillation_burden",
+	// Mobility and walking
+	"Walking Speed":                     "walking_speed",
+	"Walking Step Length":               "walking_step_length",
+	"Walking Asymmetry Percentage":      "walking_asymmetry_percentage",
+	"Walking Double Support Percentage": "walking_double_support_percentage",
+	"Six-Minute Walking Test Distance":  "six_minute_walk_test_distance",
+	"Stair Speed: Up":                   "stair_ascent_speed",
+	"Stair Speed: Down":                 "stair_descent_speed",
+	"Running Ground Contact Time":       "running_ground_contact_time",
+	"Running Stride Length":             "running_stride_length",
+	"Running Vertical Oscillation":      "running_vertical_oscillation",
+	// Respiratory
+	"Respiratory Rate":           "respiratory_rate",
+	"Forced Expiratory Volume 1": "forced_expiratory_volume_1",
+	"Forced Vital Capacity":      "forced_vital_capacity",
+	"Blood Oxygen Saturation":    "oxygen_saturation",
+	"Peripheral Perfusion Index": "peripheral_perfusion_index",
+	"Peak Expiratory Flow Rate":  "peak_expiratory_flow_rate",
+	"Inhaler Usage":              "inhaler_usage",
+	// Sleep
+	"Sleep Analysis":         "sleep_analysis",
+	"Breathing Disturbances": "sleeping_breathing_disturbances",
+	// Vital signs
+	"Body Temperature":       "body_temperature",
+	"Basal Body Temperature": "basal_body_temperature",
+	// Nutrition
+	"Dietary Energy":      "dietary_energy_consumed",
+	"Dietary Water":       "dietary_water",
+	"Dietary Sugar":       "dietary_sugar",
+	"Cholesterol":         "dietary_cholesterol",
+	"Carbohydrates":       "dietary_carbohydrates",
+	"Protein":             "dietary_protein",
+	"Total Fat":           "dietary_fat_total",
+	"Saturated Fat":       "dietary_fat_saturated",
+	"Monounsaturated Fat": "dietary_fat_monounsaturated",
+	"Polyunsaturated Fat": "dietary_fat_polyunsaturated",
+	"Fiber":               "dietary_fiber",
+	"Sodium":              "dietary_sodium",
+	"Potassium":           "dietary_potassium",
+	"Calcium":             "dietary_calcium",
+	"Iron":                "dietary_iron",
+	"Magnesium":           "dietary_magnesium",
+	"Phosphorus":          "dietary_phosphorus",
+	"Zinc":                "dietary_zinc",
+	"Copper":              "dietary_copper",
+	"Manganese":           "dietary_manganese",
+	"Selenium":            "dietary_selenium",
+	"Iodine":              "dietary_iodine",
+	"Chromium":            "dietary_chromium",
+	"Molybdenum":          "dietary_molybdenum",
+	"Chloride":            "dietary_chloride",
+	"Caffeine":            "dietary_caffeine",
+	"Biotin":              "dietary_biotin",
+	"Folate":              "dietary_folate",
+	"Niacin":              "dietary_niacin",
+	"Pantothenic Acid":    "dietary_pantothenic_acid",
+	"Riboflavin":          "dietary_riboflavin",
+	"Thiamin":             "dietary_thiamin",
+	"Vitamin A":           "dietary_vitamin_a",
+	"Vitamin B6":          "dietary_vitamin_b6",
+	"Vitamin B12":         "dietary_vitamin_b12",
+	"Vitamin C":           "dietary_vitamin_c",
+	"Vitamin D":           "dietary_vitamin_d",
+	"Vitamin E":           "dietary_vitamin_e",
+	"Vitamin K":           "dietary_vitamin_k",
+	// Health records
+	"Blood Glucose":    "blood_glucose",
+	"Insulin Delivery": "insulin_delivery",
+	// Lifestyle
+	"Sexual Activity":        "sexual_activity",
+	"Handwashing":            "handwashing_event",
+	"Toothbrushing":          "toothbrushing_event",
+	"Number of Times Fallen": "number_of_times_fallen",
+	"Alcohol Consumption":    "number_of_alcoholic_beverages",
+	"Blood Alcohol Content":  "blood_alcohol_content",
+	"Mindful Minutes":        "mindful_session",
+	// Environmental
+	"Environmental Audio Exposure": "environmental_audio_exposure",
+	"Headphone Audio Exposure":     "headphone_audio_exposure",
+	"UV Exposure":                  "uv_exposure",
+	"Time in Daylight":             "time_in_daylight",
+	"Underwater Temperature":       "water_temperature",
+	// Other
+	"Electrodermal Activity": "electrodermal_activity",
+}
+
+// haeUnlisted are the health metrics of the supported data page that no type lists: Blood Pressure,
+// which the adapter writes as its two types.
+var haeUnlisted = []string{"Blood Pressure"}
+
+// nonAlphanumeric matches the runs of characters that the snake case of a name of the app joins.
+var nonAlphanumeric = regexp.MustCompile(`[^a-z0-9]+`)
+
+// haeName returns the metric name that the app gives to the metric named label on the help center:
+// its snake case, as "Walking + Running Distance" gives walking_running_distance.
+func haeName(label string) string {
+	return strings.Trim(nonAlphanumeric.ReplaceAllString(strings.ToLower(label), "_"), "_")
+}
+
+// Given the shipped catalog, then each health metric of the supported data page of the help center
+// maps by its name in snake case to its type, and the metrics that no type stores map to none.
+func TestShipped_HAEMetricNames_MapToTheirTypes(t *testing.T) {
+	t.Parallel()
+
+	c := shipped(t)
+
+	for label, key := range haeMetrics {
+		t.Run(label, func(t *testing.T) {
+			t.Parallel()
+
+			typ, ok := c.ByHAEName(haeName(label))
+
+			require.True(t, ok, "%s is not listed", haeName(label))
+			require.Equal(t, key, typ.Key)
+		})
+	}
+
+	for _, label := range haeUnlisted {
+		_, ok := c.ByHAEName(haeName(label))
+		require.False(t, ok, label)
+	}
+
+	for label, name := range map[string]string{
+		"Walking + Running Distance":       "walking_running_distance",
+		"Weight & Body Mass":               "weight_body_mass",
+		"Six-Minute Walking Test Distance": "six_minute_walking_test_distance",
+		"Stair Speed: Up":                  "stair_speed_up",
+		"Push Count (Wheelchair)":          "push_count_wheelchair",
+		"VO2 Max":                          "vo2_max",
+	} {
+		require.Equal(t, name, haeName(label), "the snake case rule of the help center")
+	}
+}
+
+// Given the shipped catalog, then every value of sleep_analysis lists a hae name, and the sleep
+// values of the app map to the values of FR-6 of Health Auto Export endpoint.
+func TestShipped_SleepValues_HaveHAENames(t *testing.T) {
+	t.Parallel()
+
+	typ, ok := shipped(t).ByHAEName("sleep_analysis")
+	require.True(t, ok)
+
+	for _, v := range typ.Values {
+		require.NotEmpty(t, v.HAE, "sleep value %s has no hae name", v.Key)
+	}
+
+	for name, key := range map[string]string{
+		"Awake":       "awake",
+		"In Bed":      "in_bed",
+		"Core":        "asleep_core",
+		"Deep":        "asleep_deep",
+		"REM":         "asleep_rem",
+		"Asleep":      "asleep_unspecified",
+		"Unspecified": "asleep_unspecified",
+	} {
+		value, ok := typ.ValueByHAEName(name)
+		require.True(t, ok, name)
+		require.Equal(t, key, value.Key, name)
+	}
 }
 
 // Given the shipped catalog, then the identifiers of FR-1 that Verve does not store yet are

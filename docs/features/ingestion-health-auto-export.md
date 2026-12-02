@@ -46,7 +46,8 @@ The format comes from the [help center of the app](https://help.healthyapps.dev/
 - **FR-5**: Metrics: each metric has `name` (snake_case, for example `step_count`, `active_energy`, `heart_rate`, `weight_body_mass`), `units` and `data` points. The adapter maps names to catalog types through the `hae` names of the catalog:
   - each type of `internal/catalog/catalog.yaml` lists under `hae` the names that the app gives it: metric names, symptom and cycle tracking names, and heart rate notification identifiers. Each value of a category type lists under `hae` the names of the app for it: sleep values, severities, cycle tracking values. Each activity type of `internal/catalog/activities.yaml` lists under `hae` the workout names of the app (`Outdoor Run`). A test checks that no name is listed twice in one list,
   - a name that the catalog does not list is counted as `unsupported` under the name as received, with a sample error message that names it, and never creates an uncurated type ([Storage and aggregates](data-storage-and-aggregates.md) FR-2): every name of the app stands for a HealthKit type, so an uncurated type would split one that the catalog knows by its identifier (`walking_running_distance` next to `distance_walking_running`). Adding the name to the catalog later starts storing it,
-  - a category value that the catalog does not list for its type is invalid, as for any origin.
+  - a category value that the catalog does not list for its type is invalid, as for any origin,
+  - `blood_pressure` is the only health metric of the [supported data page](https://help.healthyapps.dev/en/health-auto-export/getting-started/supported-data) that no type lists, since the adapter writes it as its two types (FR-6).
 - **FR-6**: Data point shapes handled:
 
   | Shape | Handling |

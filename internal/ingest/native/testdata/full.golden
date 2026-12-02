@@ -25,7 +25,8 @@
           "DeviceName": "Apple Watch",
           "Manufacturer": "Apple Inc.",
           "HardwareVersion": "Watch7,1",
-          "SoftwareVersion": "12.1"
+          "SoftwareVersion": "12.1",
+          "Kind": ""
         },
         "Metadata": {
           "HKHeartRateMotionContext": 1,
@@ -55,7 +56,8 @@
           "DeviceName": "",
           "Manufacturer": "",
           "HardwareVersion": "",
-          "SoftwareVersion": ""
+          "SoftwareVersion": "",
+          "Kind": ""
         },
         "Metadata": null
       },
@@ -84,7 +86,8 @@
           "DeviceName": "",
           "Manufacturer": "",
           "HardwareVersion": "",
-          "SoftwareVersion": ""
+          "SoftwareVersion": "",
+          "Kind": ""
         },
         "Metadata": null
       },
@@ -140,7 +143,8 @@
           "DeviceName": "",
           "Manufacturer": "",
           "HardwareVersion": "",
-          "SoftwareVersion": "12.1"
+          "SoftwareVersion": "12.1",
+          "Kind": ""
         },
         "Metadata": {
           "HKIndoorWorkout": 1,
@@ -217,7 +221,8 @@
           "DeviceName": "",
           "Manufacturer": "",
           "HardwareVersion": "",
-          "SoftwareVersion": ""
+          "SoftwareVersion": "",
+          "Kind": ""
         },
         "Metadata": null,
         "Events": null,

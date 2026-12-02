@@ -65,6 +65,9 @@ type Value struct {
 	Key string `yaml:"key"`
 	// Identifier is the HealthKit identifier, such as HKCategoryValueSleepAnalysisAsleepCore.
 	Identifier string `yaml:"identifier"`
+	// HAE lists the names that Health Auto Export gives the value, such as Core (FR-5 of Health Auto
+	// Export endpoint).
+	HAE []string `yaml:"hae"`
 }
 
 // Type is a metric type of the catalog.
@@ -80,6 +83,20 @@ type Type struct {
 	Group       Group       `yaml:"group"`
 	// Values lists the values of a category type. A quantity type has none.
 	Values []Value `yaml:"values"`
+	// HAE lists the names that Health Auto Export gives the type, such as step_count (FR-5 of Health
+	// Auto Export endpoint).
+	HAE []string `yaml:"hae"`
+}
+
+// ValueByHAEName returns the value of t that lists name among its hae names.
+func (t Type) ValueByHAEName(name string) (Value, bool) {
+	for _, v := range t.Values {
+		if slices.Contains(v.HAE, name) {
+			return cloneValue(v), true
+		}
+	}
+
+	return Value{}, false
 }
 
 // Status tells what the catalog knows of an identifier.
@@ -99,6 +116,7 @@ const (
 type Catalog struct {
 	types        []Type
 	byIdentifier map[string]int // index in types
+	byHAEName    map[string]int // index in types
 	unsupported  unsupported
 }
 
@@ -142,11 +160,16 @@ func Parse(data []byte) (*Catalog, error) {
 	c := &Catalog{
 		types:        f.Types,
 		byIdentifier: make(map[string]int, len(f.Types)),
+		byHAEName:    make(map[string]int),
 		unsupported:  f.Unsupported,
 	}
 
 	for i, t := range f.Types {
 		c.byIdentifier[t.Identifier] = i
+
+		for _, name := range t.HAE {
+			c.byHAEName[name] = i
+		}
 	}
 
 	return c, nil
@@ -159,9 +182,14 @@ var snakeCase = regexp.MustCompile(`^[a-z][a-z0-9]*(_[a-z0-9]+)*$`)
 func (f file) validate() error {
 	keys := make(map[string]bool, len(f.Types))
 	identifiers := make(map[string]bool, len(f.Types))
+	haeNames := make(map[string]bool)
 
 	for _, t := range f.Types {
 		if err := t.validate(); err != nil {
+			return fmt.Errorf("type %q (%s): %w", t.Key, t.Identifier, err)
+		}
+
+		if err := validateHAE(t.HAE, haeNames); err != nil {
 			return fmt.Errorf("type %q (%s): %w", t.Key, t.Identifier, err)
 		}
 
@@ -229,8 +257,13 @@ func (t Type) validate() error {
 
 	keys := make(map[string]bool, len(t.Values))
 	identifiers := make(map[string]bool, len(t.Values))
+	haeNames := make(map[string]bool)
 
 	for _, v := range t.Values {
+		if err := validateHAE(v.HAE, haeNames); err != nil {
+			return fmt.Errorf("value %q (%s): %w", v.Key, v.Identifier, err)
+		}
+
 		switch {
 		case !snakeCase.MatchString(v.Key):
 			return fmt.Errorf("value %q (%s): key is not in snake case", v.Key, v.Identifier)
@@ -243,6 +276,23 @@ func (t Type) validate() error {
 		}
 
 		keys[v.Key], identifiers[v.Identifier] = true, true
+	}
+
+	return nil
+}
+
+// validateHAE checks that each name of names is not empty and not in used, the hae names already
+// listed in its scope, and adds it to used.
+func validateHAE(names []string, used map[string]bool) error {
+	for _, name := range names {
+		switch {
+		case name == "":
+			return errors.New("hae name is missing")
+		case used[name]:
+			return fmt.Errorf("hae name %q is already used", name)
+		}
+
+		used[name] = true
 	}
 
 	return nil
@@ -279,6 +329,17 @@ func (c *Catalog) Lookup(identifier string) (Type, Status) {
 	return Type{}, Unknown
 }
 
+// ByHAEName returns the type that lists name among its hae names, the names that Health Auto Export
+// gives it (FR-5 of Health Auto Export endpoint).
+func (c *Catalog) ByHAEName(name string) (Type, bool) {
+	i, ok := c.byHAEName[name]
+	if !ok {
+		return Type{}, false
+	}
+
+	return clone(c.types[i]), true
+}
+
 // Types returns every type, in the order of the catalog file.
 func (c *Catalog) Types() []Type {
 	types := make([]Type, 0, len(c.types))
@@ -291,7 +352,23 @@ func (c *Catalog) Types() []Type {
 
 // clone copies t, so that a caller never changes the catalog.
 func clone(t Type) Type {
-	t.Values = slices.Clone(t.Values)
+	if t.Values != nil {
+		values := make([]Value, len(t.Values))
+		for i, v := range t.Values {
+			values[i] = cloneValue(v)
+		}
+
+		t.Values = values
+	}
+
+	t.HAE = slices.Clone(t.HAE)
 
 	return t
+}
+
+// cloneValue copies v, so that a caller never changes the catalog.
+func cloneValue(v Value) Value {
+	v.HAE = slices.Clone(v.HAE)
+
+	return v
 }
