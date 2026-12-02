@@ -18,6 +18,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/gauthier-se/verve/internal/ingest"
+	"github.com/gauthier-se/verve/internal/ingest/healthautoexport"
 	"github.com/gauthier-se/verve/internal/ingest/native"
 	"github.com/gauthier-se/verve/internal/store"
 )
@@ -113,7 +114,14 @@ func (c *readCounter) Read(p []byte) (int, error) {
 func pushRequest(t *testing.T, body io.Reader, cookie, token string) *http.Request {
 	t.Helper()
 
-	r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "http://example.com"+ingestPath, body)
+	return postRequest(t, ingestPath, body, cookie, token)
+}
+
+// postRequest returns the request of a push of body to path, as pushRequest does.
+func postRequest(t *testing.T, path string, body io.Reader, cookie, token string) *http.Request {
+	t.Helper()
+
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "http://example.com"+path, body)
 	r.Header.Set("Content-Type", "application/json")
 
 	if cookie != "" {
@@ -173,14 +181,14 @@ func (it ingestTest) mustPush(t *testing.T, h http.Handler, body, cookie, token 
 	return got, stored
 }
 
-// requireQueuedJob requires that the job of imp is the queued import.native job of alice, with the
-// serial key of her imports.
-func (it ingestTest) requireQueuedJob(t *testing.T, imp store.Import) {
+// requireQueuedJob requires that the job of imp is the queued job of kind of alice, with the serial
+// key of her imports.
+func (it ingestTest) requireQueuedJob(t *testing.T, imp store.Import, kind string) {
 	t.Helper()
 
 	job, _, err := it.store.Jobs().Claim(t.Context(), time.Minute)
 	require.NoError(t, err)
-	require.Equal(t, native.KindImport, job.Kind)
+	require.Equal(t, kind, job.Kind)
 	require.Equal(t, it.alice.ID, job.UserID)
 	require.Equal(t, fmt.Sprintf("import:%d", it.alice.ID), job.SerialKey)
 	require.JSONEq(t, fmt.Sprintf(`{"importId": %d}`, imp.ID), string(job.Payload))
@@ -219,7 +227,7 @@ func TestIngest_SessionPush_StoresTheBodyAndQueuesTheImport(t *testing.T) {
 	require.JSONEq(t, ingestPayload, string(body))
 	require.Len(t, body, len(ingestPayload), "the body is stored as received")
 
-	it.requireQueuedJob(t, stored)
+	it.requireQueuedJob(t, stored, native.KindImport)
 }
 
 // Given a token with the ingest scope, when it posts a payload, then the import records the token,
@@ -238,7 +246,7 @@ func TestIngest_TokenPush_RecordsTheToken(t *testing.T) {
 	require.Equal(t, record.ID, stored.TokenID)
 	require.Equal(t, []string{stored.InboxFile}, it.inboxFiles(t))
 
-	it.requireQueuedJob(t, stored)
+	it.requireQueuedJob(t, stored, native.KindImport)
 }
 
 // Given a body larger than VERVE_MAX_INGEST_BODY, whether it declares its length or not, then the
@@ -404,4 +412,303 @@ func TestIngest_DiskFullInTheTransaction_Answers507AndLeavesNoFile(t *testing.T)
 	require.Equal(t, "internal", code)
 	require.Empty(t, it.inboxFiles(t))
 	it.requireNothingQueued(t)
+}
+
+// haePath is the path of the Health Auto Export pushes.
+const haePath = "/api/v1/ingest/health-auto-export"
+
+// haePayload is a payload of Health Auto Export, which the request never parses.
+const haePayload = `{"data":{"metrics":[],"stateOfMind":[]}}`
+
+// haeRequest returns the request of a Health Auto Export push of body, as pushRequest does, with the
+// headers of the app in headers.
+func haeRequest(t *testing.T, body io.Reader, cookie, token string, headers map[string]string) *http.Request {
+	t.Helper()
+
+	r := postRequest(t, haePath, body, cookie, token)
+
+	for name, value := range headers {
+		r.Header.Set(name, value)
+	}
+
+	return r
+}
+
+// haePush serves the Health Auto Export push of body on h, and returns the response.
+func haePush(t *testing.T, h http.Handler, body io.Reader, cookie, token string, headers map[string]string) *httptest.ResponseRecorder {
+	t.Helper()
+
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, haeRequest(t, body, cookie, token, headers))
+
+	return rec
+}
+
+// mustHAEPush pushes body on h as Health Auto Export, requires 202 and returns the import of the
+// response with the stored import.
+func (it ingestTest) mustHAEPush(t *testing.T, h http.Handler, body, cookie, token string, headers map[string]string) (pushedImport, store.Import) {
+	t.Helper()
+
+	rec := haePush(t, h, strings.NewReader(body), cookie, token, headers)
+	require.Equal(t, http.StatusAccepted, rec.Code, rec.Body.String())
+
+	var got pushedImport
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &got))
+
+	stored, err := it.store.Imports().Get(t.Context(), it.alice.ID, got.ID)
+	require.NoError(t, err)
+
+	return got, stored
+}
+
+// Given a session or a token with the ingest scope, when it posts a JSON body to POST
+// /api/v1/ingest/health-auto-export, then the body is written whole to the inbox, and the server
+// answers 202 with the queued import of origin hae, whose job import.hae has the serial key
+// import:<user id>.
+func TestIngestHAE_SessionOrToken_StoresTheBodyAndQueuesTheImport(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name      string
+		withToken bool
+	}{
+		{name: "session"},
+		{name: "token with the ingest scope", withToken: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			it := newIngestTest(t)
+			h := it.handler(t, it.inbox())
+
+			cookie, token, tokenName, tokenID := it.aliceCookie, "", "", int64(0)
+
+			if tt.withToken {
+				var record store.APIToken
+
+				token, record = it.mustCreateToken(t, it.alice, time.Time{}, store.ScopeIngest)
+				cookie, tokenName, tokenID = "", record.Name, record.ID
+			}
+
+			got, stored := it.mustHAEPush(t, h, haePayload, cookie, token, nil)
+			require.Positive(t, got.ID)
+			require.Equal(t, "hae", got.Origin)
+			require.Equal(t, "queued", got.Status)
+			require.Equal(t, authTestNow, got.CreatedAt)
+			require.Nil(t, got.StartedAt)
+			require.Equal(t, tokenName, got.TokenName)
+
+			require.Equal(t, store.OriginHAE, stored.Origin)
+			require.Equal(t, store.ImportQueued, stored.Status)
+			require.Equal(t, tokenID, stored.TokenID)
+			require.Equal(t, []string{stored.InboxFile}, it.inboxFiles(t))
+
+			body, err := os.ReadFile(filepath.Join(it.inboxDir, stored.InboxFile))
+			require.NoError(t, err)
+			require.Equal(t, haePayload, string(body), "the body is stored as received")
+
+			it.requireQueuedJob(t, stored, healthautoexport.KindImport)
+			require.Equal(t, "import.hae", healthautoexport.KindImport)
+		})
+	}
+}
+
+// Given a token without the ingest scope, or no authentication, then the server answers as the
+// native push does, 403 or 401, before it reads the body, and leaves no inbox file and no import.
+func TestIngestHAE_WithoutTheIngestScope_RefusesBeforeReadingTheBody(t *testing.T) {
+	t.Parallel()
+
+	it := newIngestTest(t)
+	h := it.handler(t, it.inbox())
+	readToken, _ := it.mustCreateToken(t, it.alice, time.Time{}, store.ScopeRead)
+
+	tests := []struct {
+		name   string
+		cookie string
+		token  string
+		status int
+		code   string
+	}{
+		{name: "token without the ingest scope", token: readToken, status: http.StatusForbidden, code: "scope_missing"},
+		{name: "no session", cookie: "theme=dark", status: http.StatusUnauthorized, code: "unauthorized"},
+		// Without a bearer token nor the header of the web app, the CSRF check answers first, as for
+		// the native push.
+		{name: "no credentials", status: http.StatusForbidden, code: "csrf_failed"},
+		{name: "unknown token", token: "vrv_" + strings.Repeat("A", 43), status: http.StatusUnauthorized, code: "unauthorized"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			body := &readCounter{r: strings.NewReader(haePayload)}
+
+			nativeStatus, nativeCode := problemCode(t, push(t, h, strings.NewReader(ingestPayload), tt.cookie, tt.token))
+			require.Equal(t, tt.status, nativeStatus, "the native push answers the same")
+			require.Equal(t, tt.code, nativeCode, "the native push answers the same")
+
+			rec := haePush(t, h, body, tt.cookie, tt.token, nil)
+
+			status, code := problemCode(t, rec)
+			require.Equal(t, tt.status, status)
+			require.Equal(t, tt.code, code)
+			require.Zero(t, body.read, "the body is never read")
+			require.Empty(t, it.inboxFiles(t))
+			it.requireNothingQueued(t)
+		})
+	}
+}
+
+// Given a Content-Type other than application/json, or no Content-Type, then the server answers 415
+// with the code unsupported_media_type before it reads the body, and leaves no inbox file and no
+// import. Parameters such as charset, and the case of the media type, are left aside.
+func TestIngestHAE_ContentTypeOtherThanJSON_Answers415BeforeReadingTheBody(t *testing.T) {
+	t.Parallel()
+
+	it := newIngestTest(t)
+	h := it.handler(t, it.inbox())
+	token, _ := it.mustCreateToken(t, it.alice, time.Time{}, store.ScopeIngest)
+
+	for _, contentType := range []string{"", "text/csv", "text/csv; charset=utf-8", "application/xml", "text/plain", "application/jsonx", "application/json;;"} {
+		t.Run("refused "+contentType, func(t *testing.T) {
+			body := &readCounter{r: strings.NewReader(haePayload)}
+
+			r := haeRequest(t, body, "", token, nil)
+			if contentType == "" {
+				r.Header.Del("Content-Type")
+			} else {
+				r.Header.Set("Content-Type", contentType)
+			}
+
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, r)
+
+			status, code := problemCode(t, rec)
+			require.Equal(t, http.StatusUnsupportedMediaType, status)
+			require.Equal(t, "unsupported_media_type", code)
+			require.Zero(t, body.read, "the body is never read")
+			require.Empty(t, it.inboxFiles(t))
+			it.requireNothingQueued(t)
+		})
+	}
+
+	for _, contentType := range []string{"application/json; charset=utf-8", "Application/JSON"} {
+		t.Run("accepted "+contentType, func(t *testing.T) {
+			it := newIngestTest(t)
+			h := it.handler(t, it.inbox())
+			token, _ := it.mustCreateToken(t, it.alice, time.Time{}, store.ScopeIngest)
+
+			_, stored := it.mustHAEPush(t, h, haePayload, "", token, map[string]string{"Content-Type": contentType})
+			require.Equal(t, []string{stored.InboxFile}, it.inboxFiles(t))
+		})
+	}
+}
+
+// Given a body larger than VERVE_MAX_INGEST_BODY, then the server answers 413, and given a full
+// disk, 507, as the native push does, and leaves no inbox file and no import.
+func TestIngestHAE_BodyTooLargeOrDiskFull_AnswersAsTheNativePush(t *testing.T) {
+	t.Parallel()
+
+	t.Run("body too large", func(t *testing.T) {
+		t.Parallel()
+
+		it := newIngestTest(t)
+		h := it.handler(t, it.inbox())
+		token, _ := it.mustCreateToken(t, it.alice, time.Time{}, store.ScopeIngest)
+
+		r := haeRequest(t, strings.NewReader(haePayload+strings.Repeat(" ", ingestTestMaxBody)), "", token, nil)
+		r.ContentLength = -1
+
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, r)
+
+		status, code := problemCode(t, rec)
+		require.Equal(t, http.StatusRequestEntityTooLarge, status)
+		require.Equal(t, "bad_request", code)
+		require.Empty(t, it.inboxFiles(t))
+		it.requireNothingQueued(t)
+	})
+
+	t.Run("disk full", func(t *testing.T) {
+		t.Parallel()
+
+		it := newIngestTest(t)
+		h := it.handler(t, fullInbox{})
+		token, _ := it.mustCreateToken(t, it.alice, time.Time{}, store.ScopeIngest)
+
+		rec := haePush(t, h, strings.NewReader(haePayload), "", token, nil)
+
+		status, code := problemCode(t, rec)
+		require.Equal(t, http.StatusInsufficientStorage, status)
+		require.Equal(t, "internal", code)
+		it.requireNothingQueued(t)
+	})
+}
+
+// Given the headers automation-id, automation-name, automation-aggregation, automation-period and
+// session-id, then the client of the import holds their values as received, as soon as the request
+// answers, before the job runs. A missing header leaves its field out, and a value longer than 128
+// characters is cut to 128.
+func TestIngestHAE_HeadersOfTheApp_BecomeTheClientOfTheImport(t *testing.T) {
+	t.Parallel()
+
+	long := strings.Repeat("é", 130)
+
+	tests := []struct {
+		name    string
+		headers map[string]string
+		want    map[string]string
+	}{
+		{
+			name: "every header",
+			headers: map[string]string{
+				"automation-id":          "0F3C6A2E-1B4D-4E7F-9A08-2C5D7E9F1A3B",
+				"automation-name":        "Verve metrics",
+				"automation-aggregation": "Hours",
+				"automation-period":      "Since Last Sync",
+				"session-id":             "7A9B1C3D-5E6F-4071-8293-A4B5C6D7E8F9",
+			},
+			want: map[string]string{
+				"name":           "Health Auto Export",
+				"automationId":   "0F3C6A2E-1B4D-4E7F-9A08-2C5D7E9F1A3B",
+				"automationName": "Verve metrics",
+				"aggregation":    "Hours",
+				"period":         "Since Last Sync",
+				"sessionId":      "7A9B1C3D-5E6F-4071-8293-A4B5C6D7E8F9",
+			},
+		},
+		{
+			name:    "some headers",
+			headers: map[string]string{"automation-name": "Verve workouts", "automation-aggregation": "Default"},
+			want:    map[string]string{"name": "Health Auto Export", "automationName": "Verve workouts", "aggregation": "Default"},
+		},
+		{
+			name: "no header",
+			want: map[string]string{"name": "Health Auto Export"},
+		},
+		{
+			name:    "values longer than 128 characters",
+			headers: map[string]string{"automation-name": long, "session-id": strings.Repeat("a", 200)},
+			want: map[string]string{
+				"name":           "Health Auto Export",
+				"automationName": strings.Repeat("é", 128),
+				"sessionId":      strings.Repeat("a", 128),
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			it := newIngestTest(t)
+			h := it.handler(t, it.inbox())
+			token, _ := it.mustCreateToken(t, it.alice, time.Time{}, store.ScopeIngest)
+
+			got, stored := it.mustHAEPush(t, h, haePayload, "", token, tt.headers)
+			require.Equal(t, tt.want, got.Client)
+			require.Equal(t, tt.want, stored.Client)
+			require.Equal(t, store.ImportQueued, stored.Status, "the client is set before the job runs")
+		})
+	}
 }
