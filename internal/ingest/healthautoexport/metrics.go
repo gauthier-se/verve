@@ -193,8 +193,8 @@ func (d *decoder) quantity(m metric, p point) []ingest.Record {
 }
 
 // heartRate returns the sample of value Avg of p, a point of Min, Avg and Max: a pre-aggregated
-// point with its Min and Max, unless the request is unsummarized and they equal Avg, for a raw
-// sample on its source (FR-6).
+// point with its Min and Max, those it has, unless the request is unsummarized and both equal Avg,
+// for a raw sample on its source (FR-6).
 func (d *decoder) heartRate(m metric, p point) []ingest.Record {
 	avg, ok := p.number("Avg")
 	if !ok {
@@ -216,7 +216,7 @@ func (d *decoder) heartRate(m metric, p point) []ingest.Record {
 		Source: source, Metadata: encode(metadata),
 	}
 
-	if !summarized && (!hasMin || minimum == avg) && (!hasMax || maximum == avg) {
+	if !summarized && hasMin && hasMax && minimum == avg && maximum == avg {
 		return []ingest.Record{{Quantity: s}}
 	}
 

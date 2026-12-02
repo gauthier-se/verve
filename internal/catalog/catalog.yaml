@@ -13,9 +13,8 @@
 #   supported data page of its help center, in snake case ("Walking + Running Distance" gives
 #   walking_running_distance), and the sleep values those of its health metrics page. A name is
 #   listed once per catalog, and a value name once per type. Blood Pressure lists none, since the
-#   adapter writes it as its two types, and neither do Apple Stand Hour and Mindful Minutes, which
-#   the app sends as quantities for category types. A merge key (<<) copies the names of its anchor,
-#   which the parse then refuses as listed twice: list them on the type itself.
+#   adapter writes it as its two types. A merge key (<<) copies the names of its anchor: a type
+#   merged from an anchor with names lists its own.
 # - Names and descriptions live in web/src/locales/<language>/metrics.json, keyed by the type key.
 #
 # A key is what the API and the samples store: never change the key of a type or a value once
@@ -65,6 +64,7 @@ types:
     unit: count
     aggregation: discrete
     group: activity
+    hae: [apple_stand_hour]
     values:
       - {key: stood, identifier: HKCategoryValueAppleStandHourStood}
       - {key: idle, identifier: HKCategoryValueAppleStandHourIdle}
@@ -386,6 +386,7 @@ types:
     unit: count
     aggregation: discrete
     group: other
+    hae: [mindful_minutes]
     values: *not_applicable
   - {<<: *other_event, key: toothbrushing_event, identifier: HKCategoryTypeIdentifierToothbrushingEvent, hae: [toothbrushing]}
   - {<<: *other_event, key: handwashing_event, identifier: HKCategoryTypeIdentifierHandwashingEvent, hae: [handwashing]}

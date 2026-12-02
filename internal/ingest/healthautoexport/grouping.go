@@ -10,7 +10,7 @@ import (
 // ErrUnknownGrouping is the error of an automation-aggregation header that names no time grouping
 // of the app, which fails the import without retry (FR-7): storing points of the wrong length on the
 // summarized source would count them next to the raw samples of the same hours.
-var ErrUnknownGrouping = errors.New("the automation-aggregation of the request is not a time grouping that Verve reads")
+var ErrUnknownGrouping = errors.New("the time grouping of the automation is not one that Verve reads")
 
 // Grouping is the time grouping of the points of a request, from its automation-aggregation header
 // (FR-7). Its zero value is the grouping of an unsummarized request.
@@ -37,8 +37,8 @@ var groupings = map[string]Grouping{
 // ParseGrouping returns the grouping of a request whose automation-aggregation header is
 // aggregation, whatever its case: a grouping of the table of FR-7, or the grouping of an
 // unsummarized request for Default, which every workouts automation sends, and for a missing header.
-// It returns an error wrapping ErrUnknownGrouping, whose message names aggregation, for another
-// value.
+// It returns an error wrapping ErrUnknownGrouping, whose message names aggregation and tells what to
+// change in the automation, for another value.
 func ParseGrouping(aggregation string) (Grouping, error) {
 	name := strings.ToLower(aggregation)
 	if name == "" || name == "default" {
@@ -47,7 +47,7 @@ func ParseGrouping(aggregation string) (Grouping, error) {
 
 	g, ok := groupings[name]
 	if !ok {
-		return Grouping{}, fmt.Errorf("%w: %q", ErrUnknownGrouping, aggregation)
+		return Grouping{}, fmt.Errorf("%w: %q, set Time Grouping to hours in the automation", ErrUnknownGrouping, aggregation)
 	}
 
 	return g, nil
