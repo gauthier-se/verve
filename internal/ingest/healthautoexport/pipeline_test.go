@@ -9,6 +9,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/gauthier-se/verve/internal/aggregate"
+	"github.com/gauthier-se/verve/internal/ingest"
 	"github.com/gauthier-se/verve/internal/store"
 )
 
@@ -403,4 +405,77 @@ func TestPipeline_BloodGlucose_KeepsMealTimeInMetadata(t *testing.T) {
 	var metadata map[string]string
 	require.NoError(t, json.Unmarshal(samples[0].Metadata, &metadata))
 	require.Equal(t, map[string]string{"mealTime": "After Meal"}, metadata)
+}
+
+// importXML runs records through the pipeline in a running XML import of the user, as the import of
+// an export of the Health app stores them, and returns the import once the run is over.
+func (e *jobEnv) importXML(t *testing.T, records []ingest.Record) store.Import {
+	t.Helper()
+
+	ctx := t.Context()
+
+	imp, err := e.store.Imports().Create(ctx, store.NewImport{UserID: e.user.ID, Origin: store.OriginXML})
+	require.NoError(t, err)
+
+	_, err = e.store.Imports().SetStatus(ctx, e.user.ID, imp.ID, store.ImportRunning)
+	require.NoError(t, err)
+
+	require.NoError(t, e.hook.pipeline.Run(ctx, e.user.ID, imp.ID, func(yield func(ingest.Record, error) bool) {
+		for _, r := range records {
+			if !yield(r, nil) {
+				return
+			}
+		}
+	}))
+
+	return e.importOf(t, imp.ID)
+}
+
+// Given the steps of a day from an XML import of a watch and the summarized hourly step_count of the
+// same day from Health Auto Export, when the aggregates are recomputed, then the daily step
+// aggregate equals the Health Auto Export total, since the aggregated source wins each hour, and
+// each hour counts once.
+func TestPipeline_XMLStepsAndSummarizedSteps_CountTheDayOnce(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	e := newJobEnv(t)
+
+	_, err := e.store.Preferences().SetTimezone(ctx, e.user.ID, "Europe/Paris")
+	require.NoError(t, err)
+
+	watch := store.SourceInfo{Name: "Apple Watch", DeviceModel: "Watch", DeviceName: "Apple Watch"}
+	steps := func(position int64, start, end string, value float64) ingest.Record {
+		return ingest.Record{Position: position, Quantity: &ingest.QuantitySample{
+			Type: stepCount, Start: start, End: end, Value: value, Unit: "count", Source: watch,
+		}}
+	}
+
+	xml := e.importXML(t, []ingest.Record{
+		steps(0, "2026-11-30T10:02:11+01:00", "2026-11-30T10:09:43+01:00", 642),
+		steps(1, "2026-11-30T10:15:00+01:00", "2026-11-30T10:20:00+01:00", 120),
+		steps(2, "2026-11-30T11:05:00+01:00", "2026-11-30T11:30:00+01:00", 900),
+		steps(3, "2026-11-30T14:00:00+01:00", "2026-11-30T14:10:00+01:00", 300),
+	})
+	require.Equal(t, store.ImportCounters{Received: 4, Inserted: 4}, xml.Report.Total)
+
+	hae := e.pushMetrics(t, "Hours", `{"name": "step_count", "units": "count", "data": [
+	  {"date": "2026-11-30 10:00:00 +0100", "qty": 800, "source": "Apple Watch"},
+	  {"date": "2026-11-30 11:00:00 +0100", "qty": 950, "source": "Apple Watch"},
+	  {"date": "2026-11-30 14:00:00 +0100", "qty": 310, "source": "Apple Watch"},
+	  {"date": "2026-11-30 15:00:00 +0100", "qty": 50}]}`)
+	require.Equal(t, store.ImportCounters{Received: 4, Inserted: 4}, hae.Report.Total)
+
+	require.NoError(t, e.store.Aggregates().RecordAllDirty(ctx, e.user.ID))
+	require.NoError(t, aggregate.Recompute(ctx, e.store, e.user.ID))
+
+	mt, err := e.store.MetricTypes().GetByKey(ctx, "step_count")
+	require.NoError(t, err)
+
+	days, err := e.store.Aggregates().ListDaily(ctx, e.user.ID, mt.ID,
+		time.Date(2026, 11, 29, 0, 0, 0, 0, time.UTC), time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC))
+	require.NoError(t, err)
+	require.Len(t, days, 1)
+	require.Equal(t, time.Date(2026, 11, 29, 23, 0, 0, 0, time.UTC), days[0].Start, "the local day of Paris")
+	require.InDelta(t, 800+950+310+50, days[0].Sum, 1e-9, "the Health Auto Export total, not %v steps of the watch next to it", 642+120+900+300)
 }
