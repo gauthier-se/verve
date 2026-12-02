@@ -416,9 +416,9 @@ func corruptedZip(t *testing.T) []byte {
 }
 
 // Given a file that is not an export, a truncated document or a corrupted zip, when its job runs,
-// then the import fails at once, without retry, with the fixed message of its cause as its sample
-// error message, and the batches committed before stay.
-func TestXMLImportJob_FileThatFailsAsAWhole_FailsAtOnceAndKeepsTheCommittedBatches(t *testing.T) {
+// then the import fails at once, without retry, with the fixed message of its cause as its last
+// sample error message, and the records read before the failure stay, with their own messages.
+func TestXMLImportJob_FileThatFailsAsAWhole_FailsAtOnceAndKeepsTheRecordsBeforeIt(t *testing.T) {
 	t.Parallel()
 
 	xml := fixtureXML(t)
@@ -446,11 +446,17 @@ func TestXMLImportJob_FileThatFailsAsAWhole_FailsAtOnceAndKeepsTheCommittedBatch
 
 			got := e.importOf(t, imp.ID)
 			require.Equal(t, store.ImportFailed, got.Status)
-			require.Equal(t, []string{tt.message}, got.Report.Errors)
+			require.NotEmpty(t, got.Report.Errors)
+			require.Equal(t, tt.message, got.Report.Errors[len(got.Report.Errors)-1])
+
+			if !tt.committed {
+				require.Equal(t, []string{tt.message}, got.Report.Errors)
+			}
+
 			require.FileExists(t, filepath.Join(e.dir, imp.InboxFile), "the file of a failed import is kept")
 
 			if tt.committed {
-				require.Positive(t, got.Report.Total.Inserted, "the batches committed before stay")
+				require.Positive(t, got.Report.Total.Inserted, "the records read before the failure stay")
 			}
 
 			job := e.jobOf(t, queued.ID)

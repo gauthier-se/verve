@@ -871,6 +871,39 @@ func TestRun_ResumesFromTheStoredPosition(t *testing.T) {
 	require.Len(t, env.samples(t, "HKQuantityTypeIdentifierHeartRate"), 3, "heartRates(2) repeats two of the first samples")
 }
 
+// Given a payload that fails as a whole in the middle of a batch, such as at the first workout of
+// Health Auto Export version 1, then the pipeline commits the records read before the failure, and
+// returns it: they stay counted whatever the size of the batches.
+func TestRun_PayloadRejectedInTheMiddleOfABatch_CommitsTheRecordsBeforeIt(t *testing.T) {
+	t.Parallel()
+
+	env := newPipelineEnv(t)
+	imp := env.running(t, store.OriginHAE)
+	rejection := ingest.Reject("the payload is in export version 1", errSourceFailed)
+
+	seq := func(yield func(ingest.Record, error) bool) {
+		for r, err := range recordsOf(heartRates(5)...) {
+			if r.Position == 3 {
+				yield(ingest.Record{}, rejection)
+
+				return
+			}
+
+			if !yield(r, err) {
+				return
+			}
+		}
+	}
+
+	err := env.pipeline(func(cfg *ingest.Config) { cfg.BatchSize = 2 }).Run(t.Context(), env.user.ID, imp.ID, seq)
+	require.ErrorIs(t, err, rejection)
+
+	got := env.importOf(t, imp.ID)
+	require.Equal(t, int64(3), got.Position, "the record of the unfinished batch is committed")
+	require.Equal(t, store.ImportCounters{Received: 3, Inserted: 3}, got.Report.Total)
+	require.Len(t, env.samples(t, "HKQuantityTypeIdentifierHeartRate"), 3)
+}
+
 // Given a context cancelled between batches, then the pipeline stops at the next batch boundary,
 // and the committed data stays.
 func TestRun_StopsAtTheNextBatchBoundaryWhenCancelled(t *testing.T) {

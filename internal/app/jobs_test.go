@@ -20,6 +20,7 @@ import (
 	"github.com/gauthier-se/verve/internal/deletion"
 	"github.com/gauthier-se/verve/internal/ingest"
 	"github.com/gauthier-se/verve/internal/ingest/applexml"
+	"github.com/gauthier-se/verve/internal/ingest/healthautoexport"
 	"github.com/gauthier-se/verve/internal/ingest/native"
 	"github.com/gauthier-se/verve/internal/jobs"
 	"github.com/gauthier-se/verve/internal/store"
@@ -488,6 +489,40 @@ func TestJobs_ImportXMLWaitsForTheOtherImportsOfTheUser(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, store.ImportCounters{Received: 1, Inserted: 1}, got.Report.Total)
 	require.NoFileExists(t, filepath.Join(jt.inboxDir, xmlImp.InboxFile))
+}
+
+// Given a Health Auto Export push, then the server runs its import.hae job, which completes the
+// import and deletes its inbox file.
+func TestJobs_RunTheImportOfAHealthAutoExportPush(t *testing.T) {
+	t.Parallel()
+
+	jt := newJobsTest(t)
+	ctx := t.Context()
+	alice := jt.mustCreateUser(t, "alice", store.UserActive)
+
+	const name = "4c6e8a0b2d4f6a8c0e2b4d6f8a0c2e4f"
+
+	require.NoError(t, os.WriteFile(filepath.Join(jt.inboxDir, name),
+		[]byte(`{"data":{"stateOfMind":[{"kind":"daily_mood","valence":0.4}]}}`), 0o600))
+
+	imp, err := jt.store.Imports().Create(ctx, store.NewImport{UserID: alice.ID, Origin: store.OriginHAE, InboxFile: name})
+	require.NoError(t, err)
+
+	job, err := healthautoexport.Job(alice.ID, imp.ID)
+	require.NoError(t, err)
+
+	_, err = jt.store.Jobs().Enqueue(ctx, job)
+	require.NoError(t, err)
+
+	ran, err := jt.worker.Tick(ctx)
+	require.NoError(t, err)
+	require.True(t, ran)
+
+	got, err := jt.store.Imports().Get(ctx, alice.ID, imp.ID)
+	require.NoError(t, err)
+	require.Equal(t, store.ImportCompleted, got.Status)
+	require.Equal(t, store.ImportCounters{Received: 1, Unsupported: 1}, got.Report.Total)
+	require.NoFileExists(t, filepath.Join(jt.inboxDir, name))
 }
 
 // queueDeletion queues the data.delete job of scope for user, as the deletion endpoints do.

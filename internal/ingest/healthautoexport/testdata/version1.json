@@ -1,0 +1,44 @@
+{
+  "data": {
+    "stateOfMind": [
+      {
+        "id": "6E1B8C32-0D4F-4A70-9C23-8B0D2E4F6A81",
+        "start": "2026-11-29T18:00:00Z",
+        "end": "2026-11-29T18:00:00Z",
+        "kind": "daily_mood",
+        "labels": ["Peaceful"],
+        "associations": ["Weather"],
+        "valence": 0.5,
+        "valenceClassification": "Pleasant"
+      }
+    ],
+    "workouts": [
+      {
+        "name": "Outdoor Walk",
+        "start": "2026-11-29 12:00:00 +0100",
+        "end": "2026-11-29 12:41:00 +0100",
+        "totalEnergy": {"qty": 210, "units": "kcal"},
+        "activeEnergy": {"qty": 182, "units": "kcal"},
+        "distance": {"qty": 3.1, "units": "km"},
+        "heartRateData": [
+          {"date": "2026-11-29 12:00:00 +0100", "qty": 98, "units": "bpm"}
+        ],
+        "route": [
+          {"lat": 45.0001, "lon": 5.0001, "altitude": 170.2, "timestamp": "2026-11-29 12:00:00 +0100"}
+        ]
+      }
+    ],
+    "ecg": [
+      {
+        "start": "2026-11-29 20:00:00 +0100",
+        "end": "2026-11-29 20:00:30 +0100",
+        "classification": "Sinus Rhythm",
+        "averageHeartRate": 61,
+        "numberOfVoltageMeasurements": 0,
+        "voltageMeasurements": [],
+        "samplingFrequency": 512,
+        "source": "Apple Watch"
+      }
+    ]
+  }
+}

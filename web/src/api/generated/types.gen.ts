@@ -2732,6 +2732,54 @@ export type PushNativeResponses = {
 
 export type PushNativeResponse = PushNativeResponses[keyof PushNativeResponses];
 
+export type PushHealthAutoExportData = {
+    /**
+     * A payload of the JSON export format version 2 of Health Auto Export, `{"data": {...}}`. It is validated by the import, not by the request.
+     */
+    body: unknown;
+    path?: never;
+    query?: never;
+    url: '/api/v1/ingest/health-auto-export';
+};
+
+export type PushHealthAutoExportErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Request Entity Too Large
+     */
+    413: Problem;
+    /**
+     * Unsupported Media Type
+     */
+    415: Problem;
+    /**
+     * Internal Server Error
+     */
+    500: Problem;
+    /**
+     * Insufficient Storage
+     */
+    507: Problem;
+};
+
+export type PushHealthAutoExportError = PushHealthAutoExportErrors[keyof PushHealthAutoExportErrors];
+
+export type PushHealthAutoExportResponses = {
+    /**
+     * Accepted
+     */
+    202: Import;
+};
+
+export type PushHealthAutoExportResponse = PushHealthAutoExportResponses[keyof PushHealthAutoExportResponses];
+
 export type AcceptInvitationData = {
     body: AcceptInvitationInputBody;
     path?: never;

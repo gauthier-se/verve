@@ -1,0 +1,23 @@
+{
+  "data": {
+    "symptoms": [
+      {"name": "Headache", "severity": "Mild", "start": "2026-11-28 14:00:00 +0100", "end": "2026-11-28 16:30:00 +0100", "cycleStart": false, "userEntered": true, "source": "Health"}
+    ],
+    "cycleTracking": [
+      {"name": "Menstrual Flow", "value": "Medium", "start": "2026-11-27 00:00:00 +0100", "end": "2026-11-27 00:00:00 +0100", "isCycleStart": true}
+    ],
+    "heartRateNotifications": [
+      {
+        "heartNotification": "High Heart Rate",
+        "start": "2026-11-28 10:00:00 +0100",
+        "end": "2026-11-28 10:10:00 +0100",
+        "threshold": 120,
+        "source": {"name": "Apple Watch", "identifier": "com.apple.health.4E2D9A10-5B3C-4F6E-8A7D-1C2B3A4F5E6D"},
+        "heartRateData": [{"date": 1795856400, "qty": 124}, {"date": 1795856700, "qty": 127}]
+      }
+    ],
+    "futureSection": [
+      {"name": "A section that the help center does not list", "start": "2026-11-28 10:00:00 +0100"}
+    ]
+  }
+}

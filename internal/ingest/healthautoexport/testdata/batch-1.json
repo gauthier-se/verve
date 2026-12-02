@@ -1,0 +1,14 @@
+{
+  "data": {
+    "metrics": [
+      {
+        "name": "step_count",
+        "units": "count",
+        "data": [
+          {"date": "2026-11-30 10:00:00 +0100", "qty": 412, "source": "Apple Watch"},
+          {"date": "2026-11-30 11:00:00 +0100", "qty": 1033, "source": "Apple Watch"}
+        ]
+      }
+    ]
+  }
+}

@@ -5566,6 +5566,105 @@
         ]
       }
     },
+    "/api/v1/ingest/health-auto-export": {
+      "post": {
+        "description": "Stores a payload of the JSON export format version 2 of the Health Auto Export iOS app, which its REST API automations send, for processing, and answers 202 with its queued import, of origin `hae`. The client of the import holds the headers of the app, each left out when missing and cut to 128 characters: `automation-id`, `automation-name`, `automation-aggregation`, `automation-period` and `session-id`. It behaves as `POST /api/v1/ingest`: the request only checks the authentication, the media type and the size of the body, bounded by `VERVE_MAX_INGEST_BODY`, and the import validates the payload. A body that is not `application/json`, such as the CSV export format, answers 415 `unsupported_media_type` before it is read. A payload of export version 1 fails its import. Accepts a session or a token with the `ingest` scope.",
+        "operationId": "push-health-auto-export",
+        "requestBody": {
+          "content": {
+            "application/json": {}
+          },
+          "description": "A payload of the JSON export format version 2 of Health Auto Export, `{\"data\": {...}}`. It is validated by the import, not by the request.",
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Import"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "507": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Insufficient Storage"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": [
+              "ingest"
+            ]
+          }
+        ],
+        "summary": "Push data from Health Auto Export",
+        "tags": [
+          "Ingestion"
+        ]
+      }
+    },
     "/api/v1/invitations/accept": {
       "post": {
         "description": "Creates the account of the invitation with the password, marks the invitation used, opens the session and sets the session cookie. A used, expired or unknown invitation answers 410 `invitation_invalid`. A password that breaks the rules answers 422 with the code of the rule: `password_too_short`, `password_too_long` or `password_too_common`, and the invitation stays valid. A username or email that a user took since the invitation answers 409 `username_taken` or `email_taken`. It needs no authentication.",
