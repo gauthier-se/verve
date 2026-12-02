@@ -22,6 +22,7 @@ import (
 	"github.com/gauthier-se/verve/internal/jobs"
 	"github.com/gauthier-se/verve/internal/store"
 	"github.com/gauthier-se/verve/internal/store/sqlite"
+	"github.com/gauthier-se/verve/internal/workouts"
 	"github.com/gauthier-se/verve/internal/workouts/route"
 )
 
@@ -84,8 +85,8 @@ func (h *hookedPipeline) set(before func(ctx context.Context, index int) error) 
 }
 
 // jobEnv is a migrated store with the shipped catalog and a user, an inbox, and a worker that runs
-// the import.hae jobs through a pipeline, of batches of one record unless newJobEnvWithBatches sets
-// another size, all on one fake clock.
+// the import.hae jobs through a pipeline that flags duplicate workouts, of batches of one record
+// unless newJobEnvWithBatches sets another size, all on one fake clock.
 type jobEnv struct {
 	store  store.Store
 	clk    *clock.Fake
@@ -144,6 +145,7 @@ func newJobEnvWithBatches(t *testing.T, batchSize int) *jobEnv {
 		Catalog:    cat,
 		Activities: activities,
 		Codec:      route.NewCodec(enc, dec),
+		Duplicates: workouts.NewDetector(activities),
 		BatchSize:  batchSize,
 	})}
 

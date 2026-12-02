@@ -95,8 +95,8 @@
       {
         "id": "D04B6E28-9A1C-4E37-8F52-6C3B1A0E9D74",
         "name": "Swimming",
-        "start": "2026-11-30 18:00:00 +0100",
-        "end": "2026-11-30 18:40:00 +0100",
+        "start": "2026-11-28 18:00:00 +0100",
+        "end": "2026-11-28 18:40:00 +0100",
         "duration": 2400,
         "location": "Pool",
         "isIndoor": true,
@@ -109,17 +109,17 @@
         "totalSwimmingStrokeCount": {"qty": 1180, "units": "count"},
         "swimCadence": {"qty": 29, "units": "count/min"},
         "swimDistance": [
-          {"date": "2026-11-30 18:00:00 +0100", "qty": 50, "units": "m"}
+          {"date": "2026-11-28 18:00:00 +0100", "qty": 50, "units": "m"}
         ],
         "swimStroke": [
-          {"date": "2026-11-30 18:00:00 +0100", "qty": 38, "units": "count"}
+          {"date": "2026-11-28 18:00:00 +0100", "qty": 38, "units": "count"}
         ]
       },
       {
         "id": "0C5D9E21-7B3A-4D88-A1F6-93E2B4C7D510",
         "name": "Traditional Strength Training",
-        "start": "2026-12-01 17:00:00 +0100",
-        "end": "2026-12-01 17:52:00 +0100",
+        "start": "2026-11-29 17:00:00 +0100",
+        "end": "2026-11-29 17:52:00 +0100",
         "duration": 3120,
         "source": {"name": "Health Mate", "identifier": "com.withings.wiScaleNG"},
         "activeEnergyBurned": {"qty": 210, "units": "kcal"}
@@ -127,8 +127,8 @@
       {
         "id": "5F8A2B70-C3D1-4E96-A0B7-2D4E6F8A1C35",
         "name": "Kite Flying",
-        "start": "2026-12-01 11:00:00 +0100",
-        "end": "2026-12-01 11:45:00 +0100",
+        "start": "2026-11-29 11:00:00 +0100",
+        "end": "2026-11-29 11:45:00 +0100",
         "duration": 2700,
         "source": {"name": "Kites", "identifier": "com.example.kites"},
         "isIndoor": false
