@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime"
 	"net/http"
 	"strconv"
 	"syscall"
@@ -13,6 +14,7 @@ import (
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
 
 	"github.com/gauthier-se/verve/internal/auth"
+	"github.com/gauthier-se/verve/internal/ingest/healthautoexport"
 	"github.com/gauthier-se/verve/internal/ingest/native"
 	"github.com/gauthier-se/verve/internal/store"
 )
@@ -45,10 +47,13 @@ type pushOutput struct {
 	Body Import
 }
 
-// registerIngest registers POST /api/v1/ingest, which writes the body of a native push to
-// deps.Inbox, then creates its import and its job import.native in deps.Store, in one transaction,
-// with deps.Jobs.
+// registerIngest registers the push endpoints, which write the body of a push to deps.Inbox, then
+// create its import and its job in deps.Store, in one transaction, with deps.Jobs: POST
+// /api/v1/ingest for a native push, with the job import.native, and POST
+// /api/v1/ingest/health-auto-export for a push of Health Auto Export, with the job import.hae.
 func registerIngest(api huma.API, deps APIDeps) {
+	registerHealthAutoExportPush(api, deps)
+
 	huma.Register(api, huma.Operation{
 		OperationID: "push-native",
 		Method:      http.MethodPost,
@@ -85,7 +90,7 @@ func registerIngest(api huma.API, deps APIDeps) {
 			return nil, err
 		}
 
-		imp, err := acceptPush(ctx, deps, principal, in)
+		imp, err := acceptPush(ctx, deps, principal, in, pushSpec{origin: store.OriginNative, job: native.Job})
 		if err != nil {
 			return nil, err
 		}
@@ -94,9 +99,18 @@ func registerIngest(api huma.API, deps APIDeps) {
 	})
 }
 
-// acceptPush writes the body of the request of in to the inbox, then creates its import and its job,
-// and returns the import. A failure leaves no file.
-func acceptPush(ctx context.Context, deps APIDeps, principal auth.Principal, in *pushInput) (store.Import, error) {
+// pushSpec is what a push endpoint records of a request: the origin and the client of its import, and
+// the job that processes it.
+type pushSpec struct {
+	origin store.Origin
+	// client is the client metadata of the import, nil for a push whose job records it.
+	client map[string]string
+	job    func(userID, importID int64) (store.NewJob, error)
+}
+
+// acceptPush writes the body of the request of in to the inbox, then creates the import that p
+// describes and its job, and returns the import. A failure leaves no file.
+func acceptPush(ctx context.Context, deps APIDeps, principal auth.Principal, in *pushInput, p pushSpec) (store.Import, error) {
 	if in.request.ContentLength > deps.MaxIngestBody {
 		return store.Import{}, bodyTooLarge(deps.MaxIngestBody)
 	}
@@ -113,10 +127,11 @@ func acceptPush(ctx context.Context, deps APIDeps, principal auth.Principal, in 
 
 		imp, err = queueImport(ctx, tx, deps.Jobs, store.NewImport{
 			UserID:    principal.UserID,
-			Origin:    store.OriginNative,
+			Origin:    p.origin,
 			TokenID:   principal.TokenID,
+			Client:    p.client,
 			InboxFile: name,
-		}, func(importID int64) (store.NewJob, error) { return native.Job(principal.UserID, importID) })
+		}, func(importID int64) (store.NewJob, error) { return p.job(principal.UserID, importID) })
 
 		return err
 	})
@@ -127,6 +142,122 @@ func acceptPush(ctx context.Context, deps APIDeps, principal auth.Principal, in 
 	}
 
 	return imp, nil
+}
+
+// haeClientName is the name of the client of a Health Auto Export push.
+const haeClientName = "Health Auto Export"
+
+// maxHAEHeader is the number of characters of a header of the app that the client of an import
+// keeps (FR-3 of Health Auto Export endpoint).
+const maxHAEHeader = 128
+
+// haeClient returns the client of the import of a Health Auto Export push, from the headers of the
+// app in header: each field left out when its header is missing or empty, and cut to maxHAEHeader
+// characters.
+func haeClient(header http.Header) map[string]string {
+	client := map[string]string{"name": haeClientName}
+
+	for _, field := range []struct{ key, header string }{
+		{key: "automationId", header: "automation-id"},
+		{key: "automationName", header: "automation-name"},
+		{key: "aggregation", header: "automation-aggregation"},
+		{key: "period", header: "automation-period"},
+		{key: "sessionId", header: "session-id"},
+	} {
+		if value := header.Get(field.header); value != "" {
+			client[field.key] = truncate(value, maxHAEHeader)
+		}
+	}
+
+	return client
+}
+
+// truncate returns the first n characters of s, or s when it is not longer.
+func truncate(s string, n int) string {
+	count := 0
+
+	for i := range s {
+		if count == n {
+			return s[:i]
+		}
+
+		count++
+	}
+
+	return s
+}
+
+// isJSON reports whether contentType names application/json, whatever its case and its parameters.
+func isJSON(contentType string) bool {
+	mediaType, _, err := mime.ParseMediaType(contentType)
+
+	return err == nil && mediaType == "application/json"
+}
+
+// registerHealthAutoExportPush registers POST /api/v1/ingest/health-auto-export.
+func registerHealthAutoExportPush(api huma.API, deps APIDeps) {
+	huma.Register(api, huma.Operation{
+		OperationID: "push-health-auto-export",
+		Method:      http.MethodPost,
+		Path:        "/api/v1/ingest/health-auto-export",
+		Summary:     "Push data from Health Auto Export",
+		Description: "Stores a payload of the JSON export format version 2 of the Health Auto Export iOS app, " +
+			"which its REST API automations send, for processing, and answers 202 with its queued import, of " +
+			"origin `hae`. The client of the import holds the headers of the app, each left out when missing " +
+			"and cut to 128 characters: `automation-id`, `automation-name`, `automation-aggregation`, " +
+			"`automation-period` and `session-id`. It behaves as `POST /api/v1/ingest`: the " +
+			"request only checks the authentication, the media type and the size of the body, bounded by " +
+			"`VERVE_MAX_INGEST_BODY`, and the import validates the payload. A body that is not " +
+			"`application/json`, such as the CSV export format, answers 415 `unsupported_media_type` before it " +
+			"is read. A payload of export version 1 fails its import. Accepts a session or a token with the " +
+			"`ingest` scope.",
+		Tags:          []string{"Ingestion"},
+		Security:      scopeSecurity(store.ScopeIngest),
+		DefaultStatus: http.StatusAccepted,
+		Errors: []int{
+			http.StatusUnauthorized, http.StatusForbidden, http.StatusRequestEntityTooLarge,
+			http.StatusUnsupportedMediaType, http.StatusInsufficientStorage,
+		},
+		// Without a schema, so that Huma neither reads nor validates the body, which the operation streams.
+		RequestBody: &huma.RequestBody{
+			Description: "A payload of the JSON export format version 2 of Health Auto Export, `{\"data\": {...}}`. " +
+				"It is validated by the import, not by the request.",
+			Required: true,
+			Content:  map[string]*huma.MediaType{"application/json": {}},
+		},
+	}, func(ctx context.Context, in *pushInput) (*pushOutput, error) {
+		principal, err := requireScope(ctx, store.ScopeIngest)
+		if err != nil {
+			return nil, err
+		}
+
+		// Checked before the body is read, so that an automation set to CSV fails at once in the app.
+		if !isJSON(in.request.Header.Get("Content-Type")) {
+			return nil, &Problem{
+				Type:   "about:blank",
+				Title:  http.StatusText(http.StatusUnsupportedMediaType),
+				Status: http.StatusUnsupportedMediaType,
+				Detail: "the body must be application/json: set Export Format to JSON in the automation",
+				Code:   "unsupported_media_type",
+			}
+		}
+
+		tokenName, err := nameOfToken(ctx, deps.Store, principal)
+		if err != nil {
+			return nil, err
+		}
+
+		imp, err := acceptPush(ctx, deps, principal, in, pushSpec{
+			origin: store.OriginHAE,
+			client: haeClient(in.request.Header),
+			job:    healthautoexport.Job,
+		})
+		if err != nil {
+			return nil, err
+		}
+
+		return &pushOutput{Body: importOf(imp, tokenName)}, nil
+	})
 }
 
 // pushError returns the response of a push that failed with err: 413 for a body larger than

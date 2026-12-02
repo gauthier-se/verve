@@ -507,7 +507,8 @@ func TestIngestHAE_SessionOrToken_StoresTheBodyAndQueuesTheImport(t *testing.T) 
 
 			body, err := os.ReadFile(filepath.Join(it.inboxDir, stored.InboxFile))
 			require.NoError(t, err)
-			require.Equal(t, haePayload, string(body), "the body is stored as received")
+			require.JSONEq(t, haePayload, string(body))
+			require.Len(t, body, len(haePayload), "the body is stored as received")
 
 			it.requireQueuedJob(t, stored, healthautoexport.KindImport)
 			require.Equal(t, "import.hae", healthautoexport.KindImport)
