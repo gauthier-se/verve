@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { changePasswordMutationOptions } from "@/api/auth";
 import { errorMessage } from "@/api/errors";
 import { useAppForm } from "@/components/form/app-form";
+import { CurrentPasswordField } from "@/components/form/current-password-field";
 import { NewPasswordFields } from "@/components/form/new-password-fields";
 import { Button } from "@/components/ui/button";
 
@@ -59,22 +60,12 @@ export function PasswordForm() {
             {errorMessage(change.error, i18n)}
           </p>
         )}
-        <form.AppField
-          name="currentPassword"
-          validators={{
-            onChange: ({ value }) =>
-              value === "" ? t("account.password.currentRequired") : undefined,
-          }}
-        >
-          {(field) => (
-            <field.TextField
-              label={t("account.password.current")}
-              type="password"
-              autoComplete="current-password"
-              maxLength={128}
-            />
-          )}
-        </form.AppField>
+        <CurrentPasswordField
+          form={form}
+          fields={{ password: "currentPassword" }}
+          label={t("account.password.current")}
+          requiredMessage={t("account.password.currentRequired")}
+        />
         <NewPasswordFields
           form={form}
           fields={{ password: "password", confirmation: "confirmation" }}

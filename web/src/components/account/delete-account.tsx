@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { deleteAccountMutationOptions } from "@/api/auth";
 import { errorMessage } from "@/api/errors";
 import { useAppForm } from "@/components/form/app-form";
+import { CurrentPasswordField } from "@/components/form/current-password-field";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -97,22 +98,12 @@ function DeleteAccountForm() {
           {errorMessage(remove.error, i18n)}
         </p>
       )}
-      <form.AppField
-        name="password"
-        validators={{
-          onChange: ({ value }) =>
-            value === "" ? t("account.delete.passwordRequired") : undefined,
-        }}
-      >
-        {(field) => (
-          <field.TextField
-            label={t("account.delete.password")}
-            type="password"
-            autoComplete="current-password"
-            maxLength={128}
-          />
-        )}
-      </form.AppField>
+      <CurrentPasswordField
+        form={form}
+        fields={{ password: "password" }}
+        label={t("account.delete.password")}
+        requiredMessage={t("account.delete.passwordRequired")}
+      />
       <AlertDialogFooter>
         <AlertDialogCancel size="lg" className="min-h-11">
           {t("account.delete.cancel")}
