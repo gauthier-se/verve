@@ -207,14 +207,125 @@ func TestRecords_EcgMedicationsAndStateOfMind_AreUnsupportedUnderTheirIdentifier
 	require.Equal(t, []string{electrocardiogram, medicationDose, medicationDose, stateOfMind, stateOfMind}, identifiers)
 }
 
-// Given a payload with symptoms, cycleTracking and heartRateNotifications, and a section that the help
-// center does not list, when it is decoded, then it yields no records and no error: a later story
-// stores those sections.
-func TestRecords_SectionsStoredLaterAndUnknownSections_YieldNoRecords(t *testing.T) {
-	t.Parallel()
+// eventsOf returns the records of the events fixture, in the order of its items: the symptoms, the
+// cycle tracking items, then the heart rate notifications.
+func eventsOf(t *testing.T) []ingest.Record {
+	t.Helper()
 
 	_, records := readFixture(t, "events.json")
-	require.Empty(t, records)
+	require.Len(t, records, 17, "an item of a section that the help center does not list yields none")
+
+	return records
+}
+
+// Given symptoms, when they are decoded, then each is a category sample of the type of its name, of
+// the value of its severity, from start to end, on the source of its source, with HKMenstrualCycleStart
+// of value 1 when cycleStart is true, and on the unknown source when it has none.
+func TestRecords_Symptoms_AreCategorySamplesOfTheirSeverity(t *testing.T) {
+	t.Parallel()
+
+	records := eventsOf(t)
+
+	require.Equal(t, &ingest.CategorySample{
+		Type: "HKCategoryTypeIdentifierHeadache", Value: "HKCategoryValueSeverityMild",
+		Start: "2026-11-28T14:00:00+01:00", End: "2026-11-28T16:30:00+01:00",
+		Source: store.SourceInfo{Name: "Health"},
+	}, records[0].Category)
+
+	require.Equal(t, &ingest.CategorySample{
+		Type: "HKCategoryTypeIdentifierMenstrualFlow", Value: "HKCategoryValueVaginalBleedingHeavy",
+		Start: "2026-11-27T00:00:00+01:00", End: "2026-11-27T00:00:00+01:00",
+		Source: store.SourceInfo{Name: "Health"}, Metadata: json.RawMessage(`{"HKMenstrualCycleStart":"1"}`),
+	}, records[1].Category)
+
+	require.Equal(t, &ingest.CategorySample{
+		Type: "HKCategoryTypeIdentifierMoodChanges", Value: "HKCategoryValuePresencePresent",
+		Start: "2026-11-28T20:00:00+01:00", End: "2026-11-28T20:00:00+01:00",
+		Source: store.SourceInfo{Name: "Unknown (Health Auto Export)"},
+	}, records[2].Category)
+}
+
+// Given a cycle tracking item, when it is decoded, then it is a category sample of the type of its
+// name, of the value of its value, an empty value standing for the only value of its type, on the
+// source "Unknown (Health Auto Export)", with HKMenstrualCycleStart when isCycleStart is true.
+func TestRecords_CycleTracking_AreCategorySamplesOnTheUnknownSource(t *testing.T) {
+	t.Parallel()
+
+	records := eventsOf(t)
+	unknown := store.SourceInfo{Name: "Unknown (Health Auto Export)"}
+
+	require.Equal(t, &ingest.CategorySample{
+		Type: "HKCategoryTypeIdentifierMenstrualFlow", Value: "HKCategoryValueVaginalBleedingMedium",
+		Start: "2026-11-27T00:00:00+01:00", End: "2026-11-27T00:00:00+01:00",
+		Source: unknown, Metadata: json.RawMessage(`{"HKMenstrualCycleStart":"1"}`),
+	}, records[7].Category)
+
+	require.Equal(t, &ingest.CategorySample{
+		Type: "HKCategoryTypeIdentifierMenstrualFlow", Value: "HKCategoryValueVaginalBleedingLight",
+		Start: "2026-11-28T00:00:00+01:00", End: "2026-11-28T23:59:59+01:00", Source: unknown,
+	}, records[8].Category)
+
+	require.Equal(t, &ingest.CategorySample{
+		Type: "HKCategoryTypeIdentifierPregnancy", Value: "HKCategoryValueNotApplicable",
+		Start: "2026-11-20T00:00:00+01:00", End: "2026-11-29T00:00:00+01:00", Source: unknown,
+	}, records[9].Category, "an empty value is the only value of its type")
+
+	require.Equal(t, "HKCategoryValueOvulationTestResultLuteinizingHormoneSurge", records[10].Category.Value)
+}
+
+// Given a heart rate notification, when it is decoded, then it is a category sample of the event type
+// of its identifier, from start to end, on the source of its source object, with threshold in its
+// metadata when it has one, and its heartRateData is neither stored nor counted.
+func TestRecords_HeartRateNotifications_AreEventsWithoutTheirReadings(t *testing.T) {
+	t.Parallel()
+
+	records := eventsOf(t)
+
+	require.Equal(t, &ingest.CategorySample{
+		Type: "HKCategoryTypeIdentifierHighHeartRateEvent", Value: "HKCategoryValueNotApplicable",
+		Start: "2026-11-28T10:00:00+01:00", End: "2026-11-28T10:10:00+01:00",
+		Source:   store.SourceInfo{Name: "Apple Watch", BundleID: "com.apple.health.4E2D9A10-5B3C-4F6E-8A7D-1C2B3A4F5E6D"},
+		Metadata: json.RawMessage(`{"threshold":120}`),
+	}, records[13].Category)
+
+	require.Equal(t, &ingest.CategorySample{
+		Type: "HKCategoryTypeIdentifierLowHeartRateEvent", Value: "HKCategoryValueNotApplicable",
+		Start: "2026-11-28T03:00:00+01:00", End: "2026-11-28T03:05:00+01:00",
+		Source: store.SourceInfo{Name: "Apple Watch"},
+	}, records[14].Category)
+
+	require.Equal(t, "HKCategoryTypeIdentifierIrregularHeartRhythmEvent", records[15].Category.Type)
+
+	for _, r := range records {
+		require.Nil(t, r.Quantity, "heartRateData is not stored")
+	}
+}
+
+// Given a name or a notification identifier that the catalog does not list, then the item is
+// unsupported under the name as received, with a reason that names it. Given a value that the catalog
+// does not list for its type, such as an empty value of a type with several values, a date that is
+// not one of the app, or an item that is not an object, then it is invalid.
+func TestRecords_UnlistedNamesAndValues_AreUnsupportedOrInvalid(t *testing.T) {
+	t.Parallel()
+
+	records := eventsOf(t)
+
+	for i, name := range map[int]string{3: "Teleportation Sickness", 12: "Basal Moon Phase", 16: "future_heart_notification"} {
+		require.NotNil(t, records[i].Unsupported, name)
+		require.Equal(t, name, records[i].Unsupported.Identifier)
+		require.Contains(t, records[i].Unsupported.Reason, name)
+	}
+
+	for _, i := range []int{4, 5, 6, 11} {
+		require.NotNil(t, records[i].Invalid, "record %d", i)
+		require.Equal(t, ingest.SampleRecord, records[i].Invalid.Of)
+		require.NotEmpty(t, records[i].Invalid.Reason)
+	}
+
+	require.Equal(t, "HKCategoryTypeIdentifierHeadache", records[4].Invalid.Type)
+	require.Contains(t, records[4].Invalid.Reason, "Headache")
+	require.NotContains(t, records[4].Invalid.Reason, "Gigantic", "a reason never quotes a value")
+	require.Equal(t, "HKCategoryTypeIdentifierMenstrualFlow", records[11].Invalid.Type)
 }
 
 // Given a payload, when its records are read, then the position of each record is the byte offset

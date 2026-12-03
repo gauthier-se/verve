@@ -306,9 +306,9 @@ func TestImportJob_EcgMedicationsAndStateOfMind_CompletesWithThemUnsupported(t *
 }
 
 // Given a payload with symptoms, cycleTracking and heartRateNotifications, and a section that the
-// help center does not list, when its job runs, then the import completes without counting them,
-// and its inbox file is deleted.
-func TestImportJob_SectionsStoredLater_CompletesWithoutCountingThem(t *testing.T) {
+// help center does not list, when its job runs, then the import completes with the counters of the
+// three sections, and its inbox file is deleted.
+func TestImportJob_EventsSections_CompleteWithTheirCounters(t *testing.T) {
 	t.Parallel()
 
 	e := newJobEnv(t)
@@ -318,9 +318,7 @@ func TestImportJob_SectionsStoredLater_CompletesWithoutCountingThem(t *testing.T
 
 	got := e.importOf(t, imp.ID)
 	require.Equal(t, store.ImportCompleted, got.Status)
-	require.Zero(t, got.Report.Total)
-	require.Empty(t, got.Report.Types)
-	require.Empty(t, got.Report.Errors)
+	require.Equal(t, store.ImportCounters{Received: 17, Inserted: 10, Invalid: 4, Unsupported: 3}, got.Report.Total)
 	e.requireInboxFile(t, got, false)
 }
 

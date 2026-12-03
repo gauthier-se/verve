@@ -13,8 +13,10 @@
 #   supported data page of its help center, in snake case ("Walking + Running Distance" gives
 #   walking_running_distance), and the sleep values those of its health metrics page. A name is
 #   listed once per catalog, and a value name once per type. Blood Pressure lists none, since the
-#   adapter writes it as its two types. A merge key (<<) copies the names of its anchor: a type
-#   merged from an anchor with names lists its own.
+#   adapter writes it as its two types. The symptoms and cycle tracking types list the names of the
+#   help center (Headache, Menstrual Flow), the heart rate event types the identifiers of its
+#   notifications. A merge key (<<) copies the names of its anchor: a type merged from an anchor with
+#   names lists its own, or hae: [] when it has none.
 # - Names and descriptions live in web/src/locales/<language>/metrics.json, keyed by the type key.
 #
 # A key is what the API and the samples store: never change the key of a type or a value once
@@ -81,18 +83,20 @@ types:
   - &event
     key: high_heart_rate_event
     identifier: HKCategoryTypeIdentifierHighHeartRateEvent
+    hae: [high_heart_rate_notification]
     kind: category
     unit: count
     aggregation: discrete
     group: heart
     values: &not_applicable
       - {key: not_applicable, identifier: HKCategoryValueNotApplicable}
-  - {<<: *event, key: low_heart_rate_event, identifier: HKCategoryTypeIdentifierLowHeartRateEvent}
-  - {<<: *event, key: irregular_heart_rhythm_event, identifier: HKCategoryTypeIdentifierIrregularHeartRhythmEvent}
-  - {<<: *event, key: hypertension_event, identifier: HKCategoryTypeIdentifierHypertensionEvent}
+  - {<<: *event, key: low_heart_rate_event, identifier: HKCategoryTypeIdentifierLowHeartRateEvent, hae: [low_heart_rate_notification]}
+  - {<<: *event, key: irregular_heart_rhythm_event, identifier: HKCategoryTypeIdentifierIrregularHeartRhythmEvent, hae: [irregular_heart_rhythm_notification]}
+  - {<<: *event, key: hypertension_event, identifier: HKCategoryTypeIdentifierHypertensionEvent, hae: []}
   - <<: *event
     key: low_cardio_fitness_event
     identifier: HKCategoryTypeIdentifierLowCardioFitnessEvent
+    hae: []
     values:
       - {key: low_fitness, identifier: HKCategoryValueLowCardioFitnessEventLowFitness}
 
@@ -172,7 +176,7 @@ types:
   - {key: forced_expiratory_volume_1, identifier: HKQuantityTypeIdentifierForcedExpiratoryVolume1, kind: quantity, unit: L, aggregation: discrete, group: respiratory, hae: [forced_expiratory_volume_1]}
   - {key: peak_expiratory_flow_rate, identifier: HKQuantityTypeIdentifierPeakExpiratoryFlowRate, kind: quantity, unit: L/min, aggregation: discrete, group: respiratory, hae: [peak_expiratory_flow_rate]}
   - {key: inhaler_usage, identifier: HKQuantityTypeIdentifierInhalerUsage, kind: quantity, unit: count, aggregation: cumulative, group: respiratory, hae: [inhaler_usage]}
-  - {<<: *event, key: sleep_apnea_event, identifier: HKCategoryTypeIdentifierSleepApneaEvent, group: respiratory}
+  - {<<: *event, key: sleep_apnea_event, identifier: HKCategoryTypeIdentifierSleepApneaEvent, group: respiratory, hae: []}
 
   # Vitals
   - {key: body_temperature, identifier: HKQuantityTypeIdentifierBodyTemperature, kind: quantity, unit: degC, aggregation: discrete, group: vitals, hae: [body_temperature]}
@@ -234,141 +238,151 @@ types:
   - &cycle
     key: menstrual_flow
     identifier: HKCategoryTypeIdentifierMenstrualFlow
+    hae: [Menstrual Flow]
     kind: category
     unit: count
     aggregation: discrete
     group: cycle
     values: &vaginal_bleeding
-      - {key: unspecified, identifier: HKCategoryValueVaginalBleedingUnspecified}
-      - {key: light, identifier: HKCategoryValueVaginalBleedingLight}
-      - {key: medium, identifier: HKCategoryValueVaginalBleedingMedium}
-      - {key: heavy, identifier: HKCategoryValueVaginalBleedingHeavy}
-      - {key: none, identifier: HKCategoryValueVaginalBleedingNone}
-  - {<<: *cycle, key: intermenstrual_bleeding, identifier: HKCategoryTypeIdentifierIntermenstrualBleeding, values: *not_applicable}
-  - {<<: *cycle, key: infrequent_menstrual_cycles, identifier: HKCategoryTypeIdentifierInfrequentMenstrualCycles, values: *not_applicable}
-  - {<<: *cycle, key: irregular_menstrual_cycles, identifier: HKCategoryTypeIdentifierIrregularMenstrualCycles, values: *not_applicable}
-  - {<<: *cycle, key: persistent_intermenstrual_bleeding, identifier: HKCategoryTypeIdentifierPersistentIntermenstrualBleeding, values: *not_applicable}
-  - {<<: *cycle, key: prolonged_menstrual_periods, identifier: HKCategoryTypeIdentifierProlongedMenstrualPeriods, values: *not_applicable}
+      - {key: unspecified, identifier: HKCategoryValueVaginalBleedingUnspecified, hae: [Unspecified, Unspecified Flow]}
+      - {key: light, identifier: HKCategoryValueVaginalBleedingLight, hae: [Light]}
+      - {key: medium, identifier: HKCategoryValueVaginalBleedingMedium, hae: [Medium]}
+      - {key: heavy, identifier: HKCategoryValueVaginalBleedingHeavy, hae: [Heavy]}
+      - {key: none, identifier: HKCategoryValueVaginalBleedingNone, hae: [None, No Flow]}
+  - {<<: *cycle, key: intermenstrual_bleeding, identifier: HKCategoryTypeIdentifierIntermenstrualBleeding, values: *not_applicable, hae: [Intermenstrual Bleeding]}
+  - {<<: *cycle, key: infrequent_menstrual_cycles, identifier: HKCategoryTypeIdentifierInfrequentMenstrualCycles, values: *not_applicable, hae: [Infrequent Menstrual Cycle]}
+  - {<<: *cycle, key: irregular_menstrual_cycles, identifier: HKCategoryTypeIdentifierIrregularMenstrualCycles, values: *not_applicable, hae: [Irregular Menstrual Cycles]}
+  - {<<: *cycle, key: persistent_intermenstrual_bleeding, identifier: HKCategoryTypeIdentifierPersistentIntermenstrualBleeding, values: *not_applicable, hae: [Persistent Menstrual Bleeding]}
+  - {<<: *cycle, key: prolonged_menstrual_periods, identifier: HKCategoryTypeIdentifierProlongedMenstrualPeriods, values: *not_applicable, hae: [Prolonged Menstrual Period]}
   - <<: *cycle
     key: cervical_mucus_quality
     identifier: HKCategoryTypeIdentifierCervicalMucusQuality
+    hae: [Cervical Mucus Quality]
     values:
-      - {key: dry, identifier: HKCategoryValueCervicalMucusQualityDry}
-      - {key: sticky, identifier: HKCategoryValueCervicalMucusQualitySticky}
-      - {key: creamy, identifier: HKCategoryValueCervicalMucusQualityCreamy}
-      - {key: watery, identifier: HKCategoryValueCervicalMucusQualityWatery}
-      - {key: egg_white, identifier: HKCategoryValueCervicalMucusQualityEggWhite}
+      - {key: dry, identifier: HKCategoryValueCervicalMucusQualityDry, hae: [Dry]}
+      - {key: sticky, identifier: HKCategoryValueCervicalMucusQualitySticky, hae: [Sticky]}
+      - {key: creamy, identifier: HKCategoryValueCervicalMucusQualityCreamy, hae: [Creamy]}
+      - {key: watery, identifier: HKCategoryValueCervicalMucusQualityWatery, hae: [Watery]}
+      - {key: egg_white, identifier: HKCategoryValueCervicalMucusQualityEggWhite, hae: [Egg White]}
   - <<: *cycle
     key: ovulation_test_result
     identifier: HKCategoryTypeIdentifierOvulationTestResult
+    hae: [Ovulation Test Result]
     values:
-      - {key: negative, identifier: HKCategoryValueOvulationTestResultNegative}
-      - {key: luteinizing_hormone_surge, identifier: HKCategoryValueOvulationTestResultLuteinizingHormoneSurge}
-      - {key: indeterminate, identifier: HKCategoryValueOvulationTestResultIndeterminate}
-      - {key: estrogen_surge, identifier: HKCategoryValueOvulationTestResultEstrogenSurge}
+      - {key: negative, identifier: HKCategoryValueOvulationTestResultNegative, hae: [Negative/Low]}
+      - {key: luteinizing_hormone_surge, identifier: HKCategoryValueOvulationTestResultLuteinizingHormoneSurge, hae: [Positive/Peak]}
+      - {key: indeterminate, identifier: HKCategoryValueOvulationTestResultIndeterminate, hae: [Indeterminate]}
+      - {key: estrogen_surge, identifier: HKCategoryValueOvulationTestResultEstrogenSurge, hae: [High]}
   - <<: *cycle
     key: pregnancy_test_result
     identifier: HKCategoryTypeIdentifierPregnancyTestResult
+    hae: [Pregnancy Test Result]
     values:
-      - {key: positive, identifier: HKCategoryValuePregnancyTestResultPositive}
-      - {key: negative, identifier: HKCategoryValuePregnancyTestResultNegative}
-      - {key: indeterminate, identifier: HKCategoryValuePregnancyTestResultIndeterminate}
+      - {key: positive, identifier: HKCategoryValuePregnancyTestResultPositive, hae: [Positive]}
+      - {key: negative, identifier: HKCategoryValuePregnancyTestResultNegative, hae: [Negative]}
+      - {key: indeterminate, identifier: HKCategoryValuePregnancyTestResultIndeterminate, hae: [Inconclusive]}
   - <<: *cycle
     key: progesterone_test_result
     identifier: HKCategoryTypeIdentifierProgesteroneTestResult
+    hae: [Progesterone Test Result]
     values:
-      - {key: positive, identifier: HKCategoryValueProgesteroneTestResultPositive}
-      - {key: negative, identifier: HKCategoryValueProgesteroneTestResultNegative}
-      - {key: indeterminate, identifier: HKCategoryValueProgesteroneTestResultIndeterminate}
-  - {<<: *cycle, key: sexual_activity, identifier: HKCategoryTypeIdentifierSexualActivity, values: *not_applicable, hae: [sexual_activity]}
+      - {key: positive, identifier: HKCategoryValueProgesteroneTestResultPositive, hae: [Positive]}
+      - {key: negative, identifier: HKCategoryValueProgesteroneTestResultNegative, hae: [Negative]}
+      - {key: indeterminate, identifier: HKCategoryValueProgesteroneTestResultIndeterminate, hae: [Indeterminate]}
+  - {<<: *cycle, key: sexual_activity, identifier: HKCategoryTypeIdentifierSexualActivity, values: [{key: not_applicable, identifier: HKCategoryValueNotApplicable, hae: [Protected, Unprotected, Unspecified]}], hae: [sexual_activity, Sexual Activity]}
   - <<: *cycle
     key: contraceptive
     identifier: HKCategoryTypeIdentifierContraceptive
+    hae: [Contraceptive]
     values:
-      - {key: unspecified, identifier: HKCategoryValueContraceptiveUnspecified}
-      - {key: implant, identifier: HKCategoryValueContraceptiveImplant}
-      - {key: injection, identifier: HKCategoryValueContraceptiveInjection}
-      - {key: intrauterine_device, identifier: HKCategoryValueContraceptiveIntrauterineDevice}
-      - {key: intravaginal_ring, identifier: HKCategoryValueContraceptiveIntravaginalRing}
-      - {key: oral, identifier: HKCategoryValueContraceptiveOral}
-      - {key: patch, identifier: HKCategoryValueContraceptivePatch}
-  - {<<: *cycle, key: pregnancy, identifier: HKCategoryTypeIdentifierPregnancy, values: *not_applicable}
-  - {<<: *cycle, key: lactation, identifier: HKCategoryTypeIdentifierLactation, values: *not_applicable}
+      - {key: unspecified, identifier: HKCategoryValueContraceptiveUnspecified, hae: [Unspecified]}
+      - {key: implant, identifier: HKCategoryValueContraceptiveImplant, hae: [Implant]}
+      - {key: injection, identifier: HKCategoryValueContraceptiveInjection, hae: [Injection]}
+      - {key: intrauterine_device, identifier: HKCategoryValueContraceptiveIntrauterineDevice, hae: [Intrauterine Device]}
+      - {key: intravaginal_ring, identifier: HKCategoryValueContraceptiveIntravaginalRing, hae: [Intravaginal Ring]}
+      - {key: oral, identifier: HKCategoryValueContraceptiveOral, hae: [Oral]}
+      - {key: patch, identifier: HKCategoryValueContraceptivePatch, hae: [Patch]}
+  - {<<: *cycle, key: pregnancy, identifier: HKCategoryTypeIdentifierPregnancy, values: *not_applicable, hae: [Pregnancy]}
+  - {<<: *cycle, key: lactation, identifier: HKCategoryTypeIdentifierLactation, values: *not_applicable, hae: [Lactation]}
   - <<: *cycle
     key: menopausal_state
     identifier: HKCategoryTypeIdentifierMenopausalState
+    hae: []
     values:
       - {key: none, identifier: HKCategoryValueMenopausalStateNone}
       - {key: perimenopause, identifier: HKCategoryValueMenopausalStatePerimenopause}
       - {key: menopause, identifier: HKCategoryValueMenopausalStateMenopause}
-  - {<<: *cycle, key: bleeding_during_pregnancy, identifier: HKCategoryTypeIdentifierBleedingDuringPregnancy, values: *vaginal_bleeding}
-  - {<<: *cycle, key: bleeding_after_pregnancy, identifier: HKCategoryTypeIdentifierBleedingAfterPregnancy, values: *vaginal_bleeding}
-  - {<<: *cycle, key: bleeding_after_menopause, identifier: HKCategoryTypeIdentifierBleedingAfterMenopause, values: *vaginal_bleeding}
+  - {<<: *cycle, key: bleeding_during_pregnancy, identifier: HKCategoryTypeIdentifierBleedingDuringPregnancy, values: *vaginal_bleeding, hae: []}
+  - {<<: *cycle, key: bleeding_after_pregnancy, identifier: HKCategoryTypeIdentifierBleedingAfterPregnancy, values: *vaginal_bleeding, hae: []}
+  - {<<: *cycle, key: bleeding_after_menopause, identifier: HKCategoryTypeIdentifierBleedingAfterMenopause, values: *vaginal_bleeding, hae: []}
 
   # Symptoms
   - &symptom
     key: abdominal_cramps
     identifier: HKCategoryTypeIdentifierAbdominalCramps
+    hae: [Abdominal Cramps]
     kind: category
     unit: count
     aggregation: discrete
     group: symptoms
     values:
-      - {key: not_present, identifier: HKCategoryValueSeverityNotPresent}
-      - {key: mild, identifier: HKCategoryValueSeverityMild}
-      - {key: moderate, identifier: HKCategoryValueSeverityModerate}
-      - {key: severe, identifier: HKCategoryValueSeveritySevere}
-      - {key: unspecified, identifier: HKCategoryValueSeverityUnspecified}
-  - {<<: *symptom, key: acne, identifier: HKCategoryTypeIdentifierAcne}
-  - {<<: *symptom, key: bladder_incontinence, identifier: HKCategoryTypeIdentifierBladderIncontinence}
-  - {<<: *symptom, key: bloating, identifier: HKCategoryTypeIdentifierBloating}
-  - {<<: *symptom, key: breast_pain, identifier: HKCategoryTypeIdentifierBreastPain}
-  - {<<: *symptom, key: chest_tightness_or_pain, identifier: HKCategoryTypeIdentifierChestTightnessOrPain}
-  - {<<: *symptom, key: chills, identifier: HKCategoryTypeIdentifierChills}
-  - {<<: *symptom, key: constipation, identifier: HKCategoryTypeIdentifierConstipation}
-  - {<<: *symptom, key: coughing, identifier: HKCategoryTypeIdentifierCoughing}
-  - {<<: *symptom, key: diarrhea, identifier: HKCategoryTypeIdentifierDiarrhea}
-  - {<<: *symptom, key: dizziness, identifier: HKCategoryTypeIdentifierDizziness}
-  - {<<: *symptom, key: dry_skin, identifier: HKCategoryTypeIdentifierDrySkin}
-  - {<<: *symptom, key: fainting, identifier: HKCategoryTypeIdentifierFainting}
-  - {<<: *symptom, key: fatigue, identifier: HKCategoryTypeIdentifierFatigue}
-  - {<<: *symptom, key: fever, identifier: HKCategoryTypeIdentifierFever}
-  - {<<: *symptom, key: generalized_body_ache, identifier: HKCategoryTypeIdentifierGeneralizedBodyAche}
-  - {<<: *symptom, key: hair_loss, identifier: HKCategoryTypeIdentifierHairLoss}
-  - {<<: *symptom, key: headache, identifier: HKCategoryTypeIdentifierHeadache}
-  - {<<: *symptom, key: heartburn, identifier: HKCategoryTypeIdentifierHeartburn}
-  - {<<: *symptom, key: hot_flashes, identifier: HKCategoryTypeIdentifierHotFlashes}
-  - {<<: *symptom, key: loss_of_smell, identifier: HKCategoryTypeIdentifierLossOfSmell}
-  - {<<: *symptom, key: loss_of_taste, identifier: HKCategoryTypeIdentifierLossOfTaste}
-  - {<<: *symptom, key: lower_back_pain, identifier: HKCategoryTypeIdentifierLowerBackPain}
-  - {<<: *symptom, key: memory_lapse, identifier: HKCategoryTypeIdentifierMemoryLapse}
-  - {<<: *symptom, key: nausea, identifier: HKCategoryTypeIdentifierNausea}
-  - {<<: *symptom, key: night_sweats, identifier: HKCategoryTypeIdentifierNightSweats}
-  - {<<: *symptom, key: pelvic_pain, identifier: HKCategoryTypeIdentifierPelvicPain}
-  - {<<: *symptom, key: rapid_pounding_or_fluttering_heartbeat, identifier: HKCategoryTypeIdentifierRapidPoundingOrFlutteringHeartbeat}
-  - {<<: *symptom, key: runny_nose, identifier: HKCategoryTypeIdentifierRunnyNose}
-  - {<<: *symptom, key: shortness_of_breath, identifier: HKCategoryTypeIdentifierShortnessOfBreath}
-  - {<<: *symptom, key: sinus_congestion, identifier: HKCategoryTypeIdentifierSinusCongestion}
-  - {<<: *symptom, key: skipped_heartbeat, identifier: HKCategoryTypeIdentifierSkippedHeartbeat}
-  - {<<: *symptom, key: sore_throat, identifier: HKCategoryTypeIdentifierSoreThroat}
-  - {<<: *symptom, key: vaginal_dryness, identifier: HKCategoryTypeIdentifierVaginalDryness}
-  - {<<: *symptom, key: vomiting, identifier: HKCategoryTypeIdentifierVomiting}
-  - {<<: *symptom, key: wheezing, identifier: HKCategoryTypeIdentifierWheezing}
+      - {key: not_present, identifier: HKCategoryValueSeverityNotPresent, hae: [Not Present]}
+      - {key: mild, identifier: HKCategoryValueSeverityMild, hae: [Mild]}
+      - {key: moderate, identifier: HKCategoryValueSeverityModerate, hae: [Moderate]}
+      - {key: severe, identifier: HKCategoryValueSeveritySevere, hae: [Severe]}
+      - {key: unspecified, identifier: HKCategoryValueSeverityUnspecified, hae: [Unspecified]}
+  - {<<: *symptom, key: acne, identifier: HKCategoryTypeIdentifierAcne, hae: [Acne]}
+  - {<<: *symptom, key: bladder_incontinence, identifier: HKCategoryTypeIdentifierBladderIncontinence, hae: [Bladder Incontinence]}
+  - {<<: *symptom, key: bloating, identifier: HKCategoryTypeIdentifierBloating, hae: [Bloating]}
+  - {<<: *symptom, key: breast_pain, identifier: HKCategoryTypeIdentifierBreastPain, hae: [Breast Pain]}
+  - {<<: *symptom, key: chest_tightness_or_pain, identifier: HKCategoryTypeIdentifierChestTightnessOrPain, hae: [Chest Tightness or Pain]}
+  - {<<: *symptom, key: chills, identifier: HKCategoryTypeIdentifierChills, hae: [Chills]}
+  - {<<: *symptom, key: constipation, identifier: HKCategoryTypeIdentifierConstipation, hae: [Constipation]}
+  - {<<: *symptom, key: coughing, identifier: HKCategoryTypeIdentifierCoughing, hae: [Coughing]}
+  - {<<: *symptom, key: diarrhea, identifier: HKCategoryTypeIdentifierDiarrhea, hae: [Diarrhea]}
+  - {<<: *symptom, key: dizziness, identifier: HKCategoryTypeIdentifierDizziness, hae: [Dizziness]}
+  - {<<: *symptom, key: dry_skin, identifier: HKCategoryTypeIdentifierDrySkin, hae: [Dry Skin]}
+  - {<<: *symptom, key: fainting, identifier: HKCategoryTypeIdentifierFainting, hae: [Fainting]}
+  - {<<: *symptom, key: fatigue, identifier: HKCategoryTypeIdentifierFatigue, hae: [Fatigue]}
+  - {<<: *symptom, key: fever, identifier: HKCategoryTypeIdentifierFever, hae: [Fever]}
+  - {<<: *symptom, key: generalized_body_ache, identifier: HKCategoryTypeIdentifierGeneralizedBodyAche, hae: [Body Ache]}
+  - {<<: *symptom, key: hair_loss, identifier: HKCategoryTypeIdentifierHairLoss, hae: [Hair Loss]}
+  - {<<: *symptom, key: headache, identifier: HKCategoryTypeIdentifierHeadache, hae: [Headache]}
+  - {<<: *symptom, key: heartburn, identifier: HKCategoryTypeIdentifierHeartburn, hae: [Heartburn]}
+  - {<<: *symptom, key: hot_flashes, identifier: HKCategoryTypeIdentifierHotFlashes, hae: [Hot Flashes]}
+  - {<<: *symptom, key: loss_of_smell, identifier: HKCategoryTypeIdentifierLossOfSmell, hae: [Loss of Smell]}
+  - {<<: *symptom, key: loss_of_taste, identifier: HKCategoryTypeIdentifierLossOfTaste, hae: [Loss of Taste]}
+  - {<<: *symptom, key: lower_back_pain, identifier: HKCategoryTypeIdentifierLowerBackPain, hae: [Lower Back Pain]}
+  - {<<: *symptom, key: memory_lapse, identifier: HKCategoryTypeIdentifierMemoryLapse, hae: [Memory Lapse]}
+  - {<<: *symptom, key: nausea, identifier: HKCategoryTypeIdentifierNausea, hae: [Nausea]}
+  - {<<: *symptom, key: night_sweats, identifier: HKCategoryTypeIdentifierNightSweats, hae: [Night Sweats]}
+  - {<<: *symptom, key: pelvic_pain, identifier: HKCategoryTypeIdentifierPelvicPain, hae: [Pelvic Pain]}
+  - {<<: *symptom, key: rapid_pounding_or_fluttering_heartbeat, identifier: HKCategoryTypeIdentifierRapidPoundingOrFlutteringHeartbeat, hae: [Rapid Pounding or Fluttering Heartbeat]}
+  - {<<: *symptom, key: runny_nose, identifier: HKCategoryTypeIdentifierRunnyNose, hae: [Runny Nose]}
+  - {<<: *symptom, key: shortness_of_breath, identifier: HKCategoryTypeIdentifierShortnessOfBreath, hae: [Shortness of Breath]}
+  - {<<: *symptom, key: sinus_congestion, identifier: HKCategoryTypeIdentifierSinusCongestion, hae: [Sinus Congestion]}
+  - {<<: *symptom, key: skipped_heartbeat, identifier: HKCategoryTypeIdentifierSkippedHeartbeat, hae: [Skipped Heartbeat]}
+  - {<<: *symptom, key: sore_throat, identifier: HKCategoryTypeIdentifierSoreThroat, hae: [Sore Throat]}
+  - {<<: *symptom, key: vaginal_dryness, identifier: HKCategoryTypeIdentifierVaginalDryness, hae: [Vaginal Dryness]}
+  - {<<: *symptom, key: vomiting, identifier: HKCategoryTypeIdentifierVomiting, hae: [Vomiting]}
+  - {<<: *symptom, key: wheezing, identifier: HKCategoryTypeIdentifierWheezing, hae: [Wheezing]}
   - <<: *symptom
     key: appetite_changes
     identifier: HKCategoryTypeIdentifierAppetiteChanges
+    hae: [Appetite Changes]
     values:
-      - {key: unspecified, identifier: HKCategoryValueAppetiteChangesUnspecified}
-      - {key: no_change, identifier: HKCategoryValueAppetiteChangesNoChange}
-      - {key: decreased, identifier: HKCategoryValueAppetiteChangesDecreased}
-      - {key: increased, identifier: HKCategoryValueAppetiteChangesIncreased}
+      - {key: unspecified, identifier: HKCategoryValueAppetiteChangesUnspecified, hae: [Unspecified]}
+      - {key: no_change, identifier: HKCategoryValueAppetiteChangesNoChange, hae: [No Change]}
+      - {key: decreased, identifier: HKCategoryValueAppetiteChangesDecreased, hae: [Decreased]}
+      - {key: increased, identifier: HKCategoryValueAppetiteChangesIncreased, hae: [Increased]}
   - <<: *symptom
     key: mood_changes
     identifier: HKCategoryTypeIdentifierMoodChanges
+    hae: [Mood Changes]
     values: &presence
-      - {key: present, identifier: HKCategoryValuePresencePresent}
-      - {key: not_present, identifier: HKCategoryValuePresenceNotPresent}
-  - {<<: *symptom, key: sleep_changes, identifier: HKCategoryTypeIdentifierSleepChanges, values: *presence}
+      - {key: present, identifier: HKCategoryValuePresencePresent, hae: [Present]}
+      - {key: not_present, identifier: HKCategoryValuePresenceNotPresent, hae: [Not Present]}
+  - {<<: *symptom, key: sleep_changes, identifier: HKCategoryTypeIdentifierSleepChanges, values: *presence, hae: [Sleep Changes]}
 
   # Other
   - {key: blood_alcohol_content, identifier: HKQuantityTypeIdentifierBloodAlcoholContent, kind: quantity, unit: fraction, aggregation: discrete, group: other, hae: [blood_alcohol_content]}

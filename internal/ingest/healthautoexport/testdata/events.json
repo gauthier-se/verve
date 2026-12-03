@@ -1,19 +1,49 @@
 {
   "data": {
     "symptoms": [
-      {"name": "Headache", "severity": "Mild", "start": "2026-11-28 14:00:00 +0100", "end": "2026-11-28 16:30:00 +0100", "cycleStart": false, "userEntered": true, "source": "Health"}
+      {"name": "Headache", "severity": "Mild", "start": "2026-11-28 14:00:00 +0100", "end": "2026-11-28 16:30:00 +0100", "cycleStart": false, "userEntered": true, "source": "Health"},
+      {"name": "Menstrual Flow", "severity": "Heavy", "start": "2026-11-27 00:00:00 +0100", "end": "2026-11-27 00:00:00 +0100", "cycleStart": true, "userEntered": true, "source": "Health"},
+      {"name": "Mood Changes", "severity": "Present", "start": "2026-11-28 20:00:00 +0100", "end": "2026-11-28 20:00:00 +0100", "cycleStart": false, "userEntered": true},
+      {"name": "Teleportation Sickness", "severity": "Mild", "start": "2026-11-28 21:00:00 +0100", "end": "2026-11-28 21:00:00 +0100", "source": "Health"},
+      {"name": "Headache", "severity": "Gigantic", "start": "2026-11-28 22:00:00 +0100", "end": "2026-11-28 22:00:00 +0100", "source": "Health"},
+      {"name": "Headache", "severity": "Mild", "start": "yesterday", "end": "2026-11-28 22:00:00 +0100", "source": "Health"},
+      "not an object"
     ],
     "cycleTracking": [
-      {"name": "Menstrual Flow", "value": "Medium", "start": "2026-11-27 00:00:00 +0100", "end": "2026-11-27 00:00:00 +0100", "isCycleStart": true}
+      {"name": "Menstrual Flow", "value": "Medium", "start": "2026-11-27 00:00:00 +0100", "end": "2026-11-27 00:00:00 +0100", "isCycleStart": true},
+      {"name": "Menstrual Flow", "value": "Light", "start": "2026-11-28 00:00:00 +0100", "end": "2026-11-28 23:59:59 +0100"},
+      {"name": "Pregnancy", "value": "", "start": "2026-11-20 00:00:00 +0100", "end": "2026-11-29 00:00:00 +0100"},
+      {"name": "Ovulation Test Result", "value": "Positive/Peak", "start": "2026-11-15 08:00:00 +0100", "end": "2026-11-15 08:00:00 +0100"},
+      {"name": "Menstrual Flow", "value": "", "start": "2026-11-29 00:00:00 +0100", "end": "2026-11-29 00:00:00 +0100"},
+      {"name": "Basal Moon Phase", "value": "Full", "start": "2026-11-29 00:00:00 +0100", "end": "2026-11-29 00:00:00 +0100"}
     ],
     "heartRateNotifications": [
       {
-        "heartNotification": "High Heart Rate",
+        "heartNotification": "high_heart_rate_notification",
         "start": "2026-11-28 10:00:00 +0100",
         "end": "2026-11-28 10:10:00 +0100",
         "threshold": 120,
         "source": {"name": "Apple Watch", "identifier": "com.apple.health.4E2D9A10-5B3C-4F6E-8A7D-1C2B3A4F5E6D"},
         "heartRateData": [{"date": 1795856400, "qty": 124}, {"date": 1795856700, "qty": 127}]
+      },
+      {
+        "heartNotification": "low_heart_rate_notification",
+        "start": "2026-11-28 03:00:00 +0100",
+        "end": "2026-11-28 03:05:00 +0100",
+        "source": {"name": "Apple Watch"},
+        "heartRateData": []
+      },
+      {
+        "heartNotification": "irregular_heart_rhythm_notification",
+        "start": "2026-11-28 04:00:00 +0100",
+        "end": "2026-11-28 04:05:00 +0100",
+        "source": {"name": "Apple Watch"}
+      },
+      {
+        "heartNotification": "future_heart_notification",
+        "start": "2026-11-28 05:00:00 +0100",
+        "end": "2026-11-28 05:05:00 +0100",
+        "source": {"name": "Apple Watch"}
       }
     ],
     "futureSection": [
