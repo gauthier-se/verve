@@ -1,6 +1,7 @@
 package catalog_test
 
 import (
+	"maps"
 	"regexp"
 	"strings"
 	"testing"
@@ -811,4 +812,168 @@ func TestShipped_EntriesFollowTheRules(t *testing.T) {
 
 	require.Positive(t, kinds[catalog.KindQuantity])
 	require.Positive(t, kinds[catalog.KindCategory])
+}
+
+// haeSymptoms are the symptoms of the supported data page of the help center of Health Auto Export,
+// as the page names them, with the key of the type of the catalog that each one is.
+var haeSymptoms = map[string]string{
+	"Abdominal Cramps":                       "abdominal_cramps",
+	"Bloating":                               "bloating",
+	"Constipation":                           "constipation",
+	"Diarrhea":                               "diarrhea",
+	"Heartburn":                              "heartburn",
+	"Nausea":                                 "nausea",
+	"Vomiting":                               "vomiting",
+	"Appetite Changes":                       "appetite_changes",
+	"Chills":                                 "chills",
+	"Dizziness":                              "dizziness",
+	"Fainting":                               "fainting",
+	"Fatigue":                                "fatigue",
+	"Fever":                                  "fever",
+	"Body Ache":                              "generalized_body_ache",
+	"Hot Flashes":                            "hot_flashes",
+	"Chest Tightness or Pain":                "chest_tightness_or_pain",
+	"Coughing":                               "coughing",
+	"Rapid Pounding or Fluttering Heartbeat": "rapid_pounding_or_fluttering_heartbeat",
+	"Shortness of Breath":                    "shortness_of_breath",
+	"Skipped Heartbeat":                      "skipped_heartbeat",
+	"Wheezing":                               "wheezing",
+	"Lower Back Pain":                        "lower_back_pain",
+	"Headache":                               "headache",
+	"Memory Lapse":                           "memory_lapse",
+	"Mood Changes":                           "mood_changes",
+	"Loss of Smell":                          "loss_of_smell",
+	"Loss of Taste":                          "loss_of_taste",
+	"Runny Nose":                             "runny_nose",
+	"Sore Throat":                            "sore_throat",
+	"Sinus Congestion":                       "sinus_congestion",
+	"Breast Pain":                            "breast_pain",
+	"Menstrual Flow":                         "menstrual_flow",
+	"Pelvic Pain":                            "pelvic_pain",
+	"Vaginal Dryness":                        "vaginal_dryness",
+	"Acne":                                   "acne",
+	"Dry Skin":                               "dry_skin",
+	"Hair Loss":                              "hair_loss",
+	"Night Sweats":                           "night_sweats",
+	"Sleep Changes":                          "sleep_changes",
+	"Bladder Incontinence":                   "bladder_incontinence",
+}
+
+// haeCycleTracking are the cycle tracking types of the same page, with the key of their type.
+var haeCycleTracking = map[string]string{
+	"Cervical Mucus Quality":        "cervical_mucus_quality",
+	"Contraceptive":                 "contraceptive",
+	"Infrequent Menstrual Cycle":    "infrequent_menstrual_cycles",
+	"Intermenstrual Bleeding":       "intermenstrual_bleeding",
+	"Irregular Menstrual Cycles":    "irregular_menstrual_cycles",
+	"Lactation":                     "lactation",
+	"Menstrual Flow":                "menstrual_flow",
+	"Ovulation Test Result":         "ovulation_test_result",
+	"Persistent Menstrual Bleeding": "persistent_intermenstrual_bleeding",
+	"Pregnancy":                     "pregnancy",
+	"Pregnancy Test Result":         "pregnancy_test_result",
+	"Progesterone Test Result":      "progesterone_test_result",
+	"Prolonged Menstrual Period":    "prolonged_menstrual_periods",
+	"Sexual Activity":               "sexual_activity",
+}
+
+// Given the shipped catalog, then every symptom and cycle tracking type of the help center lists its
+// name under hae, and the heart rate event types list the notification identifiers: the one of the
+// help center, and the two of its pattern.
+func TestShipped_SymptomCycleAndHeartNotificationNames_MapToTheirTypes(t *testing.T) {
+	t.Parallel()
+
+	c := shipped(t)
+
+	names := make(map[string]string, len(haeSymptoms)+len(haeCycleTracking)+3)
+	maps.Copy(names, haeSymptoms)
+	maps.Copy(names, haeCycleTracking)
+	names["high_heart_rate_notification"] = "high_heart_rate_event"
+	names["low_heart_rate_notification"] = "low_heart_rate_event"
+	names["irregular_heart_rhythm_notification"] = "irregular_heart_rhythm_event"
+
+	for name, key := range names {
+		typ, ok := c.ByHAEName(name)
+
+		require.True(t, ok, "%s is not listed", name)
+		require.Equal(t, key, typ.Key, name)
+	}
+
+	for _, typ := range c.Types() {
+		if typ.Group == catalog.GroupSymptoms {
+			require.NotEmpty(t, typ.HAE, "symptom %s lists no hae name", typ.Key)
+		}
+	}
+}
+
+// Given the shipped catalog, then every value of a symptom lists the names of the help center, and
+// so does every value of a cycle tracking type that has several.
+func TestShipped_SymptomAndCycleValues_HaveHAENames(t *testing.T) {
+	t.Parallel()
+
+	for _, typ := range shipped(t).Types() {
+		listed := len(typ.HAE) > 0 && (typ.Group == catalog.GroupSymptoms || typ.Group == catalog.GroupCycle)
+		if !listed || (len(typ.Values) == 1 && typ.Group == catalog.GroupCycle) {
+			continue
+		}
+
+		for _, v := range typ.Values {
+			require.NotEmpty(t, v.HAE, "value %s of %s has no hae name", v.Key, typ.Key)
+		}
+	}
+}
+
+// Given the shipped catalog, then the values of the help center map to the values of their type.
+func TestShipped_SymptomAndCycleValueNames_MapToTheirValues(t *testing.T) {
+	t.Parallel()
+
+	c := shipped(t)
+
+	tests := []struct {
+		typ    string
+		values map[string]string
+	}{
+		{"Headache", map[string]string{
+			"Not Present": "not_present", "Mild": "mild", "Moderate": "moderate", "Severe": "severe", "Unspecified": "unspecified",
+		}},
+		{"Mood Changes", map[string]string{"Present": "present", "Not Present": "not_present"}},
+		{"Appetite Changes", map[string]string{
+			"Unspecified": "unspecified", "No Change": "no_change", "Decreased": "decreased", "Increased": "increased",
+		}},
+		{"Menstrual Flow", map[string]string{
+			"None": "none", "No Flow": "none", "Unspecified": "unspecified", "Unspecified Flow": "unspecified",
+			"Light": "light", "Medium": "medium", "Heavy": "heavy",
+		}},
+		{"Cervical Mucus Quality", map[string]string{
+			"Dry": "dry", "Sticky": "sticky", "Creamy": "creamy", "Watery": "watery", "Egg White": "egg_white",
+		}},
+		{"Ovulation Test Result", map[string]string{
+			"Positive/Peak": "luteinizing_hormone_surge", "High": "estrogen_surge",
+			"Negative/Low": "negative", "Indeterminate": "indeterminate",
+		}},
+		{"Progesterone Test Result", map[string]string{
+			"Positive": "positive", "Negative": "negative", "Indeterminate": "indeterminate",
+		}},
+		{"Pregnancy Test Result", map[string]string{
+			"Positive": "positive", "Negative": "negative", "Inconclusive": "indeterminate",
+		}},
+		{"Contraceptive", map[string]string{
+			"Unspecified": "unspecified", "Implant": "implant", "Injection": "injection",
+			"Intrauterine Device": "intrauterine_device", "Intravaginal Ring": "intravaginal_ring",
+			"Oral": "oral", "Patch": "patch",
+		}},
+		{"Sexual Activity", map[string]string{"Protected": "not_applicable", "Unprotected": "not_applicable", "Unspecified": "not_applicable"}},
+	}
+
+	for _, tt := range tests {
+		typ, ok := c.ByHAEName(tt.typ)
+		require.True(t, ok, tt.typ)
+
+		for name, key := range tt.values {
+			value, ok := typ.ValueByHAEName(name)
+
+			require.True(t, ok, "%s: %s is not listed", tt.typ, name)
+			require.Equal(t, key, value.Key, "%s: %s", tt.typ, name)
+		}
+	}
 }
