@@ -219,7 +219,8 @@ describe("imports table", () => {
         name: "3 requêtes de Hourly sync",
       }),
     ).toBeInTheDocument();
-    const [group] = await findImportRows();
+    const table = await screen.findByRole("table", { name: "Importations" });
+    const group = within(table).getAllByRole("row")[1];
     expect(group && cellTexts(group)[1]).toBe("Hourly sync3 requêtes");
     await i18n.changeLanguage("en");
   });
