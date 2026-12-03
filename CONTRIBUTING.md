@@ -14,7 +14,7 @@ Every pull request runs these required checks:
 
 | Check | What it verifies | Run it locally |
 |---|---|---|
-| `go` | golangci-lint (linters and formatting), tests with the race detector, total coverage of at least 80 percent outside `cmd/` and generated code, govulncheck | `task go:lint`, `task test:coverage`, `task vuln` |
+| `go` | Passes when its two jobs pass, which run at once: `go-checks` runs golangci-lint (linters and formatting), the tests with a total coverage of at least 80 percent outside `cmd/` and generated code, and govulncheck; `go-race` runs every test with the race detector, where the property tests draw 10 cases instead of 100 | `task go:lint`, `task test:coverage`, `task vuln`, `task go:test` |
 | `generated` | Generated code up to date: sqlc queries, OpenAPI spec (`web/openapi.json`), TypeScript API client (`web/src/api/generated`), translation files and types | `task generate`, then no change in `git status` |
 | `web` | Dependencies install from the lockfile without changes, ESLint, Prettier format check, TypeScript type check, translation check (files up to date with the keys in code, no hardcoded user-facing text), Vitest tests with coverage, production build | `task web:lint`, `pnpm coverage` in `web/`, `task web:build` |
 | `e2e` | Playwright smoke tests and end-to-end tests, such as the setup wizard and the upload of a synthetic export written by `tools/synthexport`, in Chromium and WebKit against the production binary. On failure, the HTML report is uploaded as the `playwright-report` artifact | `task e2e` |
@@ -22,11 +22,11 @@ Every pull request runs these required checks:
 | `docker` | `compose.yaml` is valid, the image builds for `linux/amd64` and `linux/arm64` without pushing, and the amd64 image passes the smoke test. Layers are restored from the GitHub Actions cache | `docker compose config --quiet`, `docker buildx build --platform linux/amd64 --load --tag verve:smoke .`, then `scripts/docker-smoke.sh verve:smoke` |
 | `pr-title` | The pull request title follows the commit message format below | |
 
-A pull request that only changes documentation, files under `docs/` and Markdown files at the root, skips `go`, `generated`, `web`, `e2e`, `import-check` and `docker`: the `changes` job finds it, and GitHub reports a skipped job as passed to a required check. `docs/features/ingestion-pipeline.md` counts as code, since a test decodes its example payload: a test that reads another file under `docs/` must add it to the `changes` job. When `changes` fails, every job runs. A push to `main` always runs every job.
+A pull request that only changes documentation, files under `docs/` and Markdown files at the root, skips `go-checks`, `go-race`, `go`, `generated`, `web`, `e2e`, `import-check` and `docker`: the `changes` job finds it, and GitHub reports a skipped job as passed to a required check. `docs/features/ingestion-pipeline.md` counts as code, since a test decodes its example payload: a test that reads another file under `docs/` must add it to the `changes` job. When `changes` fails, every job runs. A push to `main` always runs every job.
 
 On a push to `main`, once `docker` has passed, the `docker-publish` job pushes the multi-arch image to `ghcr.io/gauthier-se/verve` with the tags `edge` and `sha-<7 chars>`, and attaches a build provenance attestation. Pull requests never run this job, and it is the only job of the CI workflow with write permissions.
 
-The `go` job writes a per-package coverage table to the run summary (`task test:coverage-summary` locally). The `web` job writes the Vitest coverage summary to the run summary, without a threshold for now (`web/coverage/coverage-summary.txt` after `pnpm coverage` locally), and the translation coverage per language (`pnpm i18n:status` in `web/`).
+The `go-checks` job writes a per-package coverage table to the run summary (`task test:coverage-summary` locally). The `web` job writes the Vitest coverage summary to the run summary, without a threshold for now (`web/coverage/coverage-summary.txt` after `pnpm coverage` locally), and the translation coverage per language (`pnpm i18n:status` in `web/`).
 
 CodeQL analyzes the Go and JavaScript/TypeScript code on every pull request that is not documentation only, on every push to `main` and weekly, and reports alerts in the repository Security tab.
 

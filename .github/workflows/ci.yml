@@ -51,8 +51,10 @@ jobs:
           fi
           echo "code=$code" >> "$GITHUB_OUTPUT"
 
-  go:
-    name: go
+  # Lint, the tests with coverage and govulncheck, while go-race runs the tests with the race
+  # detector: both at once, gathered by the go job.
+  go-checks:
+    name: go-checks
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
@@ -86,9 +88,10 @@ jobs:
         with:
           version: v2.15.0
 
-      # -count=1: the build cache also holds test results, and a cached pass would skip the tests of
-      # every package unchanged since main saved it, so that the property tests would stop drawing
-      # new cases and the race detector would stop running them.
+      # Without the race detector, so that the property tests draw all their cases quickly.
+      # -count=1: the build cache also holds test results, and a cached pass would skip the tests
+      # of every package unchanged since main saved it, so that the property tests would stop
+      # drawing new cases.
       - name: Test with coverage floor
         env:
           GOFLAGS: -count=1
@@ -114,6 +117,66 @@ jobs:
             ~/.cache/go-build
             ~/go/pkg/mod
           key: ${{ steps.go-cache.outputs.cache-primary-key }}
+
+  # Every Go test with the race detector. The property tests draw 10 cases instead of 100: the race
+  # detector makes each case several times slower, and go-checks draws all of them.
+  go-race:
+    name: go-race
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        id: setup-go
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      # A cache of its own for each job, saved by main: see the go-checks job.
+      - name: Restore the Go build cache
+        id: go-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-build-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('go.sum') }}
+          restore-keys: go-build-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.setup-go.outputs.go-version }}-
+
+      # -count=1, for the reason given in go-checks.
+      - name: Test with the race detector
+        env:
+          GOFLAGS: -count=1
+          RAPID_CHECKS: "10"
+        run: go tool task go:test
+
+      - name: Save the Go build cache
+        if: ${{ github.event_name == 'push' && steps.go-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: ${{ steps.go-cache.outputs.cache-primary-key }}
+
+  # The required check of the Go jobs: it passes when go-checks and go-race pass, so that the
+  # branch protection of main does not change with the jobs it gathers. Like them, it is skipped,
+  # and so passes, on a documentation-only pull request.
+  go:
+    name: go
+    needs: [changes, go-checks, go-race]
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the results of go-checks and go-race
+        env:
+          CHECKS: ${{ needs.go-checks.result }}
+          RACE: ${{ needs.go-race.result }}
+        run: |
+          echo "go-checks: $CHECKS, go-race: $RACE"
+          [ "$CHECKS" = success ] && [ "$RACE" = success ]
 
   web:
     name: web
@@ -196,7 +259,7 @@ jobs:
           go-version-file: go.mod
           cache: false
 
-      # A cache of its own for each job, saved by main: see the go job.
+      # A cache of its own for each job, saved by main: see the go-checks job.
       - name: Restore the Go build cache
         id: go-cache
         uses: actions/cache/restore@v6
@@ -257,7 +320,7 @@ jobs:
           go-version-file: go.mod
           cache: false
 
-      # A cache of its own for each job, saved by main: see the go job.
+      # A cache of its own for each job, saved by main: see the go-checks job.
       - name: Restore the Go build cache
         id: go-cache
         uses: actions/cache/restore@v6
@@ -342,7 +405,7 @@ jobs:
           go-version-file: go.mod
           cache: false
 
-      # A cache of its own for each job, saved by main: see the go job.
+      # A cache of its own for each job, saved by main: see the go-checks job.
       - name: Restore the Go build cache
         id: go-cache
         uses: actions/cache/restore@v6
