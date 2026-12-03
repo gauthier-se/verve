@@ -20,7 +20,7 @@ function request(
       ...(sessionId !== undefined && { sessionId }),
     },
     tokenName: "Phone",
-    createdAt: `2026-11-10T${String(20 - id).padStart(2, "0")}:00:00Z`,
+    createdAt: `2026-11-10T${String(10 + id).padStart(2, "0")}:00:00Z`,
     report: { total: { ...zeroCounters, received: id, inserted: id } },
     ...overrides,
   };
@@ -39,7 +39,7 @@ describe("groupImports", () => {
       kind: "group",
       origin: "hae",
       automationName: "Hourly sync",
-      createdAt: "2026-11-10T17:00:00Z",
+      createdAt: "2026-11-10T13:00:00Z",
       status: "completed",
       total: { ...zeroCounters, received: 6, inserted: 6 },
     });
