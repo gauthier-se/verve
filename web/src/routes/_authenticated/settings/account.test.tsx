@@ -1,12 +1,18 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { http } from "msw";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { CurrentUser } from "@/api/generated";
 import { acceptPasswordChange, passwordPath, rejection } from "@/test/account";
 import { renderRoute } from "@/test/render";
 import { admin, fakeAuth, member, server } from "@/test/server";
+import {
+  acceptPreferences,
+  preferencesPath,
+  stubBrowserTimezone,
+} from "@/test/timezone";
+import { dashboardToken, fakeTokens } from "@/test/tokens";
 
 /** Opens the account page for `account`, once it shows its heading. */
 async function openAccountPage(account: CurrentUser = member) {
@@ -49,12 +55,26 @@ async function changePassword(
   return form;
 }
 
+/** Replaces the timezone of the timezone form with `timezone` and saves it. */
+async function saveTimezone(user: UserEvent, timezone: string) {
+  const form = screen.getByRole("form", { name: "Timezone" });
+  const field = within(form).getByRole("textbox", { name: "Timezone" });
+  await user.clear(field);
+  await user.type(field, timezone);
+  await user.click(within(form).getByRole("button", { name: "Save" }));
+  return form;
+}
+
 /** A change whose two new passwords match. */
 const validChange: PasswordChange = {
   current: "correct horse battery staple",
   password: "a new and longer passphrase",
   confirmation: "a new and longer passphrase",
 };
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe("account page", () => {
   describe("details", () => {
@@ -190,6 +210,96 @@ describe("account page", () => {
       expect(within(form).getByLabelText("Confirm new password")).toHaveValue(
         "",
       );
+    });
+  });
+
+  describe("timezone", () => {
+    it("given a user with a timezone, then the field holds it, with a note that a change recomputes the hourly and daily values", async () => {
+      stubBrowserTimezone("Asia/Tokyo");
+      await openAccountPage({ ...member, timezone: "Europe/Paris" });
+
+      const form = screen.getByRole("form", { name: "Timezone" });
+      expect(
+        within(form).getByRole("textbox", { name: "Timezone" }),
+      ).toHaveValue("Europe/Paris");
+      expect(form).toHaveTextContent(
+        "Changing it recomputes your hourly and daily values in the background.",
+      );
+    });
+
+    it("given a user without a timezone, then the field holds the zone of the browser", async () => {
+      const user = userEvent.setup();
+      stubBrowserTimezone("Asia/Tokyo");
+      server.use(
+        ...fakeAuth({ user: { ...member, timezone: null }, signedIn: true }),
+      );
+      renderRoute("/settings/account");
+      // The first-login dialog asks for the timezone too: put it off.
+      await screen.findByRole("dialog", { name: "Confirm your timezone" });
+      await user.keyboard("{Escape}");
+      await waitFor(() => {
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      });
+
+      const form = screen.getByRole("form", { name: "Timezone" });
+      expect(
+        within(form).getByRole("textbox", { name: "Timezone" }),
+      ).toHaveValue("Asia/Tokyo");
+    });
+
+    it("given the timezone part, when the user saves a zone, then the app stores it, says that it is saved and shows the dates of every page in the new zone", async () => {
+      const user = userEvent.setup();
+      const bodies = acceptPreferences();
+      // Created on October 2 in Paris, and still on October 1 in New York.
+      fakeTokens([{ ...dashboardToken, createdAt: "2026-10-01T23:30:00Z" }]);
+      await openAccountPage({ ...member, timezone: "Europe/Paris" });
+
+      const form = await saveTimezone(user, "America/New_York");
+
+      expect(await within(form).findByRole("status")).toHaveTextContent(
+        "Timezone saved.",
+      );
+      expect(bodies).toEqual([{ timezone: "America/New_York" }]);
+      const navigation = screen.getByRole("navigation", { name: "Settings" });
+      await user.click(
+        within(navigation).getByRole("link", { name: "API tokens" }),
+      );
+      const table = await screen.findByRole("table", { name: "API tokens" });
+      const [, row] = within(table).getAllByRole("row");
+      expect(row && within(row).getAllByRole("cell")[3]).toHaveTextContent(
+        "Oct 1, 2026",
+      );
+    });
+
+    it("given the timezone part, when the API answers timezone_invalid, then the form shows its translated message", async () => {
+      const user = userEvent.setup();
+      server.use(
+        http.patch(preferencesPath, () =>
+          rejection({ status: 422, code: "timezone_invalid" }),
+        ),
+      );
+      await openAccountPage();
+
+      const form = await saveTimezone(user, "Mars/Olympus_Mons");
+
+      expect(await within(form).findByRole("alert")).toHaveTextContent(
+        "Verve does not know this timezone. Enter a name such as Europe/Paris.",
+      );
+    });
+
+    it("given an empty field, when the user saves it, then the field says that it is required and nothing is sent", async () => {
+      const user = userEvent.setup();
+      const bodies = acceptPreferences();
+      await openAccountPage();
+      const form = screen.getByRole("form", { name: "Timezone" });
+      const field = within(form).getByRole("textbox", { name: "Timezone" });
+
+      await user.clear(field);
+      await user.click(within(form).getByRole("button", { name: "Save" }));
+
+      expect(field).toHaveAttribute("aria-invalid", "true");
+      expect(field).toHaveAccessibleDescription("Enter a timezone.");
+      expect(bodies).toEqual([]);
     });
   });
 });
