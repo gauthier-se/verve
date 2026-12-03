@@ -60,8 +60,24 @@ jobs:
       - uses: actions/checkout@v7
 
       - uses: actions/setup-go@v7
+        id: go
         with:
           go-version-file: go.mod
+          cache: false
+
+      # A cache of its own for each job: the cache of setup-go has one key for every job, so the
+      # first job to finish saved it and the others rebuilt what they need on every run, sqlc among
+      # them. Only main saves, so that pull requests do not fill the 10 GB of the repository, and a
+      # new go.sum starts from the latest cache of the job.
+      - name: Restore the Go build cache
+        id: go-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-build-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('go.sum') }}
+          restore-keys: go-build-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-
 
       - name: Lint
         uses: golangci/golangci-lint-action@v9
@@ -82,6 +98,15 @@ jobs:
 
       - name: Vulnerability scan
         run: go tool task vuln
+
+      - name: Save the Go build cache
+        if: ${{ github.event_name == 'push' && steps.go-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: ${{ steps.go-cache.outputs.cache-primary-key }}
 
   web:
     name: web
@@ -159,8 +184,21 @@ jobs:
       - uses: actions/checkout@v7
 
       - uses: actions/setup-go@v7
+        id: go
         with:
           go-version-file: go.mod
+          cache: false
+
+      # A cache of its own for each job, saved by main: see the go job.
+      - name: Restore the Go build cache
+        id: go-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-build-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('go.sum') }}
+          restore-keys: go-build-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-
 
       # Installs the pnpm version of the packageManager field.
       - uses: pnpm/action-setup@v6
@@ -185,6 +223,15 @@ jobs:
             exit 1
           fi
 
+      - name: Save the Go build cache
+        if: ${{ github.event_name == 'push' && steps.go-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: ${{ steps.go-cache.outputs.cache-primary-key }}
+
   e2e:
     name: e2e
     needs: changes
@@ -198,8 +245,21 @@ jobs:
       - uses: actions/checkout@v7
 
       - uses: actions/setup-go@v7
+        id: go
         with:
           go-version-file: go.mod
+          cache: false
+
+      # A cache of its own for each job, saved by main: see the go job.
+      - name: Restore the Go build cache
+        id: go-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-build-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('go.sum') }}
+          restore-keys: go-build-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-
 
       # Installs the pnpm version of the packageManager field.
       - uses: pnpm/action-setup@v6
@@ -250,6 +310,15 @@ jobs:
           name: playwright-report
           path: web/playwright-report/
 
+      - name: Save the Go build cache
+        if: ${{ github.event_name == 'push' && steps.go-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: ${{ steps.go-cache.outputs.cache-primary-key }}
+
   import-check:
     name: import-check
     needs: changes
@@ -261,8 +330,21 @@ jobs:
       - uses: actions/checkout@v7
 
       - uses: actions/setup-go@v7
+        id: go
         with:
           go-version-file: go.mod
+          cache: false
+
+      # A cache of its own for each job, saved by main: see the go job.
+      - name: Restore the Go build cache
+        id: go-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-build-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('go.sum') }}
+          restore-keys: go-build-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-
 
       # The flags of task build without the web app, which an import does not load.
       - name: Build
@@ -285,6 +367,15 @@ jobs:
             cat import-check.txt
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Save the Go build cache
+        if: ${{ github.event_name == 'push' && steps.go-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: ${{ steps.go-cache.outputs.cache-primary-key }}
 
   docker:
     name: docker
