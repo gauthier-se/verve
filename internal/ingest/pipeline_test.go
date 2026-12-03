@@ -21,6 +21,7 @@ import (
 	"github.com/gauthier-se/verve/internal/ingest"
 	"github.com/gauthier-se/verve/internal/store"
 	"github.com/gauthier-se/verve/internal/store/sqlite"
+	"github.com/gauthier-se/verve/internal/store/sqlite/sqlitetest"
 	"github.com/gauthier-se/verve/internal/workouts"
 	"github.com/gauthier-se/verve/internal/workouts/route"
 )
@@ -57,11 +58,7 @@ func newPipelineEnvOn(t *testing.T, clk clock.Clock) *pipelineEnv {
 
 	path := filepath.Join(t.TempDir(), "verve.db")
 
-	db, err := sqlite.Open(ctx, path)
-	require.NoError(t, err)
-
-	_, err = sqlite.Migrate(ctx, db, sqlite.MigrateOptions{})
-	require.NoError(t, err)
+	db := sqlitetest.Open(t, path)
 
 	s := sqlite.New(db, clk)
 	t.Cleanup(func() { require.NoError(t, s.Close(context.Background())) })

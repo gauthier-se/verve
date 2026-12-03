@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
+	"os"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -25,16 +27,66 @@ func newTestStore(t *testing.T, clk clock.Clock) (store.Store, *DB) {
 	return openTestStore(t, filepath.Join(t.TempDir(), "verve.db"), clk)
 }
 
-// openTestStore returns a store on the migrated database at path, and the database. The store is
-// closed at the end of the test.
+// migratedTemplate returns the content of a database file on which every migration is applied,
+// built once per test binary. internal/store/sqlite/sqlitetest has the same, for the other
+// packages: it imports this one, so these tests cannot use it. Keep both in step.
+var migratedTemplate = sync.OnceValues(func() ([]byte, error) {
+	// Not the context of a test: a test that ends first must not leave a failed template behind.
+	ctx := context.Background()
+
+	dir, err := os.MkdirTemp("", "verve-migrated-template-")
+	if err != nil {
+		return nil, fmt.Errorf("create template directory: %w", err)
+	}
+	// The template is in memory once read: a directory left behind only costs a temporary file.
+	defer func() { _ = os.RemoveAll(dir) }()
+
+	path := filepath.Join(dir, "verve.db")
+
+	db, err := Open(ctx, path)
+	if err != nil {
+		return nil, fmt.Errorf("open template: %w", err)
+	}
+
+	_, migrateErr := Migrate(ctx, db, MigrateOptions{})
+
+	// Close checkpoints the write-ahead log, so that the file holds the whole database.
+	if err := errors.Join(migrateErr, db.Close(ctx)); err != nil {
+		return nil, fmt.Errorf("migrate template: %w", err)
+	}
+
+	data, err := os.ReadFile(path) //nolint:gosec // G304: a file of the directory created above
+	if err != nil {
+		return nil, fmt.Errorf("read template: %w", err)
+	}
+
+	return data, nil
+})
+
+// openTestStore returns a store on the migrated database at path, and the database. A new path gets
+// a copy of migratedTemplate, and an existing database is migrated in place. The store is closed at
+// the end of the test.
 func openTestStore(t *testing.T, path string, clk clock.Clock) (store.Store, *DB) {
 	t.Helper()
+
+	_, err := os.Stat(path)
+
+	existing := !errors.Is(err, fs.ErrNotExist)
+	if existing {
+		require.NoError(t, err)
+	} else {
+		data, err := migratedTemplate()
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(path, data, dbFilePerm))
+	}
 
 	db, err := Open(t.Context(), path)
 	require.NoError(t, err)
 
-	_, err = Migrate(t.Context(), db, MigrateOptions{})
-	require.NoError(t, err)
+	if existing {
+		_, err = Migrate(t.Context(), db, MigrateOptions{})
+		require.NoError(t, err)
+	}
 
 	s := New(db, clk)
 	t.Cleanup(func() { require.NoError(t, s.Close(context.Background())) })

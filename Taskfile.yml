@@ -56,9 +56,9 @@ tasks:
       - go test -race ./...
 
   test:coverage:
-    desc: Run the Go tests with coverage and enforce the floor from .testcoverage.yml
+    desc: Run the Go tests with coverage, without the race detector that go:test adds, and enforce the floor from .testcoverage.yml
     cmds:
-      - go test -race -covermode=atomic -coverpkg=./... -coverprofile=coverage.out ./...
+      - go test -covermode=atomic -coverpkg=./... -coverprofile=coverage.out ./...
       - go tool go-test-coverage --config=.testcoverage.yml
 
   test:coverage-summary:

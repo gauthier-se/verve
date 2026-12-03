@@ -18,12 +18,9 @@ import (
 func setOlderSchemaVersion(t *testing.T, dataDir string) {
 	t.Helper()
 
-	db := openDataDirDB(t, dataDir)
+	db := migratedDataDirDB(t, dataDir)
 
-	_, err := sqlite.Migrate(t.Context(), db, sqlite.MigrateOptions{})
-	require.NoError(t, err)
-
-	_, err = db.Write().ExecContext(t.Context(),
+	_, err := db.Write().ExecContext(t.Context(),
 		"DELETE FROM goose_db_version WHERE version_id = ?", sqlite.LatestVersion())
 	require.NoError(t, err)
 }

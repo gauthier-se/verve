@@ -15,16 +15,11 @@ import (
 	"github.com/gauthier-se/verve/internal/store/sqlite"
 )
 
-// migratedDB opens the database of a new data directory and applies every migration.
+// migratedDB opens the migrated database of a new data directory.
 func migratedDB(t *testing.T) *sqlite.DB {
 	t.Helper()
 
-	db := openDataDirDB(t, t.TempDir())
-
-	_, err := sqlite.Migrate(t.Context(), db, sqlite.MigrateOptions{})
-	require.NoError(t, err)
-
-	return db
+	return migratedDataDirDB(t, t.TempDir())
 }
 
 // skipUnlessPermissionsEnforced skips tests that rely on a directory without write permission.

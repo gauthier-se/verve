@@ -16,6 +16,7 @@ import (
 	"github.com/gauthier-se/verve/internal/ingest"
 	"github.com/gauthier-se/verve/internal/store"
 	"github.com/gauthier-se/verve/internal/store/sqlite"
+	"github.com/gauthier-se/verve/internal/store/sqlite/sqlitetest"
 )
 
 // inboxTime is the current time of the inbox tests when they start.
@@ -37,11 +38,7 @@ func newInboxEnv(t *testing.T) *inboxEnv {
 	ctx := t.Context()
 	clk := clock.NewFake(inboxTime)
 
-	db, err := sqlite.Open(ctx, filepath.Join(t.TempDir(), "verve.db"))
-	require.NoError(t, err)
-
-	_, err = sqlite.Migrate(ctx, db, sqlite.MigrateOptions{})
-	require.NoError(t, err)
+	db := sqlitetest.Open(t, filepath.Join(t.TempDir(), "verve.db"))
 
 	s := sqlite.New(db, clk)
 	t.Cleanup(func() { require.NoError(t, s.Close(context.Background())) })

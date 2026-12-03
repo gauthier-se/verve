@@ -25,6 +25,7 @@ import (
 	"github.com/gauthier-se/verve/internal/jobs"
 	"github.com/gauthier-se/verve/internal/store"
 	"github.com/gauthier-se/verve/internal/store/sqlite"
+	"github.com/gauthier-se/verve/internal/store/sqlite/sqlitetest"
 )
 
 // jobsTest holds a store on a migrated database, an inbox and uploads in temporary directories, and a
@@ -41,11 +42,7 @@ type jobsTest struct {
 func newJobsTest(t *testing.T) jobsTest {
 	t.Helper()
 
-	db, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), dbFile))
-	require.NoError(t, err)
-
-	_, err = sqlite.Migrate(t.Context(), db, sqlite.MigrateOptions{})
-	require.NoError(t, err)
+	db := sqlitetest.Open(t, filepath.Join(t.TempDir(), dbFile))
 
 	clk := clock.NewFake(time.Date(2026, 11, 10, 9, 0, 0, 0, time.UTC))
 	st := sqlite.New(db, clk)

@@ -19,6 +19,7 @@ import (
 	"github.com/gauthier-se/verve/internal/config"
 	"github.com/gauthier-se/verve/internal/store"
 	"github.com/gauthier-se/verve/internal/store/sqlite"
+	"github.com/gauthier-se/verve/internal/store/sqlite/sqlitetest"
 )
 
 // authTestNow is when the sessions of the tests are created.
@@ -47,11 +48,7 @@ func newAuthTest(t *testing.T) authTest {
 
 	dbPath := filepath.Join(t.TempDir(), "verve.db")
 
-	db, err := sqlite.Open(t.Context(), dbPath)
-	require.NoError(t, err)
-
-	_, err = sqlite.Migrate(t.Context(), db, sqlite.MigrateOptions{})
-	require.NoError(t, err)
+	db := sqlitetest.Open(t, dbPath)
 
 	clk := clock.NewFake(authTestNow)
 	s := sqlite.New(db, clk)

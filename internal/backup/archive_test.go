@@ -18,6 +18,7 @@ import (
 	"github.com/gauthier-se/verve/internal/clock"
 	"github.com/gauthier-se/verve/internal/store"
 	"github.com/gauthier-se/verve/internal/store/sqlite"
+	"github.com/gauthier-se/verve/internal/store/sqlite/sqlitetest"
 )
 
 var backupTime = time.Date(2026, 11, 10, 14, 3, 5, 0, time.UTC)
@@ -45,11 +46,7 @@ func newFixture(t *testing.T) fixture {
 	require.NoError(t, os.Mkdir(backupsDir, 0o750))
 	require.NoError(t, os.WriteFile(keyPath, []byte(secretKey), 0o600))
 
-	db, err := sqlite.Open(t.Context(), dbPath)
-	require.NoError(t, err)
-
-	_, err = sqlite.Migrate(t.Context(), db, sqlite.MigrateOptions{})
-	require.NoError(t, err)
+	db := sqlitetest.Open(t, dbPath)
 
 	s := sqlite.New(db, clock.Real())
 	t.Cleanup(func() { require.NoError(t, s.Close(context.Background())) })
