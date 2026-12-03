@@ -55,7 +55,7 @@ export function createAppRouter({
           !isSessionCheck(query) &&
           pathname !== "/login"
         ) {
-          void leaveSession(router, href);
+          void leaveSession(router, { redirect: href });
         }
       },
     }),

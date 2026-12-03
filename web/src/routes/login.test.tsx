@@ -62,6 +62,24 @@ describe("login page", () => {
   });
 
   it.each([
+    { lng: "en", message: "Your account is being deleted, with all its data." },
+    {
+      lng: "fr",
+      message:
+        "Votre compte est en cours de suppression, avec toutes ses données.",
+    },
+  ])(
+    "given the login page in $lng after the user deleted their account, then it says that the account is being deleted",
+    async ({ lng, message }) => {
+      const i18n = await initI18n();
+      await i18n.changeLanguage(lng);
+      renderRoute("/login?accountDeleted=true");
+
+      expect(await screen.findByRole("status")).toHaveTextContent(message);
+    },
+  );
+
+  it.each([
     { target: "/admin/users", heading: "Users" },
     { target: "/?period=week", heading: "Verve" },
   ])(

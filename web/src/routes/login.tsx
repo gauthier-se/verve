@@ -5,14 +5,18 @@ import { useTranslation } from "react-i18next";
 import { loginMutationOptions } from "@/api/auth";
 import { errorMessage } from "@/api/errors";
 import { useAppForm } from "@/components/form/app-form";
+import { CurrentPasswordField } from "@/components/form/current-password-field";
 import { Button } from "@/components/ui/button";
 import { enterSession } from "@/lib/session";
 
-interface LoginSearch {
+/** What the login page reads from its search. */
+export interface LoginSearch {
   /** The URL of the app to go to after login. */
   redirect?: string | undefined;
   /** Whether the user just changed their password through a reset link. */
   passwordChanged?: true | undefined;
+  /** Whether the user just deleted their account. */
+  accountDeleted?: true | undefined;
 }
 
 export const Route = createFileRoute("/login")({
@@ -21,6 +25,7 @@ export const Route = createFileRoute("/login")({
   validateSearch: (search: Record<string, unknown>): LoginSearch => ({
     redirect: appPath(search.redirect),
     passwordChanged: search.passwordChanged === true ? true : undefined,
+    accountDeleted: search.accountDeleted === true ? true : undefined,
   }),
   component: Login,
 });
@@ -44,7 +49,7 @@ function appPath(target: unknown): string | undefined {
 
 function Login() {
   const { t, i18n } = useTranslation();
-  const { redirect, passwordChanged } = Route.useSearch();
+  const { redirect, passwordChanged, accountDeleted } = Route.useSearch();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const login = useMutation({
@@ -79,6 +84,11 @@ function Login() {
             {t("login.passwordChanged")}
           </p>
         )}
+        {accountDeleted && !login.isError && (
+          <p role="status" className="text-sm text-muted-foreground">
+            {t("login.accountDeleted")}
+          </p>
+        )}
         {login.isError && (
           <p role="alert" className="text-sm text-destructive">
             {errorMessage(login.error, i18n)}
@@ -101,22 +111,12 @@ function Login() {
             />
           )}
         </form.AppField>
-        <form.AppField
-          name="password"
-          validators={{
-            onChange: ({ value }) =>
-              value === "" ? t("login.passwordRequired") : undefined,
-          }}
-        >
-          {(field) => (
-            <field.TextField
-              label={t("login.password")}
-              type="password"
-              autoComplete="current-password"
-              maxLength={128}
-            />
-          )}
-        </form.AppField>
+        <CurrentPasswordField
+          form={form}
+          fields={{ password: "password" }}
+          label={t("login.password")}
+          requiredMessage={t("login.passwordRequired")}
+        />
         <Button
           type="submit"
           size="lg"

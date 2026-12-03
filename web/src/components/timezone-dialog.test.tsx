@@ -14,6 +14,7 @@ import {
   preferencesPath,
   stubBrowserTimezone,
 } from "@/test/timezone";
+import { dashboardToken, fakeTokens } from "@/test/tokens";
 
 /** A member who has not confirmed a timezone yet. */
 const newcomer: CurrentUser = { ...member, timezone: null };
@@ -56,6 +57,33 @@ describe("TimezoneDialog", () => {
     expect(queryClient.getQueryData(getCurrentUserQueryKey())).toEqual({
       ...newcomer,
       timezone: "Asia/Tokyo",
+    });
+  });
+
+  it("given a page with dates, when the user confirms a timezone, then the page shows its dates in it at once", async () => {
+    const user = userEvent.setup();
+    acceptPreferences();
+    // October 2 in Tokyo. Until the user confirms a zone, the page shows it in
+    // the zone of the machine, October 1 from UTC-12 to UTC+8.
+    fakeTokens([{ ...dashboardToken, createdAt: "2026-10-01T15:30:00Z" }]);
+    stubBrowserTimezone("Asia/Tokyo");
+    server.use(...fakeAuth({ user: newcomer, signedIn: true }));
+    renderRoute("/settings/tokens");
+    const dialog = await screen.findByRole("dialog", {
+      name: "Confirm your timezone",
+    });
+
+    await user.click(within(dialog).getByRole("button", { name: "Confirm" }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    const table = await screen.findByRole("table", { name: "API tokens" });
+    const [, row] = within(table).getAllByRole("row");
+    await waitFor(() => {
+      expect(row && within(row).getAllByRole("cell")[3]).toHaveTextContent(
+        "Oct 2, 2026",
+      );
     });
   });
 

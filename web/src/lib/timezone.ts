@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "@tanstack/react-router";
 
 import type { CurrentUser } from "@/api/generated";
 import {
@@ -14,9 +15,9 @@ export function browserTimezone(): string {
 /**
  * The mutation that stores the timezone of the user of the session, then
  * writes it into their cached user, so that the app does not ask for it
- * again, and calls `onStored`.
+ * again, and calls `onStored` when given.
  */
-export function useUpdateTimezone(onStored: () => void) {
+export function useUpdateTimezone(onStored?: () => void) {
   const queryClient = useQueryClient();
   return useMutation({
     ...updatePreferencesMutation(),
@@ -25,7 +26,22 @@ export function useUpdateTimezone(onStored: () => void) {
         getCurrentUserQueryKey(),
         (current) => current && { ...current, timezone },
       );
-      onStored();
+      onStored?.();
     },
+  });
+}
+
+/**
+ * The mutation of `useUpdateTimezone` for the pages of a session, which read
+ * the timezone from the user in the route context: once the timezone is
+ * stored, the router loads the current page again from the cached user, so
+ * that its dates show in the new zone at once. Setup does without it: loading
+ * its page again once the admin exists would leave it for the login page.
+ */
+export function useUpdateSessionTimezone(onStored?: () => void) {
+  const router = useRouter();
+  return useUpdateTimezone(() => {
+    void router.invalidate();
+    onStored?.();
   });
 }

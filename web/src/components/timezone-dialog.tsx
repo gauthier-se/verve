@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { errorMessage } from "@/api/errors";
 import type { CurrentUser } from "@/api/generated";
 import { useAppForm } from "@/components/form/app-form";
+import { TimezoneField } from "@/components/form/timezone-field";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -14,7 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { browserTimezone, useUpdateTimezone } from "@/lib/timezone";
+import { browserTimezone, useUpdateSessionTimezone } from "@/lib/timezone";
 
 interface TimezoneDialogProps {
   /** The user of the session. */
@@ -30,7 +31,7 @@ interface TimezoneDialogProps {
 export function TimezoneDialog({ user }: TimezoneDialogProps) {
   const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(user.timezone === null);
-  const update = useUpdateTimezone(() => {
+  const update = useUpdateSessionTimezone(() => {
     setOpen(false);
   });
   const form = useAppForm({
@@ -60,22 +61,7 @@ export function TimezoneDialog({ user }: TimezoneDialogProps) {
               {errorMessage(update.error, i18n)}
             </p>
           )}
-          <form.AppField
-            name="timezone"
-            validators={{
-              onChange: ({ value }) =>
-                value === "" ? t("timezone.required") : undefined,
-            }}
-          >
-            {(field) => (
-              <field.TextField
-                label={t("timezone.label")}
-                autoComplete="off"
-                autoCapitalize="none"
-                spellCheck={false}
-              />
-            )}
-          </form.AppField>
+          <TimezoneField form={form} fields={{ timezone: "timezone" }} />
           <DialogFooter>
             <DialogClose asChild>
               <Button

@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 
 import { errorMessage } from "@/api/errors";
 import { useAppForm } from "@/components/form/app-form";
+import { TimezoneField } from "@/components/form/timezone-field";
 import { Button } from "@/components/ui/button";
 import { browserTimezone, useUpdateTimezone } from "@/lib/timezone";
 
@@ -39,22 +40,7 @@ export function TimezoneStep({ onDone }: TimezoneStepProps) {
           {errorMessage(update.error, i18n)}
         </p>
       )}
-      <form.AppField
-        name="timezone"
-        validators={{
-          onChange: ({ value }) =>
-            value === "" ? t("timezone.required") : undefined,
-        }}
-      >
-        {(field) => (
-          <field.TextField
-            label={t("timezone.label")}
-            autoComplete="off"
-            autoCapitalize="none"
-            spellCheck={false}
-          />
-        )}
-      </form.AppField>
+      <TimezoneField form={form} fields={{ timezone: "timezone" }} />
       <Button
         type="submit"
         size="lg"

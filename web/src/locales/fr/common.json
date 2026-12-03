@@ -1,6 +1,41 @@
 {
   "account": {
-    "title": "Compte"
+    "delete": {
+      "cancel": "Annuler",
+      "confirm": "Supprimer le compte",
+      "confirmDescription": "Tous les échantillons, entraînements, parcours, imports, sources, jetons et sessions de votre compte seront supprimés. Cette action est irréversible.",
+      "confirmTitle": "Supprimer votre compte ?",
+      "description": "Supprimez votre compte et toutes ses données de Verve.",
+      "open": "Supprimer le compte",
+      "password": "Mot de passe",
+      "passwordRequired": "Saisissez votre mot de passe.",
+      "title": "Supprimer le compte"
+    },
+    "email": "E-mail",
+    "password": {
+      "changed": "Votre mot de passe a été changé. Vos autres sessions ont été déconnectées.",
+      "confirmation": "Confirmez le nouveau mot de passe",
+      "current": "Mot de passe actuel",
+      "currentRequired": "Saisissez votre mot de passe actuel.",
+      "mismatch": "Les mots de passe ne correspondent pas.",
+      "new": "Nouveau mot de passe",
+      "newRequired": "Saisissez un nouveau mot de passe.",
+      "submit": "Changer le mot de passe",
+      "title": "Mot de passe"
+    },
+    "role": "Rôle",
+    "roles": {
+      "admin": "Administrateur",
+      "member": "Membre"
+    },
+    "timezone": {
+      "note": "Vos journées commencent à minuit dans ce fuseau horaire. Le changer recalcule vos valeurs horaires et quotidiennes en arrière-plan.",
+      "saved": "Fuseau horaire enregistré.",
+      "submit": "Enregistrer",
+      "title": "Fuseau horaire"
+    },
+    "title": "Compte",
+    "username": "Nom d'utilisateur"
   },
   "admin": {
     "navigation": "Espace d'administration"
@@ -47,6 +82,7 @@
     "import_finished": "Cette importation est déjà terminée.",
     "invalid_credentials": "Le nom d'utilisateur, l'e-mail ou le mot de passe est incorrect.",
     "invitation_invalid": "Ce lien d'invitation n'est plus valide : il a déjà servi, il a expiré ou il est incomplet. Demandez un nouveau lien à un administrateur.",
+    "last_admin": "C'est le dernier administrateur actif de Verve. Nommez d'abord un autre compte administrateur.",
     "password_too_common": "Ce mot de passe est trop courant. Choisissez-en un autre.",
     "password_too_long": "Utilisez au plus 128 caractères pour le mot de passe.",
     "password_too_short": "Utilisez au moins 12 caractères pour le mot de passe.",
@@ -176,6 +212,7 @@
     "title": "Rejoindre Verve"
   },
   "login": {
+    "accountDeleted": "Votre compte est en cours de suppression, avec toutes ses données.",
     "password": "Mot de passe",
     "passwordChanged": "Votre mot de passe a été changé. Connectez-vous avec le nouveau.",
     "passwordRequired": "Saisissez votre mot de passe.",
