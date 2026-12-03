@@ -1,3 +1,4 @@
+import type { QueryClient } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { http } from "msw";
@@ -97,6 +98,16 @@ async function tabTo(user: UserEvent, target: HTMLElement) {
     await user.tab();
   }
   expect(target).toHaveFocus();
+}
+
+/** Everything that the mutation cache of the app holds. */
+function mutationCacheContents(queryClient: QueryClient) {
+  return JSON.stringify(
+    queryClient
+      .getMutationCache()
+      .getAll()
+      .map((mutation) => mutation.state),
+  );
 }
 
 /** A change whose two new passwords match. */
@@ -426,6 +437,56 @@ describe("account page", () => {
       expect(
         queryClient.getQueryData(getCurrentUserQueryKey()),
       ).toBeUndefined();
+    });
+  });
+
+  describe("passwords in memory", () => {
+    it("given a password change, when the user leaves the account page, then the passwords leave the mutation cache", async () => {
+      const user = userEvent.setup();
+      acceptPasswordChange();
+      fakeTokens();
+      const { queryClient } = await openAccountPage();
+      const form = await changePassword(user, validChange);
+      await within(form).findByRole("status");
+
+      const navigation = screen.getByRole("navigation", { name: "Settings" });
+      await user.click(
+        within(navigation).getByRole("link", { name: "API tokens" }),
+      );
+      await screen.findByRole("heading", { level: 1, name: "API tokens" });
+
+      await waitFor(() => {
+        expect(mutationCacheContents(queryClient)).not.toContain(
+          validChange.current,
+        );
+      });
+      expect(mutationCacheContents(queryClient)).not.toContain(
+        validChange.password,
+      );
+    });
+
+    it("given a deletion that failed, when the user closes the dialog, then the password leaves the mutation cache", async () => {
+      const user = userEvent.setup();
+      server.use(
+        http.delete(accountPath, () =>
+          rejection({ status: 403, code: "invalid_credentials" }),
+        ),
+      );
+      const { queryClient } = await openAccountPage();
+      const dialog = await openDeletionDialog(user);
+      await confirmDeletion(user, dialog, "a mistyped password");
+      await within(dialog).findByRole("alert");
+
+      await user.keyboard("{Escape}");
+
+      await waitFor(() => {
+        expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+      });
+      await waitFor(() => {
+        expect(mutationCacheContents(queryClient)).not.toContain(
+          "a mistyped password",
+        );
+      });
     });
   });
 
