@@ -22,11 +22,13 @@ Every pull request runs these required checks:
 | `docker` | `compose.yaml` is valid, the image builds for `linux/amd64` and `linux/arm64` without pushing, and the amd64 image passes the smoke test. Layers are restored from the GitHub Actions cache | `docker compose config --quiet`, `docker buildx build --platform linux/amd64 --load --tag verve:smoke .`, then `scripts/docker-smoke.sh verve:smoke` |
 | `pr-title` | The pull request title follows the commit message format below | |
 
+A pull request that only changes documentation, files under `docs/` and Markdown files at the root, skips `go`, `generated`, `web`, `e2e`, `import-check` and `docker`: the `changes` job finds it, and GitHub reports a skipped job as passed to a required check. `docs/features/ingestion-pipeline.md` counts as code, since a test decodes its example payload: a test that reads another file under `docs/` must add it to the `changes` job. When `changes` fails, every job runs. A push to `main` always runs every job.
+
 On a push to `main`, once `docker` has passed, the `docker-publish` job pushes the multi-arch image to `ghcr.io/gauthier-se/verve` with the tags `edge` and `sha-<7 chars>`, and attaches a build provenance attestation. Pull requests never run this job, and it is the only job of the CI workflow with write permissions.
 
 The `go` job writes a per-package coverage table to the run summary (`task test:coverage-summary` locally). The `web` job writes the Vitest coverage summary to the run summary, without a threshold for now (`web/coverage/coverage-summary.txt` after `pnpm coverage` locally), and the translation coverage per language (`pnpm i18n:status` in `web/`).
 
-CodeQL analyzes the Go and JavaScript/TypeScript code on every pull request, on every push to `main` and weekly, and reports alerts in the repository Security tab.
+CodeQL analyzes the Go and JavaScript/TypeScript code on every pull request that is not documentation only, on every push to `main` and weekly, and reports alerts in the repository Security tab.
 
 Dependabot checks Go modules, the npm packages of `web/`, the Dockerfile base images and GitHub Actions every Monday. Minor and patch updates are grouped into one pull request per ecosystem, major updates get their own pull request. Its pull requests are labeled `type: chore` and use the commit message format below. `@playwright/test` is excluded: it stays on the `playwright-driver` version of `flake.lock`, so bump both by hand in the same pull request. The `golang` and `node` images get digest updates only: their versions follow `flake.nix`, so bump them by hand in the same pull request.
 
