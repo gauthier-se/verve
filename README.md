@@ -50,6 +50,8 @@ Verve then runs on http://localhost:8080. To deploy it for real, follow these gu
 - [Reverse proxy](docs/deployment/reverse-proxy.md): HTTPS with Caddy, Traefik or Nginx Proxy Manager, trusted proxies, public URL, large uploads.
 - [Binary](docs/deployment/binary.md): release binary with a systemd service.
 
+Then keep your data up to date from your iPhone with the [Health Auto Export guide](docs/guides/health-auto-export.md): token, recommended automations and troubleshooting.
+
 ## Command line
 
 The binary is also the command line, and its commands work while the server runs. In Docker, run them with `docker exec`:
@@ -107,6 +109,7 @@ Common tasks (`task --list` shows them all):
 
 - [Roadmap](docs/roadmap.md): milestones and the list of features.
 - [Deployment](docs/deployment/): Docker, reverse proxy and binary guides.
+- [Health Auto Export](docs/guides/health-auto-export.md): set up the iOS app to push your data, and fix a failing sync.
 - [Architecture](docs/architecture.md): components, data flows, data model and cross-cutting rules.
 - [Decision records](docs/decisions/): why the main technical choices were made.
 - [Features](docs/features/): one specification per feature, built from a [common template](docs/features/_template.md).
