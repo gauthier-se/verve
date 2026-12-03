@@ -6,7 +6,7 @@ import type { CurrentUser } from "@/api/generated";
 import { useAppForm } from "@/components/form/app-form";
 import { TimezoneField } from "@/components/form/timezone-field";
 import { Button } from "@/components/ui/button";
-import { browserTimezone, useUpdateTimezone } from "@/lib/timezone";
+import { browserTimezone, useUpdateSessionTimezone } from "@/lib/timezone";
 
 interface TimezoneFormProps {
   /** The user of the session. */
@@ -16,13 +16,14 @@ interface TimezoneFormProps {
 /**
  * The timezone of the user of the session, or the one of the browser while
  * they have none, in an editable field. Saving stores it and writes it into
- * the cached user, from which every page reads the zone of its dates.
+ * the cached user, from which every page, this one included, reads the zone
+ * of its dates.
  */
 export function TimezoneForm({ user }: TimezoneFormProps) {
   const { t, i18n } = useTranslation();
   const headingId = useId();
   const noteId = useId();
-  const update = useUpdateTimezone();
+  const update = useUpdateSessionTimezone();
   const form = useAppForm({
     defaultValues: { timezone: user.timezone ?? browserTimezone() },
     onSubmit: ({ value }) => {

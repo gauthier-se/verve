@@ -15,7 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { browserTimezone, useUpdateTimezone } from "@/lib/timezone";
+import { browserTimezone, useUpdateSessionTimezone } from "@/lib/timezone";
 
 interface TimezoneDialogProps {
   /** The user of the session. */
@@ -31,7 +31,7 @@ interface TimezoneDialogProps {
 export function TimezoneDialog({ user }: TimezoneDialogProps) {
   const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(user.timezone === null);
-  const update = useUpdateTimezone(() => {
+  const update = useUpdateSessionTimezone(() => {
     setOpen(false);
   });
   const form = useAppForm({
