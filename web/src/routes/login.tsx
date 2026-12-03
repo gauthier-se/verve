@@ -9,7 +9,8 @@ import { CurrentPasswordField } from "@/components/form/current-password-field";
 import { Button } from "@/components/ui/button";
 import { enterSession } from "@/lib/session";
 
-interface LoginSearch {
+/** What the login page reads from its search. */
+export interface LoginSearch {
   /** The URL of the app to go to after login. */
   redirect?: string | undefined;
   /** Whether the user just changed their password through a reset link. */
