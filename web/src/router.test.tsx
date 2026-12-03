@@ -53,11 +53,11 @@ describe("createAppRouter", () => {
     const requests: Request[] = [];
     server.use(...fakeAuth({ user: admin, signedIn: true }));
     const router = createAppRouter({
-      history: createMemoryHistory({ initialEntries: ["/admin"] }),
+      history: createMemoryHistory({ initialEntries: ["/admin/users"] }),
     });
     render(<RouterProvider router={router} />);
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Administration" }),
+      await screen.findByRole("heading", { level: 1, name: "Users" }),
     ).toBeInTheDocument();
     server.use(
       ...fakeAuth({ user: admin }),

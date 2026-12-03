@@ -3,8 +3,13 @@
     "title": "Compte"
   },
   "admin": {
-    "description": "Les outils de gestion de cette instance apparaîtront ici.",
-    "title": "Administration"
+    "navigation": "Espace d'administration"
+  },
+  "auditLog": {
+    "title": "Journal d'audit"
+  },
+  "backups": {
+    "title": "Sauvegardes"
   },
   "blockRules": {
     "title": "Règles de blocage"
@@ -54,6 +59,9 @@
     "unauthorized": "Connectez-vous pour continuer.",
     "username_invalid": "Utilisez 1 à 64 caractères pour le nom d'utilisateur, sans @, espaces ni caractères invisibles.",
     "username_taken": "Un autre compte a déjà ce nom d'utilisateur."
+  },
+  "failedJobs": {
+    "title": "Tâches en échec"
   },
   "healthAutoExport": {
     "title": "Health Auto Export"
@@ -368,5 +376,8 @@
   "userMenu": {
     "logout": "Se déconnecter",
     "tokens": "Jetons d'API"
+  },
+  "users": {
+    "title": "Utilisateurs"
   }
 }

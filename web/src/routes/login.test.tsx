@@ -62,7 +62,7 @@ describe("login page", () => {
   });
 
   it.each([
-    { target: "/admin", heading: "Administration" },
+    { target: "/admin/users", heading: "Users" },
     { target: "/?period=week", heading: "Verve" },
   ])(
     "given the redirect target $target, when the account logs in, then the app goes to $target",

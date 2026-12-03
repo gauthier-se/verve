@@ -91,8 +91,13 @@ export default interface Resources {
       "title": "Account"
     },
     "admin": {
-      "description": "The tools to manage this instance will appear here.",
-      "title": "Administration"
+      "navigation": "Admin area"
+    },
+    "auditLog": {
+      "title": "Audit log"
+    },
+    "backups": {
+      "title": "Backups"
     },
     "blockRules": {
       "title": "Block rules"
@@ -141,6 +146,9 @@ export default interface Resources {
       "unauthorized": "Log in to continue.",
       "username_invalid": "Use 1 to 64 characters for the username, without @, spaces or invisible characters.",
       "username_taken": "Another account already has this username."
+    },
+    "failedJobs": {
+      "title": "Failed jobs"
     },
     "healthAutoExport": {
       "title": "Health Auto Export"
@@ -451,6 +459,9 @@ export default interface Resources {
     "userMenu": {
       "logout": "Log out",
       "tokens": "API tokens"
+    },
+    "users": {
+      "title": "Users"
     }
   },
   "metrics": {

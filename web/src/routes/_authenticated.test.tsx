@@ -39,9 +39,9 @@ describe("protected routes", () => {
 
   it("given a session that expires during use, when a query answers 401, then the app goes to the login page with the current path as the target", async () => {
     server.use(...fakeAuth({ user: admin, signedIn: true }));
-    const { queryClient, router } = renderRoute("/admin");
+    const { queryClient, router } = renderRoute("/admin/users");
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Administration" }),
+      await screen.findByRole("heading", { level: 1, name: "Users" }),
     ).toBeInTheDocument();
     server.use(
       ...fakeAuth({ user: admin }),
@@ -57,7 +57,7 @@ describe("protected routes", () => {
       await screen.findByRole("heading", { level: 1, name: "Log in" }),
     ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/login");
-    expect(router.state.location.search).toEqual({ redirect: "/admin" });
+    expect(router.state.location.search).toEqual({ redirect: "/admin/users" });
     // The data of the account does not outlive its session.
     expect(queryClient.getQueryData(getCurrentUserQueryKey())).toBeUndefined();
   });
