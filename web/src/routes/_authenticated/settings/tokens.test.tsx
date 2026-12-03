@@ -108,20 +108,23 @@ afterEach(() => {
 });
 
 describe("tokens page", () => {
-  it("given the user menu, when the user chooses API tokens, then the tokens page opens", async () => {
+  it("given the settings navigation, when the user chooses API tokens, then the tokens page opens", async () => {
     const user = userEvent.setup();
     fakeTokens();
     server.use(...fakeAuth({ user: member, signedIn: true }));
-    renderRoute("/");
+    const { router } = renderRoute("/settings/account");
 
-    await user.click(await screen.findByRole("button", { name: "alice" }));
+    const navigation = await screen.findByRole("navigation", {
+      name: "Settings",
+    });
     await user.click(
-      await screen.findByRole("menuitem", { name: "API tokens" }),
+      within(navigation).getByRole("link", { name: "API tokens" }),
     );
 
     expect(
       await screen.findByRole("heading", { level: 1, name: "API tokens" }),
     ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/settings/tokens");
   });
 
   describe("table", () => {

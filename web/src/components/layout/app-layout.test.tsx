@@ -4,6 +4,7 @@ import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
 import { getMetaQueryKey } from "@/api/generated/@tanstack/react-query.gen";
+import { initI18n } from "@/i18n";
 import { problemResponse } from "@/test/problem";
 import { admin, fakeAuth, member, meta, server } from "@/test/server";
 import { renderRoute } from "@/test/render";
@@ -97,18 +98,45 @@ describe("AppLayout", () => {
     ).toBeInTheDocument();
   });
 
-  it("given a session, when the user opens the user menu, then it shows the account and an item to log out", async () => {
+  it.each([
+    { lng: "en", settings: "Settings", logout: "Log out" },
+    { lng: "fr", settings: "Paramètres", logout: "Se déconnecter" },
+  ])(
+    "given a session in $lng, when the user opens the user menu, then it shows the account, a link to the settings and an item to log out",
+    async ({ lng, settings, logout }) => {
+      const i18n = await initI18n();
+      await i18n.changeLanguage(lng);
+      const user = userEvent.setup();
+      server.use(...fakeAuth({ user: member, signedIn: true }));
+      renderRoute("/");
+
+      await user.click(await screen.findByRole("button", { name: "alice" }));
+
+      const menu = await screen.findByRole("menu");
+      expect(menu).toHaveTextContent("alice@example.com");
+      expect(
+        within(menu)
+          .getAllByRole("menuitem")
+          .map((item) => item.textContent),
+      ).toEqual([settings, logout]);
+      expect(
+        within(menu).getByRole("menuitem", { name: settings }),
+      ).toHaveAttribute("href", "/settings");
+    },
+  );
+
+  it("given a session, when the user chooses Settings in the user menu, then the account settings open", async () => {
     const user = userEvent.setup();
     server.use(...fakeAuth({ user: member, signedIn: true }));
-    renderRoute("/");
+    const { router } = renderRoute("/");
 
     await user.click(await screen.findByRole("button", { name: "alice" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Settings" }));
 
-    const menu = await screen.findByRole("menu");
-    expect(menu).toHaveTextContent("alice@example.com");
     expect(
-      within(menu).getByRole("menuitem", { name: "Log out" }),
+      await screen.findByRole("heading", { level: 1, name: "Account" }),
     ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/settings/account");
   });
 
   it("given a session, when the user logs out from the user menu, then the app shows the login page, and a protected route asks to log in again", async () => {

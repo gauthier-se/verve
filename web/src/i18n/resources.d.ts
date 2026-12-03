@@ -87,9 +87,20 @@ export default interface Resources {
     "yoga": "Yoga"
   },
   "common": {
+    "account": {
+      "title": "Account"
+    },
     "admin": {
-      "description": "The tools to manage this instance will appear here.",
-      "title": "Administration"
+      "navigation": "Admin area"
+    },
+    "auditLog": {
+      "title": "Audit log"
+    },
+    "backups": {
+      "title": "Backups"
+    },
+    "blockRules": {
+      "title": "Block rules"
     },
     "connection": {
       "starting": {
@@ -135,6 +146,12 @@ export default interface Resources {
       "unauthorized": "Log in to continue.",
       "username_invalid": "Use 1 to 64 characters for the username, without @, spaces or invisible characters.",
       "username_taken": "Another account already has this username."
+    },
+    "failedJobs": {
+      "title": "Failed jobs"
+    },
+    "healthAutoExport": {
+      "title": "Health Auto Export"
     },
     "home": {
       "tagline": "Your health data, on your server."
@@ -271,6 +288,15 @@ export default interface Resources {
       "submit": "Change password",
       "title": "Reset your password"
     },
+    "securityActivity": {
+      "title": "Security activity"
+    },
+    "sessions": {
+      "title": "Sessions"
+    },
+    "settings": {
+      "navigation": "Settings"
+    },
     "setup": {
       "account": {
         "confirmation": "Confirm password",
@@ -301,6 +327,12 @@ export default interface Resources {
         "required": "Enter the setup link or the token.",
         "title": "Setup token"
       }
+    },
+    "sourcePriorities": {
+      "title": "Source priorities"
+    },
+    "sources": {
+      "title": "Sources"
     },
     "timezone": {
       "confirm": "Confirm",
@@ -426,7 +458,10 @@ export default interface Resources {
     },
     "userMenu": {
       "logout": "Log out",
-      "tokens": "API tokens"
+      "settings": "Settings"
+    },
+    "users": {
+      "title": "Users"
     }
   },
   "metrics": {

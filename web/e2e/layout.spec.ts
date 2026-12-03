@@ -56,6 +56,15 @@ async function fakeImports(page: Page, items: unknown[] = []) {
   );
 }
 
+/** The bounding box of `target`, which must be visible. */
+async function visibleBounds(target: Locator) {
+  const bounds = await target.boundingBox();
+  if (bounds === null) {
+    throw new Error("the element is not visible");
+  }
+  return bounds;
+}
+
 async function expectTouchTarget(target: Locator) {
   const box = await target.boundingBox();
   expect(box?.width).toBeGreaterThanOrEqual(minTouchTarget);
@@ -215,4 +224,109 @@ test("given a phone screen and tokens, when the tokens page loads, then the page
   await expectTouchTarget(created.getByRole("button", { name: "Copy token" }));
   await expectTouchTarget(created.getByLabel("URL"));
   await expectTouchTarget(created.getByLabel("Header value"));
+});
+
+/** The settings pages, in the order of their navigation. */
+const settingsPages = [
+  "Account",
+  "Sessions",
+  "Security activity",
+  "API tokens",
+  "Sources",
+  "Source priorities",
+  "Block rules",
+  "Health Auto Export",
+];
+
+/** Fakes the session of an admin with a timezone, and its imports. */
+async function fakeAdminSession(page: Page) {
+  await fakeImports(page);
+  await page.route("/api/v1/auth/me", (route) =>
+    route.fulfill({
+      json: {
+        id: 1,
+        username: "admin",
+        role: "admin",
+        timezone: "Europe/Paris",
+      },
+    }),
+  );
+}
+
+test("given a phone screen, when a settings page loads, then its navigation is a menu at the top of the page that opens with the keyboard and lists the settings pages, and the page fits without horizontal scroll", async ({
+  page,
+}) => {
+  await fakeAdminSession(page);
+
+  await page.goto("/settings/account");
+  const main = page.getByRole("main");
+  const navigation = main.getByRole("navigation", { name: "Settings" });
+  const trigger = navigation.getByRole("button", { name: "Account" });
+  const heading = main.getByRole("heading", { level: 1, name: "Account" });
+  await expect(trigger).toBeVisible();
+  await expect(heading).toBeVisible();
+  // The side list of wide screens is in the page, hidden.
+  await expect(
+    navigation.getByRole("link", { includeHidden: true }),
+  ).toHaveCount(8);
+  await expect(navigation.getByRole("link")).toHaveCount(0);
+  const triggerBox = await visibleBounds(trigger);
+  expect(triggerBox.y + triggerBox.height).toBeLessThanOrEqual(
+    (await visibleBounds(heading)).y,
+  );
+  await expectNoHorizontalScroll(page);
+  await expectTouchTarget(trigger);
+
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeVisible();
+  // The menu zooms in as it opens, which scales its items until it ends.
+  await menu.evaluate((element) =>
+    Promise.all(element.getAnimations().map((animation) => animation.finished)),
+  );
+  await expect(menu.getByRole("menuitem")).toHaveText(settingsPages);
+  await expectNoHorizontalScroll(page);
+  for (const item of await menu.getByRole("menuitem").all()) {
+    await expectTouchTarget(item);
+  }
+
+  await expect(menu.getByRole("menuitem", { name: "Account" })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  // The menu moves the focus after the key press.
+  await expect(menu.getByRole("menuitem", { name: "Sessions" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(
+    main.getByRole("heading", { level: 1, name: "Sessions" }),
+  ).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe("/settings/sessions");
+  await expect(
+    navigation.getByRole("button", { name: "Sessions" }),
+  ).toBeVisible();
+});
+
+test.describe("wide screen", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test("given a wide screen, when a settings page loads, then its navigation is a side list next to the page", async ({
+    page,
+  }) => {
+    await fakeAdminSession(page);
+
+    await page.goto("/settings/account");
+    const main = page.getByRole("main");
+    const navigation = main.getByRole("navigation", { name: "Settings" });
+    const heading = main.getByRole("heading", { level: 1, name: "Account" });
+    await expect(heading).toBeVisible();
+    await expect(navigation.getByRole("link")).toHaveText(settingsPages);
+    for (const link of await navigation.getByRole("link").all()) {
+      await expect(link).toBeVisible();
+    }
+    await expect(navigation.getByRole("button")).toBeHidden();
+    const navigationBox = await visibleBounds(navigation);
+    expect(navigationBox.x + navigationBox.width).toBeLessThanOrEqual(
+      (await visibleBounds(heading)).x,
+    );
+    await expectNoHorizontalScroll(page);
+  });
 });

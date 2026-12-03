@@ -17,8 +17,21 @@ import { Route as SetupRouteImport } from './routes/setup'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedImportsRouteImport } from './routes/_authenticated/imports'
+import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin/index'
+import { Route as AuthenticatedAdminAuditRouteImport } from './routes/_authenticated/admin/audit'
+import { Route as AuthenticatedAdminBackupsRouteImport } from './routes/_authenticated/admin/backups'
+import { Route as AuthenticatedAdminJobsRouteImport } from './routes/_authenticated/admin/jobs'
+import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authenticated/admin/users'
 import { Route as AuthenticatedImportsXmlRouteImport } from './routes/_authenticated/imports_.xml'
+import { Route as AuthenticatedSettingsIndexRouteImport } from './routes/_authenticated/settings/index'
+import { Route as AuthenticatedSettingsAccountRouteImport } from './routes/_authenticated/settings/account'
+import { Route as AuthenticatedSettingsBlockRulesRouteImport } from './routes/_authenticated/settings/block-rules'
+import { Route as AuthenticatedSettingsHealthAutoExportRouteImport } from './routes/_authenticated/settings/health-auto-export'
+import { Route as AuthenticatedSettingsPrioritiesRouteImport } from './routes/_authenticated/settings/priorities'
+import { Route as AuthenticatedSettingsSecurityRouteImport } from './routes/_authenticated/settings/security'
+import { Route as AuthenticatedSettingsSessionsRouteImport } from './routes/_authenticated/settings/sessions'
+import { Route as AuthenticatedSettingsSourcesRouteImport } from './routes/_authenticated/settings/sources'
 import { Route as AuthenticatedSettingsTokensRouteImport } from './routes/_authenticated/settings/tokens'
 
 const AuthenticatedRoute = AuthenticatedRouteImport.update({
@@ -60,9 +73,35 @@ const AuthenticatedImportsRoute = AuthenticatedImportsRouteImport.update({
   path: '/imports',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
 const AuthenticatedAdminIndexRoute = AuthenticatedAdminIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AuthenticatedAdminRoute,
+} as any)
+const AuthenticatedAdminAuditRoute = AuthenticatedAdminAuditRouteImport.update({
+  id: '/audit',
+  path: '/audit',
+  getParentRoute: () => AuthenticatedAdminRoute,
+} as any)
+const AuthenticatedAdminBackupsRoute =
+  AuthenticatedAdminBackupsRouteImport.update({
+    id: '/backups',
+    path: '/backups',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
+const AuthenticatedAdminJobsRoute = AuthenticatedAdminJobsRouteImport.update({
+  id: '/jobs',
+  path: '/jobs',
+  getParentRoute: () => AuthenticatedAdminRoute,
+} as any)
+const AuthenticatedAdminUsersRoute = AuthenticatedAdminUsersRouteImport.update({
+  id: '/users',
+  path: '/users',
   getParentRoute: () => AuthenticatedAdminRoute,
 } as any)
 const AuthenticatedImportsXmlRoute = AuthenticatedImportsXmlRouteImport.update({
@@ -70,11 +109,59 @@ const AuthenticatedImportsXmlRoute = AuthenticatedImportsXmlRouteImport.update({
   path: '/imports/xml',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const AuthenticatedSettingsIndexRoute =
+  AuthenticatedSettingsIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedSettingsRoute,
+  } as any)
+const AuthenticatedSettingsAccountRoute =
+  AuthenticatedSettingsAccountRouteImport.update({
+    id: '/account',
+    path: '/account',
+    getParentRoute: () => AuthenticatedSettingsRoute,
+  } as any)
+const AuthenticatedSettingsBlockRulesRoute =
+  AuthenticatedSettingsBlockRulesRouteImport.update({
+    id: '/block-rules',
+    path: '/block-rules',
+    getParentRoute: () => AuthenticatedSettingsRoute,
+  } as any)
+const AuthenticatedSettingsHealthAutoExportRoute =
+  AuthenticatedSettingsHealthAutoExportRouteImport.update({
+    id: '/health-auto-export',
+    path: '/health-auto-export',
+    getParentRoute: () => AuthenticatedSettingsRoute,
+  } as any)
+const AuthenticatedSettingsPrioritiesRoute =
+  AuthenticatedSettingsPrioritiesRouteImport.update({
+    id: '/priorities',
+    path: '/priorities',
+    getParentRoute: () => AuthenticatedSettingsRoute,
+  } as any)
+const AuthenticatedSettingsSecurityRoute =
+  AuthenticatedSettingsSecurityRouteImport.update({
+    id: '/security',
+    path: '/security',
+    getParentRoute: () => AuthenticatedSettingsRoute,
+  } as any)
+const AuthenticatedSettingsSessionsRoute =
+  AuthenticatedSettingsSessionsRouteImport.update({
+    id: '/sessions',
+    path: '/sessions',
+    getParentRoute: () => AuthenticatedSettingsRoute,
+  } as any)
+const AuthenticatedSettingsSourcesRoute =
+  AuthenticatedSettingsSourcesRouteImport.update({
+    id: '/sources',
+    path: '/sources',
+    getParentRoute: () => AuthenticatedSettingsRoute,
+  } as any)
 const AuthenticatedSettingsTokensRoute =
   AuthenticatedSettingsTokensRouteImport.update({
-    id: '/settings/tokens',
-    path: '/settings/tokens',
-    getParentRoute: () => AuthenticatedRoute,
+    id: '/tokens',
+    path: '/tokens',
+    getParentRoute: () => AuthenticatedSettingsRoute,
   } as any)
 
 export interface FileRoutesByFullPath {
@@ -85,9 +172,22 @@ export interface FileRoutesByFullPath {
   '/setup': typeof SetupRoute
   '/admin': typeof AuthenticatedAdminRouteWithChildren
   '/imports': typeof AuthenticatedImportsRoute
+  '/settings': typeof AuthenticatedSettingsRouteWithChildren
+  '/admin/audit': typeof AuthenticatedAdminAuditRoute
+  '/admin/backups': typeof AuthenticatedAdminBackupsRoute
+  '/admin/jobs': typeof AuthenticatedAdminJobsRoute
+  '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/imports/xml': typeof AuthenticatedImportsXmlRoute
+  '/settings/account': typeof AuthenticatedSettingsAccountRoute
+  '/settings/block-rules': typeof AuthenticatedSettingsBlockRulesRoute
+  '/settings/health-auto-export': typeof AuthenticatedSettingsHealthAutoExportRoute
+  '/settings/priorities': typeof AuthenticatedSettingsPrioritiesRoute
+  '/settings/security': typeof AuthenticatedSettingsSecurityRoute
+  '/settings/sessions': typeof AuthenticatedSettingsSessionsRoute
+  '/settings/sources': typeof AuthenticatedSettingsSourcesRoute
   '/settings/tokens': typeof AuthenticatedSettingsTokensRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
+  '/settings/': typeof AuthenticatedSettingsIndexRoute
 }
 export interface FileRoutesByTo {
   '/invite': typeof InviteRoute
@@ -96,9 +196,21 @@ export interface FileRoutesByTo {
   '/setup': typeof SetupRoute
   '/imports': typeof AuthenticatedImportsRoute
   '/': typeof AuthenticatedIndexRoute
+  '/admin/audit': typeof AuthenticatedAdminAuditRoute
+  '/admin/backups': typeof AuthenticatedAdminBackupsRoute
+  '/admin/jobs': typeof AuthenticatedAdminJobsRoute
+  '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/imports/xml': typeof AuthenticatedImportsXmlRoute
+  '/settings/account': typeof AuthenticatedSettingsAccountRoute
+  '/settings/block-rules': typeof AuthenticatedSettingsBlockRulesRoute
+  '/settings/health-auto-export': typeof AuthenticatedSettingsHealthAutoExportRoute
+  '/settings/priorities': typeof AuthenticatedSettingsPrioritiesRoute
+  '/settings/security': typeof AuthenticatedSettingsSecurityRoute
+  '/settings/sessions': typeof AuthenticatedSettingsSessionsRoute
+  '/settings/sources': typeof AuthenticatedSettingsSourcesRoute
   '/settings/tokens': typeof AuthenticatedSettingsTokensRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
+  '/settings': typeof AuthenticatedSettingsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -109,10 +221,23 @@ export interface FileRoutesById {
   '/setup': typeof SetupRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteWithChildren
   '/_authenticated/imports': typeof AuthenticatedImportsRoute
+  '/_authenticated/settings': typeof AuthenticatedSettingsRouteWithChildren
   '/_authenticated/': typeof AuthenticatedIndexRoute
+  '/_authenticated/admin/audit': typeof AuthenticatedAdminAuditRoute
+  '/_authenticated/admin/backups': typeof AuthenticatedAdminBackupsRoute
+  '/_authenticated/admin/jobs': typeof AuthenticatedAdminJobsRoute
+  '/_authenticated/admin/users': typeof AuthenticatedAdminUsersRoute
   '/_authenticated/imports_/xml': typeof AuthenticatedImportsXmlRoute
+  '/_authenticated/settings/account': typeof AuthenticatedSettingsAccountRoute
+  '/_authenticated/settings/block-rules': typeof AuthenticatedSettingsBlockRulesRoute
+  '/_authenticated/settings/health-auto-export': typeof AuthenticatedSettingsHealthAutoExportRoute
+  '/_authenticated/settings/priorities': typeof AuthenticatedSettingsPrioritiesRoute
+  '/_authenticated/settings/security': typeof AuthenticatedSettingsSecurityRoute
+  '/_authenticated/settings/sessions': typeof AuthenticatedSettingsSessionsRoute
+  '/_authenticated/settings/sources': typeof AuthenticatedSettingsSourcesRoute
   '/_authenticated/settings/tokens': typeof AuthenticatedSettingsTokensRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
+  '/_authenticated/settings/': typeof AuthenticatedSettingsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -124,9 +249,22 @@ export interface FileRouteTypes {
     | '/setup'
     | '/admin'
     | '/imports'
+    | '/settings'
+    | '/admin/audit'
+    | '/admin/backups'
+    | '/admin/jobs'
+    | '/admin/users'
     | '/imports/xml'
+    | '/settings/account'
+    | '/settings/block-rules'
+    | '/settings/health-auto-export'
+    | '/settings/priorities'
+    | '/settings/security'
+    | '/settings/sessions'
+    | '/settings/sources'
     | '/settings/tokens'
     | '/admin/'
+    | '/settings/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/invite'
@@ -135,9 +273,21 @@ export interface FileRouteTypes {
     | '/setup'
     | '/imports'
     | '/'
+    | '/admin/audit'
+    | '/admin/backups'
+    | '/admin/jobs'
+    | '/admin/users'
     | '/imports/xml'
+    | '/settings/account'
+    | '/settings/block-rules'
+    | '/settings/health-auto-export'
+    | '/settings/priorities'
+    | '/settings/security'
+    | '/settings/sessions'
+    | '/settings/sources'
     | '/settings/tokens'
     | '/admin'
+    | '/settings'
   id:
     | '__root__'
     | '/_authenticated'
@@ -147,10 +297,23 @@ export interface FileRouteTypes {
     | '/setup'
     | '/_authenticated/admin'
     | '/_authenticated/imports'
+    | '/_authenticated/settings'
     | '/_authenticated/'
+    | '/_authenticated/admin/audit'
+    | '/_authenticated/admin/backups'
+    | '/_authenticated/admin/jobs'
+    | '/_authenticated/admin/users'
     | '/_authenticated/imports_/xml'
+    | '/_authenticated/settings/account'
+    | '/_authenticated/settings/block-rules'
+    | '/_authenticated/settings/health-auto-export'
+    | '/_authenticated/settings/priorities'
+    | '/_authenticated/settings/security'
+    | '/_authenticated/settings/sessions'
+    | '/_authenticated/settings/sources'
     | '/_authenticated/settings/tokens'
     | '/_authenticated/admin/'
+    | '/_authenticated/settings/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -219,11 +382,46 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedImportsRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/settings': {
+      id: '/_authenticated/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof AuthenticatedSettingsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/admin/': {
       id: '/_authenticated/admin/'
       path: '/'
       fullPath: '/admin/'
       preLoaderRoute: typeof AuthenticatedAdminIndexRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/audit': {
+      id: '/_authenticated/admin/audit'
+      path: '/audit'
+      fullPath: '/admin/audit'
+      preLoaderRoute: typeof AuthenticatedAdminAuditRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/backups': {
+      id: '/_authenticated/admin/backups'
+      path: '/backups'
+      fullPath: '/admin/backups'
+      preLoaderRoute: typeof AuthenticatedAdminBackupsRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/jobs': {
+      id: '/_authenticated/admin/jobs'
+      path: '/jobs'
+      fullPath: '/admin/jobs'
+      preLoaderRoute: typeof AuthenticatedAdminJobsRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/users': {
+      id: '/_authenticated/admin/users'
+      path: '/users'
+      fullPath: '/admin/users'
+      preLoaderRoute: typeof AuthenticatedAdminUsersRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
     '/_authenticated/imports_/xml': {
@@ -233,41 +431,135 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedImportsXmlRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/settings/': {
+      id: '/_authenticated/settings/'
+      path: '/'
+      fullPath: '/settings/'
+      preLoaderRoute: typeof AuthenticatedSettingsIndexRouteImport
+      parentRoute: typeof AuthenticatedSettingsRoute
+    }
+    '/_authenticated/settings/account': {
+      id: '/_authenticated/settings/account'
+      path: '/account'
+      fullPath: '/settings/account'
+      preLoaderRoute: typeof AuthenticatedSettingsAccountRouteImport
+      parentRoute: typeof AuthenticatedSettingsRoute
+    }
+    '/_authenticated/settings/block-rules': {
+      id: '/_authenticated/settings/block-rules'
+      path: '/block-rules'
+      fullPath: '/settings/block-rules'
+      preLoaderRoute: typeof AuthenticatedSettingsBlockRulesRouteImport
+      parentRoute: typeof AuthenticatedSettingsRoute
+    }
+    '/_authenticated/settings/health-auto-export': {
+      id: '/_authenticated/settings/health-auto-export'
+      path: '/health-auto-export'
+      fullPath: '/settings/health-auto-export'
+      preLoaderRoute: typeof AuthenticatedSettingsHealthAutoExportRouteImport
+      parentRoute: typeof AuthenticatedSettingsRoute
+    }
+    '/_authenticated/settings/priorities': {
+      id: '/_authenticated/settings/priorities'
+      path: '/priorities'
+      fullPath: '/settings/priorities'
+      preLoaderRoute: typeof AuthenticatedSettingsPrioritiesRouteImport
+      parentRoute: typeof AuthenticatedSettingsRoute
+    }
+    '/_authenticated/settings/security': {
+      id: '/_authenticated/settings/security'
+      path: '/security'
+      fullPath: '/settings/security'
+      preLoaderRoute: typeof AuthenticatedSettingsSecurityRouteImport
+      parentRoute: typeof AuthenticatedSettingsRoute
+    }
+    '/_authenticated/settings/sessions': {
+      id: '/_authenticated/settings/sessions'
+      path: '/sessions'
+      fullPath: '/settings/sessions'
+      preLoaderRoute: typeof AuthenticatedSettingsSessionsRouteImport
+      parentRoute: typeof AuthenticatedSettingsRoute
+    }
+    '/_authenticated/settings/sources': {
+      id: '/_authenticated/settings/sources'
+      path: '/sources'
+      fullPath: '/settings/sources'
+      preLoaderRoute: typeof AuthenticatedSettingsSourcesRouteImport
+      parentRoute: typeof AuthenticatedSettingsRoute
+    }
     '/_authenticated/settings/tokens': {
       id: '/_authenticated/settings/tokens'
-      path: '/settings/tokens'
+      path: '/tokens'
       fullPath: '/settings/tokens'
       preLoaderRoute: typeof AuthenticatedSettingsTokensRouteImport
-      parentRoute: typeof AuthenticatedRoute
+      parentRoute: typeof AuthenticatedSettingsRoute
     }
   }
 }
 
 interface AuthenticatedAdminRouteChildren {
+  AuthenticatedAdminAuditRoute: typeof AuthenticatedAdminAuditRoute
+  AuthenticatedAdminBackupsRoute: typeof AuthenticatedAdminBackupsRoute
+  AuthenticatedAdminJobsRoute: typeof AuthenticatedAdminJobsRoute
+  AuthenticatedAdminUsersRoute: typeof AuthenticatedAdminUsersRoute
   AuthenticatedAdminIndexRoute: typeof AuthenticatedAdminIndexRoute
 }
 
 const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
+  AuthenticatedAdminAuditRoute: AuthenticatedAdminAuditRoute,
+  AuthenticatedAdminBackupsRoute: AuthenticatedAdminBackupsRoute,
+  AuthenticatedAdminJobsRoute: AuthenticatedAdminJobsRoute,
+  AuthenticatedAdminUsersRoute: AuthenticatedAdminUsersRoute,
   AuthenticatedAdminIndexRoute: AuthenticatedAdminIndexRoute,
 }
 
 const AuthenticatedAdminRouteWithChildren =
   AuthenticatedAdminRoute._addFileChildren(AuthenticatedAdminRouteChildren)
 
+interface AuthenticatedSettingsRouteChildren {
+  AuthenticatedSettingsAccountRoute: typeof AuthenticatedSettingsAccountRoute
+  AuthenticatedSettingsBlockRulesRoute: typeof AuthenticatedSettingsBlockRulesRoute
+  AuthenticatedSettingsHealthAutoExportRoute: typeof AuthenticatedSettingsHealthAutoExportRoute
+  AuthenticatedSettingsPrioritiesRoute: typeof AuthenticatedSettingsPrioritiesRoute
+  AuthenticatedSettingsSecurityRoute: typeof AuthenticatedSettingsSecurityRoute
+  AuthenticatedSettingsSessionsRoute: typeof AuthenticatedSettingsSessionsRoute
+  AuthenticatedSettingsSourcesRoute: typeof AuthenticatedSettingsSourcesRoute
+  AuthenticatedSettingsTokensRoute: typeof AuthenticatedSettingsTokensRoute
+  AuthenticatedSettingsIndexRoute: typeof AuthenticatedSettingsIndexRoute
+}
+
+const AuthenticatedSettingsRouteChildren: AuthenticatedSettingsRouteChildren = {
+  AuthenticatedSettingsAccountRoute: AuthenticatedSettingsAccountRoute,
+  AuthenticatedSettingsBlockRulesRoute: AuthenticatedSettingsBlockRulesRoute,
+  AuthenticatedSettingsHealthAutoExportRoute:
+    AuthenticatedSettingsHealthAutoExportRoute,
+  AuthenticatedSettingsPrioritiesRoute: AuthenticatedSettingsPrioritiesRoute,
+  AuthenticatedSettingsSecurityRoute: AuthenticatedSettingsSecurityRoute,
+  AuthenticatedSettingsSessionsRoute: AuthenticatedSettingsSessionsRoute,
+  AuthenticatedSettingsSourcesRoute: AuthenticatedSettingsSourcesRoute,
+  AuthenticatedSettingsTokensRoute: AuthenticatedSettingsTokensRoute,
+  AuthenticatedSettingsIndexRoute: AuthenticatedSettingsIndexRoute,
+}
+
+const AuthenticatedSettingsRouteWithChildren =
+  AuthenticatedSettingsRoute._addFileChildren(
+    AuthenticatedSettingsRouteChildren,
+  )
+
 interface AuthenticatedRouteChildren {
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRouteWithChildren
   AuthenticatedImportsRoute: typeof AuthenticatedImportsRoute
+  AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRouteWithChildren
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedImportsXmlRoute: typeof AuthenticatedImportsXmlRoute
-  AuthenticatedSettingsTokensRoute: typeof AuthenticatedSettingsTokensRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedAdminRoute: AuthenticatedAdminRouteWithChildren,
   AuthenticatedImportsRoute: AuthenticatedImportsRoute,
+  AuthenticatedSettingsRoute: AuthenticatedSettingsRouteWithChildren,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedImportsXmlRoute: AuthenticatedImportsXmlRoute,
-  AuthenticatedSettingsTokensRoute: AuthenticatedSettingsTokensRoute,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(

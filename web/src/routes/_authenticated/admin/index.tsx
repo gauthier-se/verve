@@ -1,18 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useTranslation } from "react-i18next";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
+/** The admin area opens on the users page. */
 export const Route = createFileRoute("/_authenticated/admin/")({
-  component: Admin,
+  beforeLoad: () => {
+    throw redirect({ to: "/admin/users" });
+  },
 });
-
-function Admin() {
-  const { t } = useTranslation();
-  return (
-    <div className="flex flex-col gap-2">
-      <h1 className="font-heading text-2xl font-semibold">
-        {t("admin.title")}
-      </h1>
-      <p className="text-muted-foreground">{t("admin.description")}</p>
-    </div>
-  );
-}
