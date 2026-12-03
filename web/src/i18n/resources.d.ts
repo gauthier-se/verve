@@ -88,7 +88,25 @@ export default interface Resources {
   },
   "common": {
     "account": {
-      "title": "Account"
+      "email": "Email",
+      "password": {
+        "changed": "Your password changed. Your other sessions were signed out.",
+        "confirmation": "Confirm new password",
+        "current": "Current password",
+        "currentRequired": "Enter your current password.",
+        "mismatch": "The passwords do not match.",
+        "new": "New password",
+        "newRequired": "Enter a new password.",
+        "submit": "Change password",
+        "title": "Password"
+      },
+      "role": "Role",
+      "roles": {
+        "admin": "Admin",
+        "member": "Member"
+      },
+      "title": "Account",
+      "username": "Username"
     },
     "admin": {
       "navigation": "Admin area"

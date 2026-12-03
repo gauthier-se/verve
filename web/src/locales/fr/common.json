@@ -1,6 +1,24 @@
 {
   "account": {
-    "title": "Compte"
+    "email": "E-mail",
+    "password": {
+      "changed": "Votre mot de passe a été changé. Vos autres sessions ont été déconnectées.",
+      "confirmation": "Confirmez le nouveau mot de passe",
+      "current": "Mot de passe actuel",
+      "currentRequired": "Saisissez votre mot de passe actuel.",
+      "mismatch": "Les mots de passe ne correspondent pas.",
+      "new": "Nouveau mot de passe",
+      "newRequired": "Saisissez un nouveau mot de passe.",
+      "submit": "Changer le mot de passe",
+      "title": "Mot de passe"
+    },
+    "role": "Rôle",
+    "roles": {
+      "admin": "Administrateur",
+      "member": "Membre"
+    },
+    "title": "Compte",
+    "username": "Nom d'utilisateur"
   },
   "admin": {
     "navigation": "Espace d'administration"
