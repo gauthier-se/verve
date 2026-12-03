@@ -26,10 +26,10 @@ Create four automations of type **REST API** in the app. Splitting the data this
 
 | Automation | Data Type | Settings | Sync Frequency |
 |---|---|---|---|
-| Verve metrics | **Health Metrics**: select every metric except sleep analysis | **Summarize Data** on, **Time Grouping** hours | Every hour (1 Hours) |
-| Verve sleep | **Health Metrics**: select sleep analysis only | **Summarize Data** off | Daily, mid-morning (1 Days, run after you wake up) |
-| Verve workouts | **Workouts** | **Include Route Data** on, **Include Workout Metrics** on, **Time Grouping** minutes | Every few hours (for example 4 Hours) |
-| Verve events | **Symptoms**, **Cycle Tracking**, **Heart Rate Notifications** (one data type per automation if the app asks for one) | Default | Daily (1 Days) |
+| Verve metrics | **Health Metrics**: select every metric except sleep analysis | **Summarize Data** on, **Time Grouping** hours | Every hour |
+| Verve sleep | **Health Metrics**: select sleep analysis only | **Summarize Data** off | Daily, mid-morning, after you wake up |
+| Verve workouts | **Workouts** | **Include Route Data** on, **Include Workout Metrics** on, workout metrics **Time Grouping** minutes | Every few hours |
+| Verve events | **Symptoms**, **Cycle Tracking**, **Heart Rate Notifications** | Default | Daily |
 
 The **Automation** column is a suggested name: any name works, and Verve shows it on the imports page.
 
@@ -61,7 +61,7 @@ Run an automation once by hand, then open **Imports** in Verve. Each request of 
 ## Trade-offs
 
 - **Hourly grouping of metrics.** With Summarize Data on and Time Grouping hours, the app sends one point per metric and hour, already deduplicated across your devices by HealthKit. Payloads stay small and the sync stays fast, but the metrics of this automation have a resolution of one hour: you cannot see the minute your heart rate peaked from them. A point of the current hour is replaced when the next sync sends it again with a new value. Days, weeks, months and years work too, with a coarser resolution. Minutes and seconds give finer charts at the cost of much larger payloads.
-- **Minute grouping for workout metrics.** Include Workout Metrics with Time Grouping minutes sends the heart rate, cadence, power and speed of each workout by the minute, which gives detailed workout charts even though the metrics automation is hourly. Seconds gives even finer charts with payloads up to sixty times larger.
+- **Minute grouping for workout metrics.** Include Workout Metrics with Time Grouping minutes sends the heart rate, cadence, power and speed of each workout by the minute, which gives detailed workout charts even though the metrics automation is hourly. Seconds gives even finer charts with much larger payloads.
 - **Summarized sleep is not stored.** A summarized sleep point holds totals for a night (hours of core, deep and REM sleep) without saying when each stage happened, so Verve cannot draw the night without inventing its timeline. It counts such points as unsupported. This is why sleep has its own automation, with Summarize Data off: the app then sends each stage with its start and end.
 
 ## Troubleshooting
@@ -133,10 +133,10 @@ The other metrics of the import are stored. Deselect the metric in the automatio
 
 ### Unknown unit
 
-The app lets you choose the units of its export, and Verve converts each value to the canonical unit of its type. A unit that Verve does not know makes the records of that metric invalid, with:
+The app lets you choose the units of its export, and Verve converts each value to the canonical unit of its type. A unit that Verve does not know makes the records of that metric invalid, under the type of Verve that the metric maps to, with:
 
 ```
-record 7 (<metric>): unit "<unit>" is not a unit of <canonical unit>
+record 7 (<type>): unit "<unit>" is not a unit of <canonical unit>
 ```
 
 Verve already accepts `bpm`, `mph` and `kmph`, which HealthKit writes otherwise. If another unit shows here, [report it](#report-a-problem-with-the-format), and in the meantime pick another unit for that metric in the app if it offers one.
