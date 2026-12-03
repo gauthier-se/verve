@@ -29,6 +29,12 @@ export function TimezoneForm({ user }: TimezoneFormProps) {
     onSubmit: ({ value }) => {
       update.mutate({ body: { timezone: value.timezone } });
     },
+    // An edited zone is no longer the saved one.
+    listeners: {
+      onChange: () => {
+        update.reset();
+      },
+    },
   });
 
   return (
