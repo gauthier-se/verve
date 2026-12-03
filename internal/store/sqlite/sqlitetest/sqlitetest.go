@@ -4,7 +4,9 @@ package sqlitetest
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sync"
@@ -27,7 +29,8 @@ var template = sync.OnceValues(func() ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("create template directory: %w", err)
 	}
-	defer os.RemoveAll(dir)
+	// The template is in memory once read: a directory left behind only costs a temporary file.
+	defer func() { _ = os.RemoveAll(dir) }()
 
 	path := filepath.Join(dir, "verve.db")
 
@@ -53,16 +56,30 @@ var template = sync.OnceValues(func() ([]byte, error) {
 	return data, nil
 })
 
-// Open opens a migrated database at path: a copy of a database that the test binary migrated
-// once. The caller closes it.
+// Open opens a migrated database at path. A new path gets a copy of a database that the test binary
+// migrated once. An existing database, such as one that a test opens again to restart on it, keeps
+// its rows and is migrated in place, as sqlite.Migrate would. The caller closes it.
 func Open(t testing.TB, path string) *sqlite.DB {
 	t.Helper()
 
-	data, err := template()
+	_, err := os.Stat(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		data, err := template()
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(path, data, dbFilePerm))
+
+		db, err := sqlite.Open(t.Context(), path)
+		require.NoError(t, err)
+
+		return db
+	}
+
 	require.NoError(t, err)
-	require.NoError(t, os.WriteFile(path, data, dbFilePerm))
 
 	db, err := sqlite.Open(t.Context(), path)
+	require.NoError(t, err)
+
+	_, err = sqlite.Migrate(t.Context(), db, sqlite.MigrateOptions{})
 	require.NoError(t, err)
 
 	return db
