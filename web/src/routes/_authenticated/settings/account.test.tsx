@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { CurrentUser } from "@/api/generated";
 import { getCurrentUserQueryKey } from "@/api/generated/@tanstack/react-query.gen";
+import { initI18n } from "@/i18n";
 import {
   acceptAccountDeletion,
   acceptPasswordChange,
@@ -88,6 +89,14 @@ async function confirmDeletion(
   await user.click(
     within(dialog).getByRole("button", { name: "Delete account" }),
   );
+}
+
+/** Moves the focus with Tab until it reaches `target`. */
+async function tabTo(user: UserEvent, target: HTMLElement) {
+  for (let i = 0; i < 30 && document.activeElement !== target; i++) {
+    await user.tab();
+  }
+  expect(target).toHaveFocus();
 }
 
 /** A change whose two new passwords match. */
@@ -417,6 +426,222 @@ describe("account page", () => {
       expect(
         queryClient.getQueryData(getCurrentUserQueryKey()),
       ).toBeUndefined();
+    });
+  });
+
+  describe("keyboard", () => {
+    it("given the keyboard only, when the user changes the password, then the form submits with Enter", async () => {
+      const user = userEvent.setup();
+      const bodies = acceptPasswordChange();
+      await openAccountPage();
+      const form = screen.getByRole("form", { name: "Password" });
+
+      await tabTo(user, within(form).getByLabelText("Current password"));
+      await user.keyboard(validChange.current);
+      await user.tab();
+      expect(within(form).getByLabelText("New password")).toHaveFocus();
+      await user.keyboard(validChange.password);
+      await user.tab();
+      expect(within(form).getByLabelText("Confirm new password")).toHaveFocus();
+      await user.keyboard(`${validChange.confirmation}{Enter}`);
+
+      expect(await within(form).findByRole("status")).toHaveTextContent(
+        "Your password changed.",
+      );
+      expect(bodies).toHaveLength(1);
+    });
+
+    it("given the keyboard only, when the user saves a timezone, then the form submits with Enter", async () => {
+      const user = userEvent.setup();
+      const bodies = acceptPreferences();
+      await openAccountPage();
+      const form = screen.getByRole("form", { name: "Timezone" });
+
+      await tabTo(
+        user,
+        within(form).getByRole("textbox", { name: "Timezone" }),
+      );
+      await user.keyboard("{Control>}a{/Control}America/New_York{Enter}");
+
+      expect(await within(form).findByRole("status")).toHaveTextContent(
+        "Timezone saved.",
+      );
+      expect(bodies).toEqual([{ timezone: "America/New_York" }]);
+    });
+
+    it("given the keyboard only, when the user opens the deletion dialog, closes it with Escape, then deletes the account, then each step works", async () => {
+      const user = userEvent.setup();
+      const bodies = acceptAccountDeletion();
+      await openAccountPage();
+      const open = screen.getByRole("button", { name: "Delete account" });
+
+      await tabTo(user, open);
+      await user.keyboard("{Enter}");
+      await screen.findByRole("alertdialog", { name: "Delete your account?" });
+      await user.keyboard("{Escape}");
+      await waitFor(() => {
+        expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+      });
+      expect(open).toHaveFocus();
+      expect(bodies).toEqual([]);
+
+      await user.keyboard("{Enter}");
+      const dialog = await screen.findByRole("alertdialog", {
+        name: "Delete your account?",
+      });
+      await tabTo(user, within(dialog).getByLabelText("Password"));
+      await user.keyboard("correct horse battery staple{Enter}");
+
+      expect(
+        await screen.findByRole("heading", { level: 1, name: "Log in" }),
+      ).toBeInTheDocument();
+      expect(bodies).toEqual([{ password: "correct horse battery staple" }]);
+    });
+  });
+
+  describe("translation", () => {
+    it("given the app in French, then the account page and its deletion dialog are translated", async () => {
+      const user = userEvent.setup();
+      const i18n = await initI18n();
+      await i18n.changeLanguage("fr");
+      server.use(...fakeAuth({ user: member, signedIn: true }));
+      renderRoute("/settings/account");
+
+      await screen.findByRole("heading", { level: 1, name: "Compte" });
+      expect(accountDetails()).toEqual([
+        ["Nom d'utilisateur", "alice"],
+        ["E-mail", "alice@example.com"],
+        ["Rôle", "Membre"],
+      ]);
+      const passwordForm = screen.getByRole("form", { name: "Mot de passe" });
+      expect(
+        within(passwordForm).getByLabelText("Mot de passe actuel"),
+      ).toBeInTheDocument();
+      expect(
+        within(passwordForm).getByLabelText("Nouveau mot de passe"),
+      ).toBeInTheDocument();
+      expect(
+        within(passwordForm).getByLabelText(
+          "Confirmez le nouveau mot de passe",
+        ),
+      ).toBeInTheDocument();
+      expect(
+        within(passwordForm).getByRole("button", {
+          name: "Changer le mot de passe",
+        }),
+      ).toBeInTheDocument();
+      const timezoneForm = screen.getByRole("form", { name: "Fuseau horaire" });
+      expect(timezoneForm).toHaveAccessibleDescription(
+        "Vos journées commencent à minuit dans ce fuseau horaire. Le changer recalcule vos valeurs horaires et quotidiennes en arrière-plan.",
+      );
+      expect(
+        within(timezoneForm).getByRole("textbox", { name: "Fuseau horaire" }),
+      ).toBeInTheDocument();
+      expect(
+        within(timezoneForm).getByRole("button", { name: "Enregistrer" }),
+      ).toBeInTheDocument();
+
+      await user.click(
+        screen.getByRole("button", { name: "Supprimer le compte" }),
+      );
+      const dialog = await screen.findByRole("alertdialog", {
+        name: "Supprimer votre compte ?",
+      });
+      expect(dialog).toHaveAccessibleDescription(
+        "Tous les échantillons, entraînements, parcours, imports, sources, jetons et sessions de votre compte seront supprimés. Cette action est irréversible.",
+      );
+      expect(within(dialog).getByLabelText("Mot de passe")).toBeInTheDocument();
+      expect(
+        within(dialog).getByRole("button", { name: "Annuler" }),
+      ).toBeInTheDocument();
+      expect(
+        within(dialog).getByRole("button", { name: "Supprimer le compte" }),
+      ).toBeInTheDocument();
+    });
+
+    it.each([
+      {
+        name: "the password changed",
+        act: async (user: UserEvent) => {
+          acceptPasswordChange();
+          const form = screen.getByRole("form", { name: "Mot de passe" });
+          await user.type(
+            within(form).getByLabelText("Mot de passe actuel"),
+            validChange.current,
+          );
+          await user.type(
+            within(form).getByLabelText("Nouveau mot de passe"),
+            validChange.password,
+          );
+          await user.type(
+            within(form).getByLabelText("Confirmez le nouveau mot de passe"),
+            validChange.confirmation,
+          );
+          await user.click(
+            within(form).getByRole("button", {
+              name: "Changer le mot de passe",
+            }),
+          );
+          return form;
+        },
+        message:
+          "Votre mot de passe a été changé. Vos autres sessions ont été déconnectées.",
+      },
+      {
+        name: "the timezone is saved",
+        act: async (user: UserEvent) => {
+          acceptPreferences();
+          const form = screen.getByRole("form", { name: "Fuseau horaire" });
+          await user.click(
+            within(form).getByRole("button", { name: "Enregistrer" }),
+          );
+          return form;
+        },
+        message: "Fuseau horaire enregistré.",
+      },
+    ])(
+      "given the app in French, when $name, then the page says so in French",
+      async ({ act, message }) => {
+        const user = userEvent.setup();
+        const i18n = await initI18n();
+        await i18n.changeLanguage("fr");
+        server.use(...fakeAuth({ user: member, signedIn: true }));
+        renderRoute("/settings/account");
+        await screen.findByRole("heading", { level: 1, name: "Compte" });
+
+        const form = await act(user);
+
+        expect(await within(form).findByRole("status")).toHaveTextContent(
+          message,
+        );
+      },
+    );
+
+    it("given the app in French, when the API answers last_admin to a deletion, then the dialog says so in French", async () => {
+      const user = userEvent.setup();
+      const i18n = await initI18n();
+      await i18n.changeLanguage("fr");
+      server.use(
+        http.delete(accountPath, () =>
+          rejection({ status: 409, code: "last_admin" }),
+        ),
+        ...fakeAuth({ user: admin, signedIn: true }),
+      );
+      renderRoute("/settings/account");
+      await screen.findByRole("heading", { level: 1, name: "Compte" });
+
+      await user.click(
+        screen.getByRole("button", { name: "Supprimer le compte" }),
+      );
+      const dialog = await screen.findByRole("alertdialog");
+      await user.type(within(dialog).getByLabelText("Mot de passe"), "x");
+      await user.click(
+        within(dialog).getByRole("button", { name: "Supprimer le compte" }),
+      );
+
+      expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+        "C'est le dernier administrateur actif de Verve. Nommez d'abord un autre compte administrateur.",
+      );
     });
   });
 });
