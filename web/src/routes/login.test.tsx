@@ -61,6 +61,14 @@ describe("login page", () => {
     expect(passwordField).toHaveAttribute("autocomplete", "current-password");
   });
 
+  it("given the login page after the user deleted their account, then it says that the account is being deleted", async () => {
+    renderRoute("/login?accountDeleted=true");
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Your account is being deleted, with all its data.",
+    );
+  });
+
   it.each([
     { target: "/admin/users", heading: "Users" },
     { target: "/?period=week", heading: "Verve" },

@@ -4,7 +4,14 @@ import { http } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { CurrentUser } from "@/api/generated";
-import { acceptPasswordChange, passwordPath, rejection } from "@/test/account";
+import { getCurrentUserQueryKey } from "@/api/generated/@tanstack/react-query.gen";
+import {
+  acceptAccountDeletion,
+  acceptPasswordChange,
+  accountPath,
+  passwordPath,
+  rejection,
+} from "@/test/account";
 import { renderRoute } from "@/test/render";
 import { admin, fakeAuth, member, server } from "@/test/server";
 import {
@@ -63,6 +70,24 @@ async function saveTimezone(user: UserEvent, timezone: string) {
   await user.type(field, timezone);
   await user.click(within(form).getByRole("button", { name: "Save" }));
   return form;
+}
+
+/** Opens the deletion dialog of the account with a click. */
+async function openDeletionDialog(user: UserEvent) {
+  await user.click(screen.getByRole("button", { name: "Delete account" }));
+  return screen.findByRole("alertdialog", { name: "Delete your account?" });
+}
+
+/** Enters `password` in the deletion dialog and confirms the deletion. */
+async function confirmDeletion(
+  user: UserEvent,
+  dialog: HTMLElement,
+  password: string,
+) {
+  await user.type(within(dialog).getByLabelText("Password"), password);
+  await user.click(
+    within(dialog).getByRole("button", { name: "Delete account" }),
+  );
 }
 
 /** A change whose two new passwords match. */
@@ -300,6 +325,98 @@ describe("account page", () => {
       expect(field).toHaveAttribute("aria-invalid", "true");
       expect(field).toHaveAccessibleDescription("Enter a timezone.");
       expect(bodies).toEqual([]);
+    });
+  });
+
+  describe("deletion", () => {
+    it("given the delete action, when the user opens it, then a dialog says what will be removed and asks the password", async () => {
+      const user = userEvent.setup();
+      await openAccountPage();
+
+      const dialog = await openDeletionDialog(user);
+
+      expect(dialog).toHaveAccessibleDescription(
+        "Every sample, workout, route, import, source, token and session of your account will be removed. This cannot be undone.",
+      );
+      const password = within(dialog).getByLabelText("Password");
+      expect(password).toHaveAttribute("type", "password");
+      expect(password).toHaveAttribute("autocomplete", "current-password");
+    });
+
+    it("given the deletion dialog, when the password is empty, then the field says that it is required and nothing is sent", async () => {
+      const user = userEvent.setup();
+      const bodies = acceptAccountDeletion();
+      await openAccountPage();
+      const dialog = await openDeletionDialog(user);
+
+      await user.click(
+        within(dialog).getByRole("button", { name: "Delete account" }),
+      );
+
+      expect(
+        within(dialog).getByLabelText("Password"),
+      ).toHaveAccessibleDescription("Enter your password.");
+      expect(bodies).toEqual([]);
+    });
+
+    it.each([
+      {
+        status: 403,
+        code: "invalid_credentials",
+        message: "The username, email or password is incorrect.",
+      },
+      {
+        status: 409,
+        code: "last_admin",
+        message:
+          "This is the last active admin of Verve. Make another account an admin first.",
+      },
+      {
+        status: 429,
+        code: "rate_limited",
+        retryAfter: 90,
+        message: "Too many attempts. Try again in 1m 30s.",
+      },
+    ])(
+      "given the deletion dialog, when the API answers $code, then the dialog stays open with its translated message",
+      async ({ message, ...problem }) => {
+        const user = userEvent.setup();
+        server.use(http.delete(accountPath, () => rejection(problem)));
+        const { router } = await openAccountPage(admin);
+        const dialog = await openDeletionDialog(user);
+
+        await confirmDeletion(user, dialog, "not the password");
+
+        expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+          message,
+        );
+        expect(dialog).toBeInTheDocument();
+        expect(router.state.location.pathname).toBe("/settings/account");
+      },
+    );
+
+    it("given the deletion dialog, when the API answers 202, then the app clears the data it cached for the account and goes to the login page, which says that the account is being deleted", async () => {
+      const user = userEvent.setup();
+      const bodies = acceptAccountDeletion();
+      const { queryClient, router } = await openAccountPage();
+      const cached = ["data of the account"];
+      queryClient.setQueryData(cached, "health data");
+      const dialog = await openDeletionDialog(user);
+
+      await confirmDeletion(user, dialog, "correct horse battery staple");
+
+      expect(
+        await screen.findByRole("heading", { level: 1, name: "Log in" }),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Your account is being deleted, with all its data.",
+      );
+      expect(bodies).toEqual([{ password: "correct horse battery staple" }]);
+      expect(router.state.location.pathname).toBe("/login");
+      expect(queryClient.getQueryData(cached)).toBeUndefined();
+      expect(
+        queryClient.getQueryData(getCurrentUserQueryKey()),
+      ).toBeUndefined();
     });
   });
 });
