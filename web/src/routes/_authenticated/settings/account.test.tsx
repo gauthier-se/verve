@@ -12,8 +12,8 @@ import {
   acceptPasswordChange,
   accountPath,
   passwordPath,
-  rejection,
 } from "@/test/account";
+import { rejection } from "@/test/problem";
 import { renderRoute } from "@/test/render";
 import { admin, fakeAuth, member, server } from "@/test/server";
 import {
@@ -419,8 +419,8 @@ describe("account page", () => {
       const user = userEvent.setup();
       const bodies = acceptAccountDeletion();
       const { queryClient, router } = await openAccountPage();
-      const cached = ["data of the account"];
-      queryClient.setQueryData(cached, "health data");
+      const cachedKey = ["data of the account"];
+      queryClient.setQueryData(cachedKey, "health data");
       const dialog = await openDeletionDialog(user);
 
       await confirmDeletion(user, dialog, "correct horse battery staple");
@@ -433,7 +433,7 @@ describe("account page", () => {
       );
       expect(bodies).toEqual([{ password: "correct horse battery staple" }]);
       expect(router.state.location.pathname).toBe("/login");
-      expect(queryClient.getQueryData(cached)).toBeUndefined();
+      expect(queryClient.getQueryData(cachedKey)).toBeUndefined();
       expect(
         queryClient.getQueryData(getCurrentUserQueryKey()),
       ).toBeUndefined();

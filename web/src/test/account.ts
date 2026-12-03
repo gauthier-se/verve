@@ -4,7 +4,6 @@ import type {
   ChangePasswordInputBody,
   DeleteAccountInputBody,
 } from "@/api/generated";
-import { problemResponse } from "@/test/problem";
 import { server } from "@/test/server";
 
 /** The path of the password of the user of the session. */
@@ -49,23 +48,4 @@ export function acceptAccountDeletion() {
     ),
   );
   return bodies;
-}
-
-interface Rejection {
-  status: number;
-  code: string;
-  /** The wait of the Retry-After header, in seconds, for `rate_limited`. */
-  retryAfter?: number;
-}
-
-/**
- * An error response of the API with the problem of `code`, and the
- * Retry-After header when `retryAfter` gives a wait.
- */
-export function rejection({ status, code, retryAfter }: Rejection) {
-  const response = problemResponse({ title: "Error", status, code });
-  if (retryAfter !== undefined) {
-    response.headers.set("Retry-After", String(retryAfter));
-  }
-  return response;
 }

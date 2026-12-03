@@ -19,10 +19,13 @@ export function PasswordForm() {
   // The passwords leave the mutation cache with the form.
   const change = useMutation({ ...changePasswordMutationOptions(), gcTime: 0 });
   const form = useAppForm({
-    defaultValues: { current: "", password: "", confirmation: "" },
+    defaultValues: { currentPassword: "", password: "", confirmation: "" },
     onSubmit: ({ value, formApi }) => {
       change.mutate(
-        { currentPassword: value.current, newPassword: value.password },
+        {
+          currentPassword: value.currentPassword,
+          newPassword: value.password,
+        },
         {
           onSuccess: () => {
             formApi.reset();
@@ -57,7 +60,7 @@ export function PasswordForm() {
           </p>
         )}
         <form.AppField
-          name="current"
+          name="currentPassword"
           validators={{
             onChange: ({ value }) =>
               value === "" ? t("account.password.currentRequired") : undefined,
