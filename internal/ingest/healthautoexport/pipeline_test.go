@@ -717,3 +717,50 @@ func TestPipeline_XMLRunAndHAERun_AreDuplicatesOfOneSource(t *testing.T) {
 		})
 	}
 }
+
+// Given the events fixture, when its job runs, then the symptoms, cycle tracking items and heart rate
+// notifications are category samples of their types, the readings of a notification are not stored,
+// and the names that the catalog does not list count as unsupported under their name with a sample
+// error message that names it.
+func TestPipeline_Events_AreCategorySamplesOfTheirTypes(t *testing.T) {
+	t.Parallel()
+
+	e := newJobEnv(t)
+	imp := e.pushPayload(t, "Default", fixture(t, "events.json"))
+
+	require.Equal(t, store.ImportCompleted, imp.Status)
+	require.Equal(t, store.ImportCounters{Received: 17, Inserted: 10, Invalid: 4, Unsupported: 3}, imp.Report.Total, "%q", imp.Report.Errors)
+	require.Equal(t, store.ImportCounters{Received: 1, Unsupported: 1}, imp.Report.Types["Teleportation Sickness"])
+	require.Equal(t, store.ImportCounters{Received: 1, Unsupported: 1}, imp.Report.Types["Basal Moon Phase"])
+	require.Equal(t, store.ImportCounters{Received: 1, Unsupported: 1}, imp.Report.Types["future_heart_notification"])
+	requireError(t, imp, "Teleportation Sickness")
+
+	flow := e.samplesOf(t, "menstrual_flow")
+	require.Len(t, flow, 3)
+	require.Equal(t, []string{"heavy", "medium", "light"}, []string{flow[0].Category, flow[1].Category, flow[2].Category})
+	require.JSONEq(t, `{"HKMenstrualCycleStart": "1"}`, string(flow[0].Metadata))
+
+	require.Equal(t, "not_applicable", e.samplesOf(t, "pregnancy")[0].Category)
+
+	high := e.samplesOf(t, "high_heart_rate_event")
+	require.Len(t, high, 1)
+	require.Equal(t, 10*time.Minute, high[0].End.Sub(high[0].Start))
+	require.JSONEq(t, `{"threshold": 120}`, string(high[0].Metadata))
+	require.Len(t, e.samplesOf(t, "low_heart_rate_event"), 1)
+	require.Len(t, e.samplesOf(t, "irregular_heart_rhythm_event"), 1)
+	require.Empty(t, e.samplesOf(t, "heart_rate"), "the readings of a notification are not stored")
+}
+
+// Given the events fixture sent again, then every item that was stored counts as a duplicate.
+func TestPipeline_EventsSentAgain_AreDuplicates(t *testing.T) {
+	t.Parallel()
+
+	e := newJobEnv(t)
+	e.pushPayload(t, "Default", fixture(t, "events.json"))
+
+	again := e.pushPayload(t, "Default", fixture(t, "events.json"))
+
+	require.Equal(t, store.ImportCompleted, again.Status)
+	require.Equal(t, store.ImportCounters{Received: 17, Duplicates: 10, Invalid: 4, Unsupported: 3}, again.Report.Total)
+	require.Len(t, e.samplesOf(t, "menstrual_flow"), 3)
+}
