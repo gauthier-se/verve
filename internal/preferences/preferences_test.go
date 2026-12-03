@@ -12,6 +12,7 @@ import (
 	"github.com/gauthier-se/verve/internal/clock"
 	"github.com/gauthier-se/verve/internal/store"
 	"github.com/gauthier-se/verve/internal/store/sqlite"
+	"github.com/gauthier-se/verve/internal/store/sqlite/sqlitetest"
 )
 
 // newTestUser returns a store on a migrated database in a fresh temporary directory, and a user of
@@ -19,11 +20,7 @@ import (
 func newTestUser(t *testing.T) (store.Store, store.User) {
 	t.Helper()
 
-	db, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "verve.db"))
-	require.NoError(t, err)
-
-	_, err = sqlite.Migrate(t.Context(), db, sqlite.MigrateOptions{})
-	require.NoError(t, err)
+	db := sqlitetest.Open(t, filepath.Join(t.TempDir(), "verve.db"))
 
 	s := sqlite.New(db, clock.NewFake(time.Date(2026, 11, 6, 9, 0, 0, 0, time.UTC)))
 	t.Cleanup(func() { require.NoError(t, s.Close(context.Background())) })

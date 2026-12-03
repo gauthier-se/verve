@@ -16,6 +16,7 @@ import (
 	"github.com/gauthier-se/verve/internal/ingest/applexml"
 	"github.com/gauthier-se/verve/internal/store"
 	"github.com/gauthier-se/verve/internal/store/sqlite"
+	"github.com/gauthier-se/verve/internal/store/sqlite/sqlitetest"
 	"github.com/gauthier-se/verve/internal/synthexport"
 	"github.com/gauthier-se/verve/internal/workouts"
 	"github.com/gauthier-se/verve/internal/workouts/route"
@@ -41,11 +42,7 @@ func newImporter(t *testing.T) *importer {
 
 	ctx := t.Context()
 
-	db, err := sqlite.Open(ctx, filepath.Join(t.TempDir(), "verve.db"))
-	require.NoError(t, err)
-
-	_, err = sqlite.Migrate(ctx, db, sqlite.MigrateOptions{})
-	require.NoError(t, err)
+	db := sqlitetest.Open(t, filepath.Join(t.TempDir(), "verve.db"))
 
 	s := sqlite.New(db, clock.NewFake(importTime))
 	t.Cleanup(func() { require.NoError(t, s.Close(context.Background())) })

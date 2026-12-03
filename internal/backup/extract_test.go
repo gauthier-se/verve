@@ -14,6 +14,7 @@ import (
 
 	"github.com/gauthier-se/verve/internal/backup"
 	"github.com/gauthier-se/verve/internal/store/sqlite"
+	"github.com/gauthier-se/verve/internal/store/sqlite/sqlitetest"
 )
 
 // tarEntry is a file of an archive built by hand.
@@ -84,11 +85,7 @@ func migratedDB(t *testing.T) []byte {
 
 	path := filepath.Join(t.TempDir(), "verve.db")
 
-	db, err := sqlite.Open(t.Context(), path)
-	require.NoError(t, err)
-
-	_, err = sqlite.Migrate(t.Context(), db, sqlite.MigrateOptions{})
-	require.NoError(t, err)
+	db := sqlitetest.Open(t, path)
 	require.NoError(t, db.Close(t.Context()))
 
 	content, err := os.ReadFile(path) //nolint:gosec // G304: the path is in the temporary directory of the test

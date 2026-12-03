@@ -16,6 +16,7 @@ import (
 	"github.com/gauthier-se/verve/internal/config"
 	"github.com/gauthier-se/verve/internal/store"
 	"github.com/gauthier-se/verve/internal/store/sqlite"
+	"github.com/gauthier-se/verve/internal/store/sqlite/sqlitetest"
 )
 
 // sourceKey is the secret key of the instance that the archives of the tests come from.
@@ -475,11 +476,7 @@ func TestRestore_CurrentDatabaseNewer_RollsBack(t *testing.T) {
 	require.NoError(t, err)
 
 	// Closed before the restore, unlike the database of setFutureSchemaVersion.
-	db, err := sqlite.Open(t.Context(), newLayout(cfg.DataDir).DB)
-	require.NoError(t, err)
-
-	_, err = sqlite.Migrate(t.Context(), db, sqlite.MigrateOptions{})
-	require.NoError(t, err)
+	db := sqlitetest.Open(t, newLayout(cfg.DataDir).DB)
 
 	_, err = db.Write().ExecContext(t.Context(),
 		"INSERT INTO goose_db_version (version_id, is_applied) VALUES (?, 1)", sqlite.LatestVersion()+1)

@@ -13,6 +13,7 @@ import (
 	"github.com/gauthier-se/verve/internal/clock"
 	"github.com/gauthier-se/verve/internal/store"
 	"github.com/gauthier-se/verve/internal/store/sqlite"
+	"github.com/gauthier-se/verve/internal/store/sqlite/sqlitetest"
 )
 
 // seriesEnv is a migrated store with the shipped catalog, a user and a source, whose aggregate rows
@@ -28,11 +29,7 @@ func newSeriesEnv(t testing.TB) seriesEnv {
 
 	ctx := t.Context()
 
-	db, err := sqlite.Open(ctx, filepath.Join(t.TempDir(), "verve.db"))
-	require.NoError(t, err)
-
-	_, err = sqlite.Migrate(ctx, db, sqlite.MigrateOptions{})
-	require.NoError(t, err)
+	db := sqlitetest.Open(t, filepath.Join(t.TempDir(), "verve.db"))
 
 	s := sqlite.New(db, clock.NewFake(jobTime))
 	t.Cleanup(func() { require.NoError(t, s.Close(context.Background())) })

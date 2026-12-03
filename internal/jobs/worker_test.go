@@ -20,6 +20,7 @@ import (
 	"github.com/gauthier-se/verve/internal/logging/loggingtest"
 	"github.com/gauthier-se/verve/internal/store"
 	"github.com/gauthier-se/verve/internal/store/sqlite"
+	"github.com/gauthier-se/verve/internal/store/sqlite/sqlitetest"
 )
 
 const (
@@ -45,11 +46,7 @@ func newTestStore(t *testing.T) (store.Store, *clock.Fake) {
 func newTestStoreAt(t *testing.T, path string) (store.Store, *clock.Fake) {
 	t.Helper()
 
-	db, err := sqlite.Open(t.Context(), path)
-	require.NoError(t, err)
-
-	_, err = sqlite.Migrate(t.Context(), db, sqlite.MigrateOptions{})
-	require.NoError(t, err)
+	db := sqlitetest.Open(t, path)
 
 	clk := clock.NewFake(workerTestNow)
 	s := sqlite.New(db, clk)

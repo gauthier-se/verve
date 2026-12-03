@@ -19,6 +19,7 @@ import (
 	"github.com/gauthier-se/verve/internal/config"
 	"github.com/gauthier-se/verve/internal/store"
 	"github.com/gauthier-se/verve/internal/store/sqlite"
+	"github.com/gauthier-se/verve/internal/store/sqlite/sqlitetest"
 )
 
 // openDataDirDB opens the database of dataDir and closes it at the end of the test.
@@ -27,6 +28,17 @@ func openDataDirDB(t *testing.T, dataDir string) *sqlite.DB {
 
 	db, err := sqlite.Open(t.Context(), filepath.Join(dataDir, dbFile))
 	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, db.Close(context.Background())) })
+
+	return db
+}
+
+// migratedDataDirDB opens the migrated database of dataDir, a copy of the template of sqlitetest
+// when the directory has none yet, and closes it at the end of the test.
+func migratedDataDirDB(t *testing.T, dataDir string) *sqlite.DB {
+	t.Helper()
+
+	db := sqlitetest.Open(t, filepath.Join(dataDir, dbFile))
 	t.Cleanup(func() { require.NoError(t, db.Close(context.Background())) })
 
 	return db
@@ -47,12 +59,9 @@ func schemaVersion(t *testing.T, dataDir string) int64 {
 func setFutureSchemaVersion(t *testing.T, dataDir string) {
 	t.Helper()
 
-	db := openDataDirDB(t, dataDir)
+	db := migratedDataDirDB(t, dataDir)
 
-	_, err := sqlite.Migrate(t.Context(), db, sqlite.MigrateOptions{})
-	require.NoError(t, err)
-
-	_, err = db.Write().ExecContext(t.Context(),
+	_, err := db.Write().ExecContext(t.Context(),
 		"INSERT INTO goose_db_version (version_id, is_applied) VALUES (?, 1)", sqlite.LatestVersion()+1)
 	require.NoError(t, err)
 }

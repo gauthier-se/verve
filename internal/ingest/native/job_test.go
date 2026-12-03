@@ -24,6 +24,7 @@ import (
 	"github.com/gauthier-se/verve/internal/jobs"
 	"github.com/gauthier-se/verve/internal/store"
 	"github.com/gauthier-se/verve/internal/store/sqlite"
+	"github.com/gauthier-se/verve/internal/store/sqlite/sqlitetest"
 	"github.com/gauthier-se/verve/internal/workouts/route"
 )
 
@@ -117,11 +118,7 @@ func newJobEnv(t *testing.T) *jobEnv {
 	ctx := t.Context()
 	clk := clock.NewFake(jobTime)
 
-	db, err := sqlite.Open(ctx, filepath.Join(t.TempDir(), "verve.db"))
-	require.NoError(t, err)
-
-	_, err = sqlite.Migrate(ctx, db, sqlite.MigrateOptions{})
-	require.NoError(t, err)
+	db := sqlitetest.Open(t, filepath.Join(t.TempDir(), "verve.db"))
 
 	s := sqlite.New(db, clk)
 	t.Cleanup(func() { require.NoError(t, s.Close(context.Background())) })

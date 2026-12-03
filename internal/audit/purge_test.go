@@ -14,6 +14,7 @@ import (
 	"github.com/gauthier-se/verve/internal/clock"
 	"github.com/gauthier-se/verve/internal/store"
 	"github.com/gauthier-se/verve/internal/store/sqlite"
+	"github.com/gauthier-se/verve/internal/store/sqlite/sqlitetest"
 )
 
 const day = 24 * time.Hour
@@ -26,11 +27,7 @@ var purgeTestNow = time.Date(2026, 11, 3, 3, 0, 0, 0, time.UTC)
 func newTestStore(t *testing.T) (store.Store, *clock.Fake) {
 	t.Helper()
 
-	db, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "verve.db"))
-	require.NoError(t, err)
-
-	_, err = sqlite.Migrate(t.Context(), db, sqlite.MigrateOptions{})
-	require.NoError(t, err)
+	db := sqlitetest.Open(t, filepath.Join(t.TempDir(), "verve.db"))
 
 	clk := clock.NewFake(purgeTestNow)
 	s := sqlite.New(db, clk)
