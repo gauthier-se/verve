@@ -23,11 +23,17 @@ import {
 } from "@/test/timezone";
 import { dashboardToken, fakeTokens } from "@/test/tokens";
 
-/** Opens the account page for `account`, once it shows its heading. */
-async function openAccountPage(account: CurrentUser = member) {
+/**
+ * Opens the account page for `account`, once it shows its heading, `heading`
+ * in the language of the app.
+ */
+async function openAccountPage(
+  account: CurrentUser = member,
+  heading = "Account",
+) {
   server.use(...fakeAuth({ user: account, signedIn: true }));
   const rendered = renderRoute("/settings/account");
-  await screen.findByRole("heading", { level: 1, name: "Account" });
+  await screen.findByRole("heading", { level: 1, name: heading });
   return rendered;
 }
 
@@ -46,21 +52,32 @@ interface PasswordChange {
   confirmation: string;
 }
 
-/** Fills in the password form and submits it, then returns the form. */
+/** The texts of the password form in English. */
+const englishPasswordLabels = {
+  form: "Password",
+  current: "Current password",
+  password: "New password",
+  confirmation: "Confirm new password",
+  submit: "Change password",
+};
+
+/**
+ * Fills in the password form, whose texts are `labels`, and submits it, then
+ * returns the form.
+ */
 async function changePassword(
   user: UserEvent,
   { current, password, confirmation }: PasswordChange,
+  labels = englishPasswordLabels,
 ) {
-  const form = screen.getByRole("form", { name: "Password" });
-  await user.type(within(form).getByLabelText("Current password"), current);
-  await user.type(within(form).getByLabelText("New password"), password);
+  const form = screen.getByRole("form", { name: labels.form });
+  await user.type(within(form).getByLabelText(labels.current), current);
+  await user.type(within(form).getByLabelText(labels.password), password);
   await user.type(
-    within(form).getByLabelText("Confirm new password"),
+    within(form).getByLabelText(labels.confirmation),
     confirmation,
   );
-  await user.click(
-    within(form).getByRole("button", { name: "Change password" }),
-  );
+  await user.click(within(form).getByRole("button", { name: labels.submit }));
   return form;
 }
 
@@ -580,10 +597,8 @@ describe("account page", () => {
       const user = userEvent.setup();
       const i18n = await initI18n();
       await i18n.changeLanguage("fr");
-      server.use(...fakeAuth({ user: member, signedIn: true }));
-      renderRoute("/settings/account");
+      await openAccountPage(member, "Compte");
 
-      await screen.findByRole("heading", { level: 1, name: "Compte" });
       expect(accountDetails()).toEqual([
         ["Nom d'utilisateur", "alice"],
         ["E-mail", "alice@example.com"],
@@ -638,27 +653,15 @@ describe("account page", () => {
     it.each([
       {
         name: "the password changed",
-        act: async (user: UserEvent) => {
+        act: (user: UserEvent) => {
           acceptPasswordChange();
-          const form = screen.getByRole("form", { name: "Mot de passe" });
-          await user.type(
-            within(form).getByLabelText("Mot de passe actuel"),
-            validChange.current,
-          );
-          await user.type(
-            within(form).getByLabelText("Nouveau mot de passe"),
-            validChange.password,
-          );
-          await user.type(
-            within(form).getByLabelText("Confirmez le nouveau mot de passe"),
-            validChange.confirmation,
-          );
-          await user.click(
-            within(form).getByRole("button", {
-              name: "Changer le mot de passe",
-            }),
-          );
-          return form;
+          return changePassword(user, validChange, {
+            form: "Mot de passe",
+            current: "Mot de passe actuel",
+            password: "Nouveau mot de passe",
+            confirmation: "Confirmez le nouveau mot de passe",
+            submit: "Changer le mot de passe",
+          });
         },
         message:
           "Votre mot de passe a été changé. Vos autres sessions ont été déconnectées.",
@@ -681,9 +684,7 @@ describe("account page", () => {
         const user = userEvent.setup();
         const i18n = await initI18n();
         await i18n.changeLanguage("fr");
-        server.use(...fakeAuth({ user: member, signedIn: true }));
-        renderRoute("/settings/account");
-        await screen.findByRole("heading", { level: 1, name: "Compte" });
+        await openAccountPage(member, "Compte");
 
         const form = await act(user);
 
@@ -701,10 +702,8 @@ describe("account page", () => {
         http.delete(accountPath, () =>
           rejection({ status: 409, code: "last_admin" }),
         ),
-        ...fakeAuth({ user: admin, signedIn: true }),
       );
-      renderRoute("/settings/account");
-      await screen.findByRole("heading", { level: 1, name: "Compte" });
+      await openAccountPage(admin, "Compte");
 
       await user.click(
         screen.getByRole("button", { name: "Supprimer le compte" }),
