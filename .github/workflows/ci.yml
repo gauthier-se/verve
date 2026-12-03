@@ -102,7 +102,7 @@ jobs:
         run: go tool task vuln
 
       - name: Save the Go build cache
-        if: ${{ (github.event_name == 'push' || github.head_ref == 'ci/328-go-build-cache') && steps.go-cache.outputs.cache-hit != 'true' }}
+        if: ${{ github.event_name == 'push' && steps.go-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v6
         with:
           path: |
@@ -226,7 +226,7 @@ jobs:
           fi
 
       - name: Save the Go build cache
-        if: ${{ (github.event_name == 'push' || github.head_ref == 'ci/328-go-build-cache') && steps.go-cache.outputs.cache-hit != 'true' }}
+        if: ${{ github.event_name == 'push' && steps.go-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v6
         with:
           path: |
@@ -313,7 +313,7 @@ jobs:
           path: web/playwright-report/
 
       - name: Save the Go build cache
-        if: ${{ (github.event_name == 'push' || github.head_ref == 'ci/328-go-build-cache') && steps.go-cache.outputs.cache-hit != 'true' }}
+        if: ${{ github.event_name == 'push' && steps.go-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v6
         with:
           path: |
@@ -371,7 +371,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Save the Go build cache
-        if: ${{ (github.event_name == 'push' || github.head_ref == 'ci/328-go-build-cache') && steps.go-cache.outputs.cache-hit != 'true' }}
+        if: ${{ github.event_name == 'push' && steps.go-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v6
         with:
           path: |
