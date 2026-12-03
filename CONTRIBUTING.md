@@ -14,6 +14,7 @@ Every pull request runs these required checks:
 
 | Check | What it verifies | Run it locally |
 |---|---|---|
+| `changes` | Whether the change touches code: anything but `docs/` and the Markdown files at the root counts as code | |
 | `go` | golangci-lint (linters and formatting), tests with the race detector, total coverage of at least 80 percent outside `cmd/` and generated code, govulncheck | `task go:lint`, `task test:coverage`, `task vuln` |
 | `generated` | Generated code up to date: sqlc queries, OpenAPI spec (`web/openapi.json`), TypeScript API client (`web/src/api/generated`), translation files and types | `task generate`, then no change in `git status` |
 | `web` | Dependencies install from the lockfile without changes, ESLint, Prettier format check, TypeScript type check, translation check (files up to date with the keys in code, no hardcoded user-facing text), Vitest tests with coverage, production build | `task web:lint`, `pnpm coverage` in `web/`, `task web:build` |
@@ -22,11 +23,13 @@ Every pull request runs these required checks:
 | `docker` | `compose.yaml` is valid, the image builds for `linux/amd64` and `linux/arm64` without pushing, and the amd64 image passes the smoke test. Layers are restored from the GitHub Actions cache | `docker compose config --quiet`, `docker buildx build --platform linux/amd64 --load --tag verve:smoke .`, then `scripts/docker-smoke.sh verve:smoke` |
 | `pr-title` | The pull request title follows the commit message format below | |
 
+A documentation-only change, one that only touches `docs/` and the Markdown files at the root, skips `go`, `generated`, `web`, `e2e`, `import-check` and `docker` (and so `docker-publish`), on a pull request as on a push to `main`: no code reads these files. GitHub reports a skipped job as passed, so the pull request can be merged once `changes` and `pr-title` pass.
+
 On a push to `main`, once `docker` has passed, the `docker-publish` job pushes the multi-arch image to `ghcr.io/gauthier-se/verve` with the tags `edge` and `sha-<7 chars>`, and attaches a build provenance attestation. Pull requests never run this job, and it is the only job of the CI workflow with write permissions.
 
 The `go` job writes a per-package coverage table to the run summary (`task test:coverage-summary` locally). The `web` job writes the Vitest coverage summary to the run summary, without a threshold for now (`web/coverage/coverage-summary.txt` after `pnpm coverage` locally), and the translation coverage per language (`pnpm i18n:status` in `web/`).
 
-CodeQL analyzes the Go and JavaScript/TypeScript code on every pull request, on every push to `main` and weekly, and reports alerts in the repository Security tab.
+CodeQL analyzes the Go and JavaScript/TypeScript code on every pull request that is not documentation only, on every push to `main` and weekly, and reports alerts in the repository Security tab.
 
 Dependabot checks Go modules, the npm packages of `web/`, the Dockerfile base images and GitHub Actions every Monday. Minor and patch updates are grouped into one pull request per ecosystem, major updates get their own pull request. Its pull requests are labeled `type: chore` and use the commit message format below. `@playwright/test` is excluded: it stays on the `playwright-driver` version of `flake.lock`, so bump both by hand in the same pull request. The `golang` and `node` images get digest updates only: their versions follow `flake.nix`, so bump them by hand in the same pull request.
 

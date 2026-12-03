@@ -13,8 +13,62 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # A documentation-only change skips the code checks: no code reads docs/ or the Markdown files at
+  # the root. A job skipped by its condition reports success to a required check, whereas a
+  # workflow that does not start leaves it waiting, which is why paths-ignore does not fit here.
+  # changes is a required check itself: the jobs that need it are skipped, and so pass, when it fails.
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+    steps:
+      # Two commits: a pull request is checked out as its merge commit, whose first parent is the
+      # tip of the base branch.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      # Anything but docs/ and the Markdown files at the root counts as code, and so does a change
+      # that cannot be listed, so that an unknown case never skips a check.
+      - name: Detect code changes
+        id: filter
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=HEAD^1
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            # A push can hold several commits. Before is all zeros for a new branch.
+            base=$BEFORE
+            if [ "$base" = 0000000000000000000000000000000000000000 ] \
+              || ! git fetch --quiet --no-tags --depth=1 origin "$base"; then
+              base=
+            fi
+          fi
+
+          code=true
+          if [ -n "$base" ]; then
+            # Without renames, so that a file moved into docs/ also lists its old path, and without
+            # quotes around paths that are not ASCII.
+            files=$(git -c core.quotePath=false diff --name-only --no-renames "$base" HEAD)
+            if [ -n "$files" ] && ! grep -qvE '^(docs/|[^/]+\.md$)' <<<"$files"; then
+              code=false
+            fi
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
+          if [ "$code" = false ]; then
+            {
+              echo "## Documentation only"
+              echo
+              echo "Only files under \`docs/\` or Markdown files at the root changed: \`go\`, \`web\`, \`generated\`, \`e2e\`, \`import-check\` and \`docker\` are skipped."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   go:
     name: go
+    needs: changes
+    if: ${{ needs.changes.outputs.code == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -45,6 +99,8 @@ jobs:
 
   web:
     name: web
+    needs: changes
+    if: ${{ needs.changes.outputs.code == 'true' }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -110,6 +166,8 @@ jobs:
 
   generated:
     name: generated
+    needs: changes
+    if: ${{ needs.changes.outputs.code == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -143,6 +201,8 @@ jobs:
 
   e2e:
     name: e2e
+    needs: changes
+    if: ${{ needs.changes.outputs.code == 'true' }}
     runs-on: ubuntu-latest
     # The job takes about 3 minutes. Installing the system packages of the
     # browsers can hang on the runner: without a limit, it would run for the
@@ -206,6 +266,8 @@ jobs:
 
   import-check:
     name: import-check
+    needs: changes
+    if: ${{ needs.changes.outputs.code == 'true' }}
     runs-on: ubuntu-latest
     # The tool stops the import at 30 minutes: the margin covers the build and the export.
     timeout-minutes: 45
@@ -240,6 +302,8 @@ jobs:
 
   docker:
     name: docker
+    needs: changes
+    if: ${{ needs.changes.outputs.code == 'true' }}
     runs-on: ubuntu-latest
     outputs:
       build-args: ${{ steps.build-args.outputs.value }}
