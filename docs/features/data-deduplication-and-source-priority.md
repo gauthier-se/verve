@@ -94,7 +94,14 @@ Two problems make naive sums wrong: the same data arrives several times (re-impo
 ## UX notes
 
 - "Sources" settings page: list of sources with kind, sample count, first and last seen, rename and merge actions.
+  - The page lives at `/settings/sources` ([Accounts and administration](accounts-and-administration.md), UX notes). Dates are shown in the timezone of the user, and a source first seen in the last 7 days is marked "New", which is the notice of FR-5.
+  - Rename sets the display name, from 1 to 64 characters. The kind is chosen among the kinds of FR-4, and the page says that a change recomputes the types of the source.
+  - Merge: the user selects two sources or more and picks the target among them, then a confirmation names the target and the sources merged into it (FR-3). A source whose `mergedInto` is set shows "Merge in progress", without actions, and the page fetches the list again every 5 seconds while one does, since a member cannot read jobs.
+  - Each source has the "Delete data" action of [Deletion and block rules](data-deletion-and-block-rules.md) (UX notes).
 - Per-metric priority editor: drag and drop list, accessible from the metric explorer ("Sources used") and from settings.
+  - In settings, `/settings/priorities` lists the metric types that the user has data of, from the data availability of `GET /api/v1/metrics`, by their translated name. Each opens the editor of its type at `/settings/priorities/$type`, the page that the metric explorer of M2 links to.
+  - The editor shows the order and the ignored sources of `GET /api/v1/metrics/{type}/sources`. The sources are moved by drag and drop with dnd-kit and its keyboard sensor, so that a keyboard and a screen reader can move a source too, with an announcement of each move. A source can be moved to and from the ignored section. The combine mode of FR-7 is offered on a discrete type only. Saving sends the whole list with one `PUT`, and the page says that the type is being recomputed. Its errors are translated from their code.
+  - dnd-kit is imported only by the sortable list component of the editor, as the chart library is only by its wrappers.
 - The metric explorer can show a stacked breakdown by source with the selected source highlighted per bucket.
 
 ## Data and API notes

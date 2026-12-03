@@ -60,7 +60,8 @@ Verve backs up its database on a schedule, before every migration and on demand,
 
 ## UX notes
 
-- Admin backups page with a short reminder that off-site copies are the user's responsibility, with links to documentation examples.
+- Admin backups page, `/admin/backups`, with a short reminder that off-site copies are the user's responsibility, with links to documentation examples: the "Off-site copies" parts of the [Docker](../deployment/docker.md#off-site-copies) and [binary](../deployment/binary.md#off-site-copies) deployment guides.
+- The page lists the backups of FR-8 with their date in the timezone of the admin, their translated reason and their size, each with a download link, and shows the next scheduled run, or that scheduled backups are off. "Back up now" queues a manual backup, then the page says that the backup is running and fetches the list again every 5 seconds until it holds a `manual` archive created after the request. A backup that fails shows as a failed job ([Job worker](platform-jobs.md), UX notes), and the page says so when the job of `jobId` is among the failed jobs.
 
 ## Data and API notes
 

@@ -98,3 +98,15 @@ docker compose stop verve
 docker compose run --rm verve restore /data/backups/verve-0.5.0-20261110T140305Z-pre-migration.tar.zst
 docker compose up -d
 ```
+
+### Off-site copies
+
+Backups stay in the data directory, on the same disk as the database: a failed disk or a lost machine takes both. Copying them elsewhere is up to you. With the bind mount of [Volumes and permissions](#volumes-and-permissions), a cron job on the host can copy the archives to another machine every day, after the scheduled backup of 03:00, here in `/etc/cron.d/verve-backups`:
+
+```text
+30 4 * * * root rsync -a /srv/verve/backups/ backup-host:/srv/verve-backups/
+```
+
+With the named volume, `docker compose cp verve:/data/backups ./verve-backups` copies the archives out of the container first.
+
+Without `--delete`, `rsync` keeps every archive on the other machine, which then needs its own cleanup. An archive holds the secret key, unless the key is in `VERVE_SECRET_KEY`: keep the copies on a machine you trust as much as the server, or use a tool that encrypts what it stores, such as restic or Borg.
