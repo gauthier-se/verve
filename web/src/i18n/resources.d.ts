@@ -105,6 +105,12 @@ export default interface Resources {
         "admin": "Admin",
         "member": "Member"
       },
+      "timezone": {
+        "note": "Your days start at midnight in this timezone. Changing it recomputes your hourly and daily values in the background.",
+        "saved": "Timezone saved.",
+        "submit": "Save",
+        "title": "Timezone"
+      },
       "title": "Account",
       "username": "Username"
     },

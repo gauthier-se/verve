@@ -17,6 +17,12 @@
       "admin": "Administrateur",
       "member": "Membre"
     },
+    "timezone": {
+      "note": "Vos journées commencent à minuit dans ce fuseau horaire. Le changer recalcule vos valeurs horaires et quotidiennes en arrière-plan.",
+      "saved": "Fuseau horaire enregistré.",
+      "submit": "Enregistrer",
+      "title": "Fuseau horaire"
+    },
     "title": "Compte",
     "username": "Nom d'utilisateur"
   },

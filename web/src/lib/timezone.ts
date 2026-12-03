@@ -14,9 +14,9 @@ export function browserTimezone(): string {
 /**
  * The mutation that stores the timezone of the user of the session, then
  * writes it into their cached user, so that the app does not ask for it
- * again, and calls `onStored`.
+ * again, and calls `onStored` when given.
  */
-export function useUpdateTimezone(onStored: () => void) {
+export function useUpdateTimezone(onStored?: () => void) {
   const queryClient = useQueryClient();
   return useMutation({
     ...updatePreferencesMutation(),
@@ -25,7 +25,7 @@ export function useUpdateTimezone(onStored: () => void) {
         getCurrentUserQueryKey(),
         (current) => current && { ...current, timezone },
       );
-      onStored();
+      onStored?.();
     },
   });
 }
