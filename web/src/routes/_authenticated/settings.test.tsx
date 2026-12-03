@@ -137,4 +137,22 @@ describe("settings layout", () => {
     expect(within(table).getByText("iPhone")).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/settings/tokens");
   });
+
+  it("given a path below the settings that no page has, then the not-found page shows inside the settings layout", async () => {
+    const { router } = await openSettings("/settings/priorities/body_mass");
+
+    const main = screen.getByRole("main");
+    expect(
+      within(main).getByRole("navigation", { name: "Settings" }),
+    ).toBeInTheDocument();
+    expect(
+      await within(main).findByRole("heading", {
+        level: 1,
+        name: "Page not found",
+      }),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(
+      "/settings/priorities/body_mass",
+    );
+  });
 });

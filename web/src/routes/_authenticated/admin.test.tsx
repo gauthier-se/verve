@@ -104,6 +104,22 @@ describe("admin routes", () => {
     },
   );
 
+  it("given an admin, when opening a path below /admin that no page has, then the not-found page shows inside the admin layout", async () => {
+    const { router } = await openAdminArea("/admin/unknown");
+
+    const main = screen.getByRole("main");
+    expect(
+      within(main).getByRole("navigation", { name: "Admin area" }),
+    ).toBeInTheDocument();
+    expect(
+      await within(main).findByRole("heading", {
+        level: 1,
+        name: "Page not found",
+      }),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/admin/unknown");
+  });
+
   it.each([
     "/admin",
     "/admin/users",
