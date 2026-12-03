@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { initI18n } from "@/i18n";
 import { renderRoute } from "@/test/render";
+import { currentPages, linkedPages, openSection } from "@/test/sections";
 import { admin, fakeAuth, member, server } from "@/test/server";
 
 /** The admin pages, in the order of their navigation, by language. */
@@ -28,11 +29,8 @@ const adminArea = {
 };
 
 /** Opens `path` for `admin`, once the navigation of the admin area shows. */
-async function openAdminArea(path: string, navigation = "Admin area") {
-  server.use(...fakeAuth({ user: admin, signedIn: true }));
-  const rendered = renderRoute(path);
-  const nav = await screen.findByRole("navigation", { name: navigation });
-  return { ...rendered, nav };
+function openAdminArea(path: string, navigation = "Admin area") {
+  return openSection(admin, path, navigation);
 }
 
 describe("admin routes", () => {
@@ -59,14 +57,7 @@ describe("admin routes", () => {
 
       const { nav } = await openAdminArea("/admin/audit", navigation);
 
-      expect(
-        within(nav)
-          .getAllByRole("link")
-          .map((link) => ({
-            name: link.textContent,
-            path: link.getAttribute("href"),
-          })),
-      ).toEqual(pages);
+      expect(linkedPages(nav)).toEqual(pages);
     },
   );
 
@@ -77,10 +68,7 @@ describe("admin routes", () => {
     async ({ path, current }) => {
       const { nav } = await openAdminArea(path);
 
-      const marked = within(nav)
-        .getAllByRole("link")
-        .filter((link) => link.getAttribute("aria-current") === "page");
-      expect(marked.map((link) => link.textContent)).toEqual([current]);
+      expect(currentPages(nav)).toEqual([current]);
     },
   );
 

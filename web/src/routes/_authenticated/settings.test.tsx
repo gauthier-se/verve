@@ -2,8 +2,8 @@ import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { initI18n } from "@/i18n";
-import { renderRoute } from "@/test/render";
-import { fakeAuth, member, server } from "@/test/server";
+import { currentPages, linkedPages, openSection } from "@/test/sections";
+import { member } from "@/test/server";
 import { fakeTokens, iPhoneToken } from "@/test/tokens";
 
 /** The pages of the settings, in the order of their navigation, by language. */
@@ -37,11 +37,8 @@ const settings = {
 };
 
 /** Opens `path` for `member`, once the settings navigation shows. */
-async function openSettings(path: string, navigation = "Settings") {
-  server.use(...fakeAuth({ user: member, signedIn: true }));
-  const rendered = renderRoute(path);
-  const nav = await screen.findByRole("navigation", { name: navigation });
-  return { ...rendered, nav };
+function openSettings(path: string, navigation = "Settings") {
+  return openSection(member, path, navigation);
 }
 
 describe("settings layout", () => {
@@ -68,14 +65,7 @@ describe("settings layout", () => {
 
       const { nav } = await openSettings("/settings/sessions", navigation);
 
-      expect(
-        within(nav)
-          .getAllByRole("link")
-          .map((link) => ({
-            name: link.textContent,
-            path: link.getAttribute("href"),
-          })),
-      ).toEqual(pages);
+      expect(linkedPages(nav)).toEqual(pages);
     },
   );
 
@@ -88,10 +78,7 @@ describe("settings layout", () => {
       fakeTokens();
       const { nav } = await openSettings(path);
 
-      const marked = within(nav)
-        .getAllByRole("link")
-        .filter((link) => link.getAttribute("aria-current") === "page");
-      expect(marked.map((link) => link.textContent)).toEqual([current]);
+      expect(currentPages(nav)).toEqual([current]);
     },
   );
 
