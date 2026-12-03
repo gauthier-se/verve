@@ -203,6 +203,12 @@ export default interface Resources {
         "tokens": "Create an API token",
         "upload": "Upload your Apple Health export"
       },
+      "group": {
+        "requests_one": "imports.group.requests",
+        "requests_other": "imports.group.requests",
+        "toggle_one": "imports.group.toggle",
+        "toggle_other": "imports.group.toggle"
+      },
       "inProgress": "In progress",
       "more": "Show more",
       "noClient": "None",

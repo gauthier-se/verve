@@ -108,7 +108,7 @@ describe("imports table", () => {
     expect(group && cellTexts(group)).toEqual([
       "Health Auto Export",
       "Hourly sync3 requests",
-      "Nov 10, 2026, 9:00 AM",
+      "Nov 10, 2026, 10:00 AM",
       "",
       "Completed",
       "50",
@@ -146,14 +146,15 @@ describe("imports table", () => {
     const rows = await findImportRows();
     expect(rows).toHaveLength(4);
     expect(rows.slice(1).map((row) => cellTexts(row)[2])).toEqual([
+      "Nov 10, 2026, 10:00 AM",
       "Nov 10, 2026, 9:00 AM",
       "Nov 10, 2026, 8:00 AM",
-      "Nov 10, 2026, 7:00 AM",
     ]);
     const second = rows[2];
-    await user.click(
-      within(second as HTMLElement).getByRole("button", { name: /Details/ }),
-    );
+    if (second === undefined) {
+      throw new Error("the second import is not shown");
+    }
+    await user.click(within(second).getByRole("button", { name: /Details/ }));
     expect(
       await screen.findByRole("dialog", { name: /Import of Nov 10, 2026/ }),
     ).toBeInTheDocument();
@@ -218,6 +219,25 @@ describe("imports table", () => {
         name: "3 requêtes de Hourly sync",
       }),
     ).toBeInTheDocument();
+    const [group] = await findImportRows();
+    expect(group && cellTexts(group)[1]).toBe("Hourly sync3 requêtes");
     await i18n.changeLanguage("en");
+  });
+
+  it("given a group of two requests in English and French, then the count has its plural", async () => {
+    const i18n = await initI18n();
+
+    expect(i18n.t("imports.group.requests", { count: 2, lng: "en" })).toBe(
+      "2 requests",
+    );
+    expect(i18n.t("imports.group.requests", { count: 1, lng: "en" })).toBe(
+      "1 request",
+    );
+    expect(i18n.t("imports.group.requests", { count: 2, lng: "fr" })).toBe(
+      "2 requêtes",
+    );
+    expect(i18n.t("imports.group.requests", { count: 1, lng: "fr" })).toBe(
+      "1 requête",
+    );
   });
 });

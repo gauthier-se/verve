@@ -74,18 +74,15 @@ describe("groupImports", () => {
       statuses: ["completed", "completed"],
       want: "completed",
     },
-  ] as const)(
-    "given a group where $name",
-    ({ statuses, want }) => {
-      const entries = groupImports(
-        statuses.map((status, i) =>
-          request(statuses.length - i, "run-1", { status }),
-        ),
-      );
+  ] as const)("given a group where $name", ({ statuses, want }) => {
+    const entries = groupImports(
+      statuses.map((status, i) =>
+        request(statuses.length - i, "run-1", { status }),
+      ),
+    );
 
-      expect(entries[0]).toMatchObject({ kind: "group", status: want });
-    },
-  );
+    expect(entries[0]).toMatchObject({ kind: "group", status: want });
+  });
 
   it("given an import whose sessionId no neighbor shares, then it is a row of its own", () => {
     const entries = groupImports([

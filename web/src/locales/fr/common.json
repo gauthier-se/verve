@@ -118,6 +118,14 @@
       "tokens": "Créer un jeton d'API",
       "upload": "Envoyer votre export Apple Health"
     },
+    "group": {
+      "requests_one": "{{count}} requête",
+      "requests_many": "{{count}} de requêtes",
+      "requests_other": "{{count}} requêtes",
+      "toggle_one": "{{count}} requête de {{automation}}",
+      "toggle_many": "{{count}} de requêtes de {{automation}}",
+      "toggle_other": "{{count}} requêtes de {{automation}}"
+    },
     "inProgress": "En cours",
     "more": "Afficher plus",
     "noClient": "Aucun",
