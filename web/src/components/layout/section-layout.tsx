@@ -58,7 +58,7 @@ export function SectionLayout({ label, pages, children }: SectionLayoutProps) {
           <DropdownMenuContent>
             {pages.map((page) => (
               <DropdownMenuItem
-                key={page.label}
+                key={page.to}
                 asChild
                 className="min-h-11 data-[status=active]:font-semibold"
               >
@@ -69,7 +69,7 @@ export function SectionLayout({ label, pages, children }: SectionLayoutProps) {
         </DropdownMenu>
         <ul className="hidden flex-col gap-1 md:flex">
           {pages.map((page) => (
-            <li key={page.label}>
+            <li key={page.to}>
               <Link to={page.to} className={sideLinkClassName}>
                 {page.label}
               </Link>

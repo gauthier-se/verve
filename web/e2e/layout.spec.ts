@@ -56,8 +56,8 @@ async function fakeImports(page: Page, items: unknown[] = []) {
   );
 }
 
-/** The bounding box of a visible element. */
-async function box(target: Locator) {
+/** The bounding box of `target`, which must be visible. */
+async function visibleBounds(target: Locator) {
   const bounds = await target.boundingBox();
   if (bounds === null) {
     throw new Error("the element is not visible");
@@ -270,9 +270,9 @@ test("given a phone screen, when a settings page loads, then its navigation is a
     navigation.getByRole("link", { includeHidden: true }),
   ).toHaveCount(8);
   await expect(navigation.getByRole("link")).toHaveCount(0);
-  const triggerBox = await box(trigger);
+  const triggerBox = await visibleBounds(trigger);
   expect(triggerBox.y + triggerBox.height).toBeLessThanOrEqual(
-    (await box(heading)).y,
+    (await visibleBounds(heading)).y,
   );
   await expectNoHorizontalScroll(page);
   await expectTouchTarget(trigger);
@@ -323,9 +323,9 @@ test.describe("wide screen", () => {
       await expect(link).toBeVisible();
     }
     await expect(navigation.getByRole("button")).toBeHidden();
-    const navigationBox = await box(navigation);
+    const navigationBox = await visibleBounds(navigation);
     expect(navigationBox.x + navigationBox.width).toBeLessThanOrEqual(
-      (await box(heading)).x,
+      (await visibleBounds(heading)).x,
     );
     await expectNoHorizontalScroll(page);
   });
