@@ -54,3 +54,26 @@ func TestOpen_ExistingDatabase_KeepsItsRows(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "alice", got.Username)
 }
+
+// Given a database file without any migration, when Open is called on its path, then every
+// embedded migration is applied to it.
+func TestOpen_UnmigratedDatabase_MigratesItInPlace(t *testing.T) {
+	t.Parallel()
+
+	path := filepath.Join(t.TempDir(), "verve.db")
+
+	empty, err := sqlite.Open(t.Context(), path)
+	require.NoError(t, err)
+	require.NoError(t, empty.Close(t.Context()))
+
+	db := sqlitetest.Open(t, path)
+	t.Cleanup(func() { require.NoError(t, db.Close(context.Background())) })
+
+	status, err := sqlite.MigrationStatus(t.Context(), db)
+	require.NoError(t, err)
+	require.NotEmpty(t, status)
+
+	for _, migration := range status {
+		require.Falsef(t, migration.AppliedAt.IsZero(), "migration %d is pending", migration.Version)
+	}
+}
