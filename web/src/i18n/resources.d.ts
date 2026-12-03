@@ -204,10 +204,10 @@ export default interface Resources {
         "upload": "Upload your Apple Health export"
       },
       "group": {
-        "requests_one": "imports.group.requests",
-        "requests_other": "imports.group.requests",
-        "toggle_one": "imports.group.toggle",
-        "toggle_other": "imports.group.toggle"
+        "requests_one": "{{count}} request",
+        "requests_other": "{{count}} requests",
+        "toggle_one": "{{count}} request of {{automation}}",
+        "toggle_other": "{{count}} requests of {{automation}}"
       },
       "inProgress": "In progress",
       "more": "Show more",
