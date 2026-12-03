@@ -86,7 +86,12 @@ jobs:
         with:
           version: v2.15.0
 
+      # -count=1: the build cache also holds test results, and a cached pass would skip the tests of
+      # every package unchanged since main saved it, so that the property tests would stop drawing
+      # new cases and the race detector would stop running them.
       - name: Test with coverage floor
+        env:
+          GOFLAGS: -count=1
         run: go tool task test:coverage
 
       - name: Coverage summary
