@@ -27,32 +27,32 @@ func newTestStore(t *testing.T, clk clock.Clock) (store.Store, *DB) {
 	return openTestStore(t, filepath.Join(t.TempDir(), "verve.db"), clk)
 }
 
-// migratedTemplate returns the file of a database on which every migration is applied, built once
-// per test binary. internal/store/sqlite/sqlitetest does the same for the other packages, but it
-// imports this one, so that these tests cannot use it.
+// migratedTemplate returns the content of a database file on which every migration is applied,
+// built once per test binary. internal/store/sqlite/sqlitetest has the same, for the other
+// packages: it imports this one, so these tests cannot use it. Keep both in step.
 var migratedTemplate = sync.OnceValues(func() ([]byte, error) {
+	// Not the context of a test: a test that ends first must not leave a failed template behind.
 	ctx := context.Background()
 
-	dir, err := os.MkdirTemp("", "sqlite-template-")
+	dir, err := os.MkdirTemp("", "verve-migrated-template-")
 	if err != nil {
 		return nil, fmt.Errorf("create template directory: %w", err)
 	}
+	// The template is in memory once read: a directory left behind only costs a temporary file.
 	defer func() { _ = os.RemoveAll(dir) }()
 
 	path := filepath.Join(dir, "verve.db")
 
 	db, err := Open(ctx, path)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("open template: %w", err)
 	}
 
-	if _, err := Migrate(ctx, db, MigrateOptions{}); err != nil {
-		return nil, err
-	}
+	_, migrateErr := Migrate(ctx, db, MigrateOptions{})
 
 	// Close checkpoints the write-ahead log, so that the file holds the whole database.
-	if err := db.Close(ctx); err != nil {
-		return nil, err
+	if err := errors.Join(migrateErr, db.Close(ctx)); err != nil {
+		return nil, fmt.Errorf("migrate template: %w", err)
 	}
 
 	data, err := os.ReadFile(path) //nolint:gosec // G304: a file of the directory created above
