@@ -49,8 +49,9 @@ An append-only record of security-relevant and data management events: logins, t
 
 ## UX notes
 
-- User view: "Security activity" list with icons per category, newest first.
-- Admin view: TanStack Table with filters and pagination.
+- The category of an event is the prefix of its type, each with its own icon: `auth`, `user`, `token`, `import`, `data`, `block_rule` and `backup`. Every type is translated, such as `auth.login_failed` as "Failed login", and a type that the web app does not know, from a newer server, shows as is with a neutral icon. Times are shown in the timezone of the user, and an aggregated event shows its count and its last occurrence.
+- User view: "Security activity" list in the account settings, `/settings/security` ([Accounts and administration](accounts-and-administration.md), UX notes), with icons per category, newest first, from `GET /api/v1/account/audit`. Each event shows its category icon, its translated type, its time, the other user it involves when there is one, and its client IP and browser when it has them. More events load from `nextCursor` at the end of the list.
+- Admin view: TanStack Table with filters and pagination, `/admin/audit`, from `GET /api/v1/admin/audit`. Its filters are a type, picked from the list of translated types grouped by category, an actor and a subject, each picked among the users of `GET /api/v1/admin/users`, and a period whose days are those of the timezone of the admin. A deleted user shows as deleted, and an event of the system, without actor, shows the system as its actor.
 
 ## Data and API notes
 

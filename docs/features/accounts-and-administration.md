@@ -1,7 +1,7 @@
 # Accounts and administration
 
 - **Status:** Planned
-- **Milestone:** M1 (FR-7 in M3)
+- **Milestone:** M1 (FR-7 in M3, FR-14 in M2)
 - **Related:** [Local accounts and sessions](auth-local-accounts-and-sessions.md), [API tokens](api-tokens.md), [Audit log](audit-log.md), [OIDC](auth-oidc.md)
 
 ## Summary
@@ -22,7 +22,7 @@ Verve is multi-user for a household. Each user's health data is isolated. An adm
 - First-run setup.
 - Invitations, roles, disabling and deleting accounts.
 - Admin views with metadata only.
-- Instance settings page.
+- Instance settings page (M2).
 - Self-service account deletion.
 
 ### Out of scope
@@ -57,7 +57,7 @@ Verve is multi-user for a household. Each user's health data is isolated. An adm
 - **FR-11**: A user can delete their own account after re-entering their password (or re-authenticating through OIDC). Deletion removes all their data: samples, workouts, aggregates, plans, dashboards, tokens, sessions, uploads, exports, notifications settings. Audit events about the deletion are kept without health content.
 - **FR-12**: An admin can delete another user's account with a confirmation that requires typing the username.
 - **FR-13**: Account deletion runs as a background job and reports completion. The account is disabled immediately.
-- **FR-14**: The instance settings page groups admin-managed settings: general (public URL warning, default language), map, SMTP, backups, OIDC, proxy header, 2FA enforcement. A group appears with the feature it configures.
+- **FR-14** (M2): The instance settings page groups admin-managed settings: general (public URL warning, default language), map, SMTP, backups, OIDC, proxy header, 2FA enforcement. A group appears with the feature it configures, so the page ships with its first group, the default language of [User preferences and profile](user-preferences-and-profile.md). M1 has nothing to edit there: the public URL comes from the environment, and its warning is a status warning of the admin pages ([Configuration and deployment](platform-configuration-and-deployment.md) FR-6), while the schedule and the retention of backups come from the environment too ([Backups](backups.md) FR-2, FR-3).
 
 ## UX notes
 
@@ -66,7 +66,26 @@ Verve is multi-user for a household. Each user's health data is isolated. An adm
   - The admin account step asks the password twice, and checks that both match before sending the request. Its errors are translated from their code, and `setup_completed` links to the login page.
   - The timezone step proposes the timezone of the browser, so that the first login does not ask for it again.
   - The steps and the token live in the memory of the page, never in `localStorage`, `sessionStorage` or the history state. A reload before the admin exists starts again from the token step, and a reload after it goes to the login page.
-- Admin area is a separate section in navigation, visible only to admins. Its pages are under `/admin`, and a member who opens one gets the not-found page.
+- With a session, the user menu links to the settings, `/settings`, which goes to `/settings/account`. The settings pages share one layout, whose navigation lists, in this order:
+
+  | Page | Path | Feature |
+  |---|---|---|
+  | Account | `/settings/account` | This file, [Local accounts and sessions](auth-local-accounts-and-sessions.md), [User preferences and profile](user-preferences-and-profile.md) |
+  | Sessions | `/settings/sessions` | [Local accounts and sessions](auth-local-accounts-and-sessions.md) |
+  | Security activity | `/settings/security` | [Audit log](audit-log.md) |
+  | API tokens | `/settings/tokens` | [API tokens](api-tokens.md) |
+  | Sources | `/settings/sources` | [Deduplication and source priority](data-deduplication-and-source-priority.md) |
+  | Source priorities | `/settings/priorities` | [Deduplication and source priority](data-deduplication-and-source-priority.md) |
+  | Block rules | `/settings/block-rules` | [Deletion and block rules](data-deletion-and-block-rules.md) |
+  | Health Auto Export | `/settings/health-auto-export` | [Health Auto Export endpoint](ingestion-health-auto-export.md) |
+
+  The navigation is a side list on wide screens and a menu at the top of the page on a phone, and it marks the current page. The pages of later milestones, such as the preferences and the profile of M2, join this list.
+- Account page, `/settings/account`: the username, the email and the role, then three parts:
+  - the password change of [Local accounts and sessions](auth-local-accounts-and-sessions.md) (UX notes),
+  - the timezone of [User preferences and profile](user-preferences-and-profile.md) FR-3,
+  - the account deletion (FR-11), behind a confirmation dialog that says that every sample, workout, route, import, source, token and session of the account will be removed, and asks the password. On `202`, the app clears the data it cached for the account and goes to the login page, which says that the account is being deleted. `last_admin` (FR-8), `invalid_credentials` and the other errors are translated from their code, and `rate_limited` tells how long to wait, from `Retry-After`.
+- Admin area is a separate section in navigation, visible only to admins. Its pages are under `/admin`, and a member who opens one gets the not-found page. They share one layout, whose navigation lists Users (`/admin/users`), Audit log (`/admin/audit`), Failed jobs (`/admin/jobs`) and Backups (`/admin/backups`), and `/admin` goes to `/admin/users`. Every admin page shows the status warnings of [Configuration and deployment](platform-configuration-and-deployment.md) FR-6 at its top, and the Admin link of the navigation carries a warning mark while there is one. The instance settings page of FR-14 joins the list in M2.
+- Pending invitations are neither listed nor revoked: the link is shown once, when the invitation is created (FR-4), and expires after 72 hours.
 - Deleting data is always behind a confirmation dialog describing exactly what will be removed.
 
 ## Data and API notes

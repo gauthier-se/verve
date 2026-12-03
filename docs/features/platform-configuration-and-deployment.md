@@ -83,6 +83,8 @@ Verve is configured through `VERVE_*` environment variables, an optional YAML fi
 
 - **FR-5**: At startup Verve validates the configuration and refuses to start with a clear message on invalid values (for example a malformed CIDR or an unreachable data directory).
 - **FR-6**: Without `VERVE_PUBLIC_URL`, Verve starts but shows an admin warning, because secure cookies, OIDC and absolute links depend on it. `serve` also logs the configuration warnings once at warn level at startup.
+  - Each configuration warning has a stable code, which the web app translates, and an English message, which the log line carries as today. The only one is `public_url_missing` for now.
+  - Admins read them through `GET /api/v1/admin/status` (Data and API notes). Every admin page shows them at its top, translated from their code with what to do, such as setting `VERVE_PUBLIC_URL` and restarting, and the Admin link of the navigation carries a warning mark while there is one ([Accounts and administration](accounts-and-administration.md), UX notes).
 - **FR-7**: Docker image:
   - published to GitHub Container Registry for `linux/amd64` and `linux/arm64`,
   - based on `distroless/static` (non-root user), with `/data` as a volume and port 8080 exposed,
@@ -102,6 +104,7 @@ Verve is configured through `VERVE_*` environment variables, an optional YAML fi
 ## Data and API notes
 
 - `instance_settings` stores admin-managed values. Secrets in this table are encrypted with the secret key.
+- `GET /api/v1/admin/status`, for admins only (403 `forbidden` for a member, 401 `unauthorized` without a session), answers the configuration warnings of FR-6 in a stable order, `{"warnings": [{"code": "public_url_missing"}]}`, with an empty list when there is none. The warnings come from the configuration that the server started with, so they change only with a restart.
 
 ## Edge cases
 

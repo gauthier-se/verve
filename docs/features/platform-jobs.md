@@ -48,7 +48,7 @@ Background work runs inside the single binary, on a persistent `jobs` table: imp
 
 ## UX notes
 
-- The admin screen for failed jobs is part of the remaining M1 screens, see the [roadmap](../roadmap.md).
+- Failed jobs page for admins, `/admin/jobs` ([Accounts and administration](accounts-and-administration.md), UX notes): the jobs of `GET /api/v1/admin/jobs?status=failed`, newest first, with their kind, their attempts, their creation and end times in the timezone of the admin, and their last error. The kind is translated when the web app knows it, such as `backup.run` as "Scheduled backup", and shown as is otherwise. The last error is shown as is, since job errors are not translated. More jobs load from `nextCursor`. M1 has no retry action: a failed job is followed by the next run of its feature, such as the next scheduled backup or a new import.
 - Users follow their imports through the import history, not through jobs.
 
 ## Data and API notes

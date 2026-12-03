@@ -113,3 +113,41 @@ sudo install -m 0755 verve-previous /usr/local/bin/verve
 sudo -u verve VERVE_DATA_DIR=/var/lib/verve verve restore /var/lib/verve/backups/verve-0.5.0-20261110T140305Z-pre-migration.tar.zst
 sudo systemctl start verve
 ```
+
+## Off-site copies
+
+Backups stay in `/var/lib/verve/backups`, on the same disk as the database: a failed disk or a lost machine takes both. Copying them elsewhere is up to you. A systemd timer can copy the archives to another machine every day, after the scheduled backup of 03:00. It runs as root here, which needs an SSH key for that machine.
+
+Create `/etc/systemd/system/verve-offsite.service`:
+
+```ini
+[Unit]
+Description=Copy the Verve backups to another machine
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/rsync -a /var/lib/verve/backups/ backup-host:/srv/verve-backups/
+```
+
+And `/etc/systemd/system/verve-offsite.timer`:
+
+```ini
+[Unit]
+Description=Copy the Verve backups to another machine every day
+
+[Timer]
+OnCalendar=*-*-* 04:30:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+```
+
+Then enable the timer:
+
+```sh
+sudo systemctl daemon-reload
+sudo systemctl enable --now verve-offsite.timer
+```
+
+Without `--delete`, `rsync` keeps every archive on the other machine, which then needs its own cleanup. An archive holds the secret key, unless the key is in `VERVE_SECRET_KEY`: keep the copies on a machine you trust as much as the server, or use a tool that encrypts what it stores, such as restic or Borg.

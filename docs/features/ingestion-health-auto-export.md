@@ -130,6 +130,8 @@ The format comes from the [help center of the app](https://help.healthyapps.dev/
 
 - "Connect Health Auto Export" wizard: create token, show URL and header, show the recommended automations, then wait for the first request and confirm "First data received".
 - Sync status widget in settings and on the Today page (see [Today page](page-today.md)): last data per automation, with warning colors.
+  - In M1, the Health Auto Export page of the account settings, `/settings/health-auto-export` ([Accounts and administration](accounts-and-administration.md), UX notes), lists the automations of `GET /api/v1/ingest/health-auto-export/automations` with their name, last request and last data, in the timezone of the user, without warning colors. Each has a "Forget" action behind a confirmation, which explains that an automation still active in the app comes back with its next request (FR-13). The page starts the "Connect Health Auto Export" wizard, and without any automation it explains what Health Auto Export does and offers the wizard.
+  - The warning colors, which need staleness thresholds, come with the Today widget of M2 and `sync.stale` of [Notifications](notifications.md) in M3.
 - The imports page ([Ingestion pipeline](ingestion-pipeline.md), UX notes) shows the automation name of a Health Auto Export import as its client, and shows consecutive imports of one `sessionId` as one row with the sum of their counters, which expands to each import.
 
 ## Data and API notes

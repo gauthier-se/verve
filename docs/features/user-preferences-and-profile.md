@@ -39,7 +39,7 @@ Per-user settings that drive display and calculations: language, units, timezone
   | Temperature | degC, degF |
   | Elevation | m, ft |
 
-- **FR-3** (M1): Timezone: IANA timezone, detected from the browser at first login and confirmed by the user. Changing it triggers recomputation of hourly and daily aggregates.
+- **FR-3** (M1): Timezone: IANA timezone, detected from the browser at first login and confirmed by the user. The user can change it later on the account page. Changing it triggers recomputation of hourly and daily aggregates.
 - **FR-4**: Week start: Monday or Sunday (default from locale). Used for weekly aggregates, weekly volume and check-in scheduling defaults.
 - **FR-5**: Sleep window: start hour of the 24 hour window used to assign sleep to nights (default 18:00), nights labeled by wake-up date. Sleep goal duration (default 8 h).
 - **FR-6**: Theme: light, dark or system.
@@ -54,6 +54,7 @@ Per-user settings that drive display and calculations: language, units, timezone
 - Settings page sections: Profile, Display, Time, Heart rate, Goals.
 - Units preview next to the selector ("72.4 kg", "2,150 kcal").
 - Timezone at first login (M1): when the user of the session has no timezone, the shell opens a dialog with the zone of the browser (`Intl.DateTimeFormat().resolvedOptions().timeZone`) in an editable field. Confirming stores it. "Not now" or Escape closes the dialog until the app loads again, and the days of the user stay in UTC until then.
+- Timezone on the account page (M1), `/settings/account` ([Accounts and administration](accounts-and-administration.md), UX notes): the same editable field as the first-login dialog, holding the timezone of the user, or the zone of the browser while they have none, saved with `PATCH /api/v1/account/preferences`. A note says that a change recomputes the hourly and daily values, and `timezone_invalid` is translated. The Time section of the settings page takes it over in M2, with the travel suggestion of the edge cases.
 
 ## Data and API notes
 
@@ -68,7 +69,7 @@ Per-user settings that drive display and calculations: language, units, timezone
 
 - No date of birth: age-based estimates are disabled and pages that need them ask for it.
 - No timezone yet (a user who has not logged in to the web app): aggregates use UTC until the user confirms one.
-- Timezone changed while traveling: the UI suggests updating when the browser timezone differs from the preference for more than 24 hours, without changing it automatically.
+- Timezone changed while traveling (M2): the UI suggests updating when the browser timezone differs from the preference for more than 24 hours, without changing it automatically.
 
 ## Acceptance criteria
 
