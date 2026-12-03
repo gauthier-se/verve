@@ -115,7 +115,7 @@ The format comes from the [help center of the app](https://help.healthyapps.dev/
   - the transaction that creates the import of a request with an `automation-id` creates or updates its row, with the name of the request and `lastRequestAt`. The transaction that completes its import sets `lastCompletedAt`, and `lastDataAt` when the import received at least one record. A request without `automation-id` updates no row,
   - `lastDataAt` is apart from `lastCompletedAt` because a locked iPhone sends empty payloads that complete, while an automation of rare events completes without data and is not stale. The `sync.stale` event of [Notifications](notifications.md) reads `lastDataAt`,
   - a user can forget an automation removed from the app, so that it stops looking stale. A later request of that automation creates its row again.
-- **FR-14**: The setup guide, `docs/guides/health-auto-export.md`, which the "Connect Health Auto Export" wizard follows, recommends these automations, all with the REST API destination, Export Format JSON, Export Version 2, Date Range "Since Last Sync", Batch Requests on, and the header `Authorization: Bearer <token>`. It names the settings as the app does:
+- **FR-14**: The [setup guide](../guides/health-auto-export.md), which the "Connect Health Auto Export" wizard follows, recommends these automations, all with the REST API destination, Export Format JSON, Export Version 2, Date Range "Since Last Sync", Batch Requests on, and the header `Authorization: Bearer <token>`. It names the settings as the app does:
 
   | Automation | Data | Settings | Cadence |
   |---|---|---|---|
