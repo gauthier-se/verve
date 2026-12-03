@@ -1,7 +1,13 @@
 {
+  "account": {
+    "title": "Compte"
+  },
   "admin": {
     "description": "Les outils de gestion de cette instance apparaîtront ici.",
     "title": "Administration"
+  },
+  "blockRules": {
+    "title": "Règles de blocage"
   },
   "connection": {
     "starting": {
@@ -48,6 +54,9 @@
     "unauthorized": "Connectez-vous pour continuer.",
     "username_invalid": "Utilisez 1 à 64 caractères pour le nom d'utilisateur, sans @, espaces ni caractères invisibles.",
     "username_taken": "Un autre compte a déjà ce nom d'utilisateur."
+  },
+  "healthAutoExport": {
+    "title": "Health Auto Export"
   },
   "home": {
     "tagline": "Vos données de santé, sur votre serveur."
@@ -188,6 +197,15 @@
     "submit": "Changer le mot de passe",
     "title": "Réinitialiser votre mot de passe"
   },
+  "securityActivity": {
+    "title": "Activité de sécurité"
+  },
+  "sessions": {
+    "title": "Sessions"
+  },
+  "settings": {
+    "navigation": "Paramètres"
+  },
   "setup": {
     "account": {
       "confirmation": "Confirmer le mot de passe",
@@ -218,6 +236,12 @@
       "required": "Saisissez le lien de configuration ou le jeton.",
       "title": "Jeton de configuration"
     }
+  },
+  "sourcePriorities": {
+    "title": "Priorités des sources"
+  },
+  "sources": {
+    "title": "Sources"
   },
   "timezone": {
     "confirm": "Confirmer",
