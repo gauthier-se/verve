@@ -118,6 +118,8 @@ func TestRecords_ReadTwice_YieldTheSameRecords(t *testing.T) {
 func TestRecords_ExamplePayloadOfTheSpec_DecodesWithoutError(t *testing.T) {
 	t.Parallel()
 
+	// The changes job of .github/workflows/ci.yml counts this spec as code, so that a pull request
+	// that only changes documentation still runs this test when it edits the spec.
 	spec, err := os.ReadFile(filepath.Join("..", "..", "..", "docs", "features", "ingestion-pipeline.md"))
 	require.NoError(t, err)
 

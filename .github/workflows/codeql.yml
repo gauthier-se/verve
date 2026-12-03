@@ -2,7 +2,9 @@ name: CodeQL
 
 on:
   # Not a required check, so a documentation-only pull request can skip the whole workflow, unlike
-  # CI: the changes job of ci.yml explains why. The push to main and the schedule still run it.
+  # CI: the changes job of ci.yml explains why. Keep these patterns in sync with that job, except
+  # for the files under docs/ that tests read: CodeQL runs no test. The push to main and the
+  # schedule still run it.
   pull_request:
     paths-ignore:
       - "docs/**"
