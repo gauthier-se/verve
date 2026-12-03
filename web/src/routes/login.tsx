@@ -13,6 +13,8 @@ interface LoginSearch {
   redirect?: string | undefined;
   /** Whether the user just changed their password through a reset link. */
   passwordChanged?: true | undefined;
+  /** Whether the user just deleted their account. */
+  accountDeleted?: true | undefined;
 }
 
 export const Route = createFileRoute("/login")({
@@ -21,6 +23,7 @@ export const Route = createFileRoute("/login")({
   validateSearch: (search: Record<string, unknown>): LoginSearch => ({
     redirect: appPath(search.redirect),
     passwordChanged: search.passwordChanged === true ? true : undefined,
+    accountDeleted: search.accountDeleted === true ? true : undefined,
   }),
   component: Login,
 });
@@ -44,7 +47,7 @@ function appPath(target: unknown): string | undefined {
 
 function Login() {
   const { t, i18n } = useTranslation();
-  const { redirect, passwordChanged } = Route.useSearch();
+  const { redirect, passwordChanged, accountDeleted } = Route.useSearch();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const login = useMutation({
@@ -77,6 +80,11 @@ function Login() {
         {passwordChanged && !login.isError && (
           <p role="status" className="text-sm text-muted-foreground">
             {t("login.passwordChanged")}
+          </p>
+        )}
+        {accountDeleted && !login.isError && (
+          <p role="status" className="text-sm text-muted-foreground">
+            {t("login.accountDeleted")}
           </p>
         )}
         {login.isError && (

@@ -1,5 +1,16 @@
 {
   "account": {
+    "delete": {
+      "cancel": "Annuler",
+      "confirm": "Supprimer le compte",
+      "confirmDescription": "Tous les échantillons, entraînements, parcours, imports, sources, jetons et sessions de votre compte seront supprimés. Cette action est irréversible.",
+      "confirmTitle": "Supprimer votre compte ?",
+      "description": "Supprimez votre compte et toutes ses données de Verve.",
+      "open": "Supprimer le compte",
+      "password": "Mot de passe",
+      "passwordRequired": "Saisissez votre mot de passe.",
+      "title": "Supprimer le compte"
+    },
     "email": "E-mail",
     "password": {
       "changed": "Votre mot de passe a été changé. Vos autres sessions ont été déconnectées.",
@@ -71,6 +82,7 @@
     "import_finished": "Cette importation est déjà terminée.",
     "invalid_credentials": "Le nom d'utilisateur, l'e-mail ou le mot de passe est incorrect.",
     "invitation_invalid": "Ce lien d'invitation n'est plus valide : il a déjà servi, il a expiré ou il est incomplet. Demandez un nouveau lien à un administrateur.",
+    "last_admin": "C'est le dernier administrateur actif de Verve. Nommez d'abord un autre compte administrateur.",
     "password_too_common": "Ce mot de passe est trop courant. Choisissez-en un autre.",
     "password_too_long": "Utilisez au plus 128 caractères pour le mot de passe.",
     "password_too_short": "Utilisez au moins 12 caractères pour le mot de passe.",
@@ -200,6 +212,7 @@
     "title": "Rejoindre Verve"
   },
   "login": {
+    "accountDeleted": "Votre compte est en cours de suppression, avec toutes ses données.",
     "password": "Mot de passe",
     "passwordChanged": "Votre mot de passe a été changé. Connectez-vous avec le nouveau.",
     "passwordRequired": "Saisissez votre mot de passe.",

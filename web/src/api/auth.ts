@@ -4,6 +4,8 @@ import { withRetryAfter } from "@/api/errors";
 import {
   changePassword,
   type ChangePasswordInputBody,
+  deleteAccount,
+  type DeleteAccountInputBody,
   login,
   type LoginInputBody,
 } from "@/api/generated";
@@ -33,6 +35,22 @@ export function changePasswordMutationOptions() {
   return mutationOptions({
     mutationFn: async (body: ChangePasswordInputBody) => {
       const { error, response } = await changePassword({ body });
+      if (error !== undefined) {
+        throw withRetryAfter(error, response);
+      }
+    },
+  });
+}
+
+/**
+ * The mutation that deletes the account of the user of the session, once they
+ * entered their password. Its error keeps the wait of a 429 `rate_limited`, as
+ * the login does.
+ */
+export function deleteAccountMutationOptions() {
+  return mutationOptions({
+    mutationFn: async (body: DeleteAccountInputBody) => {
+      const { error, response } = await deleteAccount({ body });
       if (error !== undefined) {
         throw withRetryAfter(error, response);
       }

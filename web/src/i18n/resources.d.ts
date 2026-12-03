@@ -88,6 +88,17 @@ export default interface Resources {
   },
   "common": {
     "account": {
+      "delete": {
+        "cancel": "Cancel",
+        "confirm": "Delete account",
+        "confirmDescription": "Every sample, workout, route, import, source, token and session of your account will be removed. This cannot be undone.",
+        "confirmTitle": "Delete your account?",
+        "description": "Remove your account and all its data from Verve.",
+        "open": "Delete account",
+        "password": "Password",
+        "passwordRequired": "Enter your password.",
+        "title": "Delete account"
+      },
       "email": "Email",
       "password": {
         "changed": "Your password changed. Your other sessions were signed out.",
@@ -158,6 +169,7 @@ export default interface Resources {
       "import_finished": "This import already ended.",
       "invalid_credentials": "The username, email or password is incorrect.",
       "invitation_invalid": "This invitation link is no longer valid: it was already used, it expired, or it is incomplete. Ask an admin for a new link.",
+      "last_admin": "This is the last active admin of Verve. Make another account an admin first.",
       "password_too_common": "This password is too common. Choose another one.",
       "password_too_long": "Use at most 128 characters for the password.",
       "password_too_short": "Use at least 12 characters for the password.",
@@ -283,6 +295,7 @@ export default interface Resources {
       "title": "Join Verve"
     },
     "login": {
+      "accountDeleted": "Your account is being deleted, with all its data.",
       "password": "Password",
       "passwordChanged": "Your password changed. Log in with it.",
       "passwordRequired": "Enter your password.",

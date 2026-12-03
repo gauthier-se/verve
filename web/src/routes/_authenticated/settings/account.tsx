@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
 import { AccountDetails } from "@/components/account/account-details";
+import { DeleteAccount } from "@/components/account/delete-account";
 import { PasswordForm } from "@/components/account/password-form";
 import { TimezoneForm } from "@/components/account/timezone-form";
 
@@ -10,8 +11,8 @@ export const Route = createFileRoute("/_authenticated/settings/account")({
 });
 
 /**
- * The account of the user of the session, the change of its password and its
- * timezone.
+ * The account of the user of the session: its details, the change of its
+ * password and of its timezone, and its deletion.
  */
 function Account() {
   const { t } = useTranslation();
@@ -27,6 +28,7 @@ function Account() {
       </div>
       <PasswordForm />
       <TimezoneForm user={user} />
+      <DeleteAccount />
     </div>
   );
 }

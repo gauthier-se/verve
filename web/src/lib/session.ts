@@ -17,18 +17,25 @@ export function enterSession(queryClient: QueryClient, user: CurrentUser) {
   queryClient.setQueryData(getCurrentUserQueryKey(), user);
 }
 
+/** What the login page gets to know when the session ends. */
+interface LeaveSessionSearch {
+  /** The URL of the app to go to after login. */
+  redirect?: string;
+  /** Whether the session ended because the user deleted their account. */
+  accountDeleted?: true;
+}
+
 /**
- * Ends the session in the app: goes to the login page, with `redirect` as the
- * target after login, then clears the query cache, so that no data of the
- * account outlives its session. Leaving the protected page first stops its
- * queries from refetching. The login page replaces the page in the history,
- * which needs a session from now on.
+ * Ends the session in the app: goes to the login page with `search`, then
+ * clears the query cache, so that no data of the account outlives its
+ * session. Leaving the protected page first stops its queries from
+ * refetching. The login page replaces the page in the history, which needs a
+ * session from now on.
  */
-export async function leaveSession(router: AppRouter, redirect?: string) {
-  await router.navigate({
-    to: "/login",
-    search: { redirect },
-    replace: true,
-  });
+export async function leaveSession(
+  router: AppRouter,
+  search: LeaveSessionSearch = {},
+) {
+  await router.navigate({ to: "/login", search, replace: true });
   router.options.context.queryClient.clear();
 }

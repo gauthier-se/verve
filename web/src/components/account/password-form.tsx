@@ -16,7 +16,8 @@ import { Button } from "@/components/ui/button";
 export function PasswordForm() {
   const { t, i18n } = useTranslation();
   const headingId = useId();
-  const change = useMutation(changePasswordMutationOptions());
+  // The passwords leave the mutation cache with the form.
+  const change = useMutation({ ...changePasswordMutationOptions(), gcTime: 0 });
   const form = useAppForm({
     defaultValues: { current: "", password: "", confirmation: "" },
     onSubmit: ({ value, formApi }) => {
