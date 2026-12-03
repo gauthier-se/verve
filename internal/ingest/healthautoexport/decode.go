@@ -153,9 +153,12 @@ func (r *reader) section(ctx context.Context, key string) error {
 		return r.items(ctx, key, r.workout)
 	case "metrics":
 		return r.items(ctx, key, r.metric)
-	case "symptoms", "cycleTracking", "heartRateNotifications":
-		// Stored by later stories: #318. An item is skipped token by token.
-		return r.items(ctx, key, func(ctx context.Context) error { return skip(ctx, r.dec) })
+	case "symptoms":
+		return r.items(ctx, key, r.event(symptomSection))
+	case "cycleTracking":
+		return r.items(ctx, key, r.event(cycleTrackingSection))
+	case "heartRateNotifications":
+		return r.items(ctx, key, r.event(heartNotificationSection))
 	default:
 		return skip(ctx, r.dec)
 	}
@@ -212,6 +215,21 @@ func (r *reader) unsupported(identifier string) func(context.Context) error {
 		}
 
 		return r.emit(ingest.Record{Position: position, Unsupported: &ingest.Unsupported{Identifier: identifier}})
+	}
+}
+
+// event returns the reader of an item of the section s, which yields its record (FR-12).
+func (r *reader) event(s eventSection) func(context.Context) error {
+	return func(context.Context) error {
+		raw, position, err := r.nextItem()
+		if err != nil {
+			return err
+		}
+
+		record := r.points.eventItem(s, raw)
+		record.Position = position
+
+		return r.emit(record)
 	}
 }
 
