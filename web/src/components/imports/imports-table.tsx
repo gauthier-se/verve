@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next";
 import type { ImportSummary } from "@/api/generated";
 import {
   groupImports,
+  type ImportEntry,
   type ImportGroup,
 } from "@/components/imports/group-imports";
 import { ImportDrawer } from "@/components/imports/import-drawer";
@@ -204,7 +205,7 @@ export function ImportsTable({
 
 /** The rows of the entries, with the imports of the expanded groups below. */
 function tableRows(
-  entries: ReturnType<typeof groupImports>,
+  entries: ImportEntry[],
   expanded: ReadonlySet<string>,
 ): TableRowData[] {
   return entries.flatMap((entry): TableRowData[] => {
