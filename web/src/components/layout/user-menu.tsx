@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { Link, useRouter } from "@tanstack/react-router";
-import { ChevronDownIcon, KeyRoundIcon, LogOutIcon } from "lucide-react";
+import { ChevronDownIcon, LogOutIcon, SettingsIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { errorMessage } from "@/api/errors";
@@ -25,7 +25,7 @@ interface UserMenuProps {
 
 /**
  * A menu named after the user of the session, with their account, a link to
- * their API tokens and an item to log out. Logging out leaves the session. A
+ * their settings and an item to log out. Logging out leaves the session. A
  * logout that fails keeps the menu open with its error, since the session may
  * still be valid.
  */
@@ -59,9 +59,9 @@ export function UserMenu({ user, className }: UserMenuProps) {
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild className="min-h-11">
-          <Link to="/settings/tokens">
-            <KeyRoundIcon aria-hidden />
-            {t("userMenu.tokens")}
+          <Link to="/settings">
+            <SettingsIcon aria-hidden />
+            {t("userMenu.settings")}
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />

@@ -375,7 +375,7 @@
   },
   "userMenu": {
     "logout": "Se déconnecter",
-    "tokens": "Jetons d'API"
+    "settings": "Paramètres"
   },
   "users": {
     "title": "Utilisateurs"

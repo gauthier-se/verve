@@ -458,7 +458,7 @@ export default interface Resources {
     },
     "userMenu": {
       "logout": "Log out",
-      "tokens": "API tokens"
+      "settings": "Settings"
     },
     "users": {
       "title": "Users"
