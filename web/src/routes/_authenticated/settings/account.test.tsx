@@ -316,6 +316,21 @@ describe("account page", () => {
       );
     });
 
+    it("given a saved timezone, when the user edits the field again, then the form no longer says that it is saved", async () => {
+      const user = userEvent.setup();
+      acceptPreferences();
+      await openAccountPage();
+      const form = await saveTimezone(user, "America/New_York");
+      await within(form).findByRole("status");
+
+      await user.type(
+        within(form).getByRole("textbox", { name: "Timezone" }),
+        "x",
+      );
+
+      expect(within(form).queryByRole("status")).not.toBeInTheDocument();
+    });
+
     it("given the timezone part, when the API answers timezone_invalid, then the form shows its translated message", async () => {
       const user = userEvent.setup();
       server.use(
