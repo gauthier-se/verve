@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import type { CurrentUser } from "@/api/generated";
 import { getCurrentUserQueryKey } from "@/api/generated/@tanstack/react-query.gen";
+import { initI18n } from "@/i18n";
 import { rejection } from "@/test/problem";
 import { renderRoute } from "@/test/render";
 import { fakeAuth, member, server } from "@/test/server";
@@ -17,16 +18,19 @@ import {
 } from "@/test/sessions";
 
 /** Opens the sessions page for `user`, once it shows its heading. */
-async function openSessionsPage(user: CurrentUser = member) {
+async function openSessionsPage(
+  user: CurrentUser = member,
+  title = "Sessions",
+) {
   server.use(...fakeAuth({ user, signedIn: true }));
   const rendered = renderRoute("/settings/sessions");
-  await screen.findByRole("heading", { level: 1, name: "Sessions" });
+  await screen.findByRole("heading", { level: 1, name: title });
   return rendered;
 }
 
 /** The rows of the table of sessions, without its header row. */
-async function sessionRows() {
-  const table = await screen.findByRole("table", { name: "Sessions" });
+async function sessionRows(name = "Sessions") {
+  const table = await screen.findByRole("table", { name });
   return within(table).getAllByRole("row").slice(1);
 }
 
@@ -57,6 +61,21 @@ async function listedBrowsers() {
 async function openConfirmation(user: UserEvent, button: string) {
   await user.click(await screen.findByRole("button", { name: button }));
   return screen.findByRole("alertdialog");
+}
+
+/** Moves the focus with Tab until it reaches `target`. */
+async function tabTo(user: UserEvent, target: HTMLElement) {
+  for (let i = 0; i < 30 && document.activeElement !== target; i++) {
+    await user.tab();
+  }
+  expect(target).toHaveFocus();
+}
+
+/** Opens the sessions page for `member` in French. */
+async function openFrenchSessionsPage() {
+  const i18n = await initI18n();
+  await i18n.changeLanguage("fr");
+  return openSessionsPage(member, "Sessions");
 }
 
 /** The server answers the requests of `method` to `path` with 500. */
@@ -318,5 +337,207 @@ describe("sessions page", () => {
         ]);
       },
     );
+  });
+
+  describe("keyboard", () => {
+    it("given the keyboard only, when the user revokes another session, signs out the others and revokes the current one, then each step works and the focus stays on the page", async () => {
+      const user = userEvent.setup();
+      const { revoked, revokedOthers } = fakeSessions([
+        currentSession,
+        iPhoneSession,
+        unknownSession,
+      ]);
+      const { router } = await openSessionsPage();
+      const heading = screen.getByRole("heading", {
+        level: 1,
+        name: "Sessions",
+      });
+
+      const revoke = await screen.findByRole("button", {
+        name: "Revoke the session of Safari on iPhone",
+      });
+      await tabTo(user, revoke);
+      await user.keyboard("{Enter}");
+      await screen.findByRole("alertdialog");
+      await user.keyboard("{Escape}");
+      await waitFor(() => {
+        expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+      });
+      expect(revoke).toHaveFocus();
+
+      await user.keyboard("{Enter}");
+      const dialog = await screen.findByRole("alertdialog");
+      await tabTo(
+        user,
+        within(dialog).getByRole("button", { name: "Revoke session" }),
+      );
+      await user.keyboard("{Enter}");
+      await waitFor(() => {
+        expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+      });
+      expect(revoked).toEqual([iPhoneSession.id]);
+      await waitFor(() => {
+        expect(heading).toHaveFocus();
+      });
+
+      await user.tab();
+      expect(
+        screen.getByRole("button", { name: "Sign out other sessions" }),
+      ).toHaveFocus();
+      await user.keyboard("{Enter}");
+      const others = await screen.findByRole("alertdialog");
+      await tabTo(
+        user,
+        within(others).getByRole("button", { name: "Sign out other sessions" }),
+      );
+      await user.keyboard("{Enter}");
+      await waitFor(() => {
+        expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+      });
+      expect(revokedOthers.count).toBe(1);
+      await waitFor(() => {
+        expect(heading).toHaveFocus();
+      });
+      expect(await listedBrowsers()).toEqual(["FirefoxCurrent session"]);
+
+      await tabTo(
+        user,
+        screen.getByRole("button", { name: "Revoke the current session" }),
+      );
+      await user.keyboard("{Enter}");
+      const current = await screen.findByRole("alertdialog");
+      await tabTo(
+        user,
+        within(current).getByRole("button", { name: "Revoke session" }),
+      );
+      await user.keyboard("{Enter}");
+
+      expect(
+        await screen.findByRole("heading", { level: 1, name: "Log in" }),
+      ).toBeInTheDocument();
+      expect(router.state.location.pathname).toBe("/login");
+    });
+  });
+
+  describe("translation", () => {
+    it("given the app in French, then the page, its table, the methods and the actions are translated", async () => {
+      fakeSessions([currentSession, iPhoneSession, unknownSession]);
+      await openFrenchSessionsPage();
+
+      expect(
+        screen.getByText(
+          "Là où votre compte est connecté, de la plus récemment active à la plus ancienne. Révoquez une session que vous ne reconnaissez pas.",
+        ),
+      ).toBeInTheDocument();
+      const table = await screen.findByRole("table", { name: "Sessions" });
+      expect(
+        within(table)
+          .getAllByRole("columnheader")
+          .map((header) => header.textContent),
+      ).toEqual([
+        "Navigateur",
+        "Appareil",
+        "Méthode",
+        "Adresse IP",
+        "Dernière activité",
+        "Actions",
+      ]);
+      expect((await sessionRows()).map(cellTexts)).toEqual([
+        [
+          "FirefoxSession actuelle",
+          "Mac",
+          "Mot de passe",
+          "192.0.2.20",
+          "11 nov. 2026, 12:58",
+          "Révoquer",
+        ],
+        [
+          "Safari",
+          "iPhone",
+          "Mot de passe",
+          "198.51.100.7",
+          "10 nov. 2026, 09:30",
+          "Révoquer",
+        ],
+        [
+          "Inconnu",
+          "Inconnu",
+          "Mot de passe",
+          "Inconnu",
+          "2 oct. 2026, 18:05",
+          "Révoquer",
+        ],
+      ]);
+      for (const name of [
+        "Déconnecter les autres sessions",
+        "Révoquer la session actuelle",
+        "Révoquer la session Safari sur iPhone",
+        "Révoquer la session d'un navigateur inconnu sur un appareil inconnu",
+      ]) {
+        expect(screen.getByRole("button", { name })).toBeInTheDocument();
+      }
+    });
+
+    it.each([
+      {
+        name: "the revocation of another session",
+        button: "Révoquer la session Safari sur iPhone",
+        title: "Révoquer la session Safari sur iPhone ?",
+        description: "Ce navigateur sera déconnecté à sa prochaine requête.",
+        confirm: "Révoquer la session",
+      },
+      {
+        name: "the revocation of the current session",
+        button: "Révoquer la session actuelle",
+        title: "Révoquer la session actuelle ?",
+        description: "Ce navigateur sera déconnecté de votre compte.",
+        confirm: "Révoquer la session",
+      },
+      {
+        name: "the sign out of the other sessions",
+        button: "Déconnecter les autres sessions",
+        title: "Déconnecter les autres sessions ?",
+        description:
+          "Toutes les sessions sauf celle-ci seront déconnectées à leur prochaine requête.",
+        confirm: "Déconnecter les autres sessions",
+      },
+    ])(
+      "given the app in French, then the confirmation of $name is translated",
+      async ({ button, title, description, confirm }) => {
+        const user = userEvent.setup();
+        fakeSessions([currentSession, iPhoneSession]);
+        await openFrenchSessionsPage();
+
+        const dialog = await openConfirmation(user, button);
+
+        expect(dialog).toHaveAccessibleName(title);
+        expect(dialog).toHaveAccessibleDescription(description);
+        expect(
+          within(dialog).getByRole("button", { name: "Annuler" }),
+        ).toBeInTheDocument();
+        expect(
+          within(dialog).getByRole("button", { name: confirm }),
+        ).toBeInTheDocument();
+      },
+    );
+
+    it("given the app in French, when a revocation fails, then the confirmation says so in French", async () => {
+      const user = userEvent.setup();
+      fakeSessions([currentSession, iPhoneSession]);
+      failing("delete", `${sessionsPath}/${iPhoneSession.id}`);
+      await openFrenchSessionsPage();
+
+      const dialog = await openConfirmation(
+        user,
+        "Révoquer la session Safari sur iPhone",
+      );
+      await user.click(
+        within(dialog).getByRole("button", { name: "Révoquer la session" }),
+      );
+
+      expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+        "Une erreur s'est produite. Réessayez.",
+      );
+    });
   });
 });
