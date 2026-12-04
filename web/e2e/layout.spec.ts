@@ -322,7 +322,7 @@ test("given a phone screen, when a settings page loads, then its navigation is a
   ).toBeVisible();
 });
 
-test("given a phone screen and sessions, when the sessions page loads, then the page fits without horizontal scroll, the table scrolls on its own and the confirmations fit", async ({
+test("given a phone screen and sessions, when the sessions page loads, then the page fits without horizontal scroll, the table scrolls on its own with the current session highlighted, and the confirmations fit", async ({
   page,
 }) => {
   await fakeAdminSession(page);
@@ -367,6 +367,18 @@ test("given a phone screen and sessions, when the sessions page loads, then the 
   });
   expect(tableScroll.overflowX).toBe("auto");
   expect(tableScroll.scrollWidth).toBeGreaterThan(tableScroll.clientWidth);
+  // The row of the current session has a background of its own, beside its
+  // label. No pointer hovers a row yet.
+  const [currentBackground, otherBackground] = await Promise.all(
+    [1, 2].map((index) =>
+      table
+        .getByRole("row")
+        .nth(index)
+        .evaluate((row) => getComputedStyle(row).backgroundColor),
+    ),
+  );
+  expect(currentBackground).not.toBe("rgba(0, 0, 0, 0)");
+  expect(currentBackground).not.toBe(otherBackground);
   await expectTouchTarget(
     page.getByRole("button", { name: "Sign out other sessions" }),
   );

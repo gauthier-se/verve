@@ -132,6 +132,17 @@ describe("sessions page", () => {
       ]);
     });
 
+    it("given sessions that the API sends in another order, then the table keeps the order of the API", async () => {
+      fakeSessions([unknownSession, currentSession, iPhoneSession]);
+      await openSessionsPage();
+
+      expect(await listedBrowsers()).toEqual([
+        "Unknown",
+        "FirefoxCurrent session",
+        "Safari",
+      ]);
+    });
+
     it("given a user in another timezone, then the last activity is in their timezone, not in the one of the browser", async () => {
       fakeSessions([currentSession, iPhoneSession]);
       await openSessionsPage({ ...member, timezone: "Asia/Tokyo" });
