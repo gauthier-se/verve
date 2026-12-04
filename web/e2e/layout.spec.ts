@@ -238,9 +238,26 @@ const settingsPages = [
   "Health Auto Export",
 ];
 
-/** Fakes the session of an admin with a timezone, and its imports. */
+/** The session of the faked admin, which the sessions page lists. */
+const currentSession = {
+  id: "q4Xk2mVt9LwZ8rNb",
+  browser: "Firefox",
+  device: "Mac",
+  clientIp: "192.0.2.20",
+  method: "password",
+  lastSeenAt: "2026-11-11T11:58:00Z",
+  current: true,
+};
+
+/**
+ * Fakes the session of an admin with a timezone, its imports and the list of
+ * its sessions, with the current one only.
+ */
 async function fakeAdminSession(page: Page) {
   await fakeImports(page);
+  await page.route("/api/v1/account/sessions", (route) =>
+    route.fulfill({ json: { items: [currentSession] } }),
+  );
   await page.route("/api/v1/auth/me", (route) =>
     route.fulfill({
       json: {
@@ -303,6 +320,80 @@ test("given a phone screen, when a settings page loads, then its navigation is a
   await expect(
     navigation.getByRole("button", { name: "Sessions" }),
   ).toBeVisible();
+});
+
+test("given a phone screen and sessions, when the sessions page loads, then the page fits without horizontal scroll, the table scrolls on its own and the confirmations fit", async ({
+  page,
+}) => {
+  await fakeAdminSession(page);
+  // A long IPv6 address and an unknown session check that a cell cannot push
+  // the page wider, nor the longest title its confirmation.
+  const clientIp = "2001:db8:85a3:1234:5678:8a2e:370:7334";
+  const sessions = [
+    { ...currentSession, clientIp },
+    {
+      id: "Hc7pR3sYw1KdT6vE",
+      browser: "Safari",
+      device: "iPhone",
+      clientIp: "198.51.100.7",
+      method: "password",
+      lastSeenAt: "2026-11-10T08:30:00Z",
+      current: false,
+    },
+    {
+      id: "Zb5nG8uLq2XjM4aF",
+      method: "password",
+      lastSeenAt: "2026-10-02T16:05:00Z",
+      current: false,
+    },
+  ];
+  // The last route registered for a URL answers it.
+  await page.route("/api/v1/account/sessions", (route) =>
+    route.fulfill({ json: { items: sessions } }),
+  );
+
+  await page.goto("/settings/sessions");
+  const table = page.getByRole("table", { name: "Sessions" });
+  await expect(table.getByText(clientIp)).toBeVisible();
+
+  await expectNoHorizontalScroll(page);
+  const tableScroll = await table.evaluate((element) => {
+    const container = element.parentElement;
+    return {
+      overflowX: container ? getComputedStyle(container).overflowX : "",
+      scrollWidth: container?.scrollWidth ?? 0,
+      clientWidth: container?.clientWidth ?? 0,
+    };
+  });
+  expect(tableScroll.overflowX).toBe("auto");
+  expect(tableScroll.scrollWidth).toBeGreaterThan(tableScroll.clientWidth);
+  await expectTouchTarget(
+    page.getByRole("button", { name: "Sign out other sessions" }),
+  );
+  await expectTouchTarget(
+    page.getByRole("button", { name: "Revoke the current session" }),
+  );
+
+  for (const action of [
+    "Revoke the session of an unknown browser on an unknown device",
+    "Sign out other sessions",
+  ]) {
+    await page.getByRole("button", { name: action }).click();
+    const dialog = page.getByRole("alertdialog");
+    await expect(dialog).toBeVisible();
+    // The dialog zooms in as it opens, which scales its controls until it ends.
+    await dialog.evaluate((element) =>
+      Promise.all(
+        element.getAnimations().map((animation) => animation.finished),
+      ),
+    );
+    await expectNoHorizontalScroll(page);
+    for (const button of await dialog.getByRole("button").all()) {
+      await expectTouchTarget(button);
+    }
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toBeHidden();
+  }
 });
 
 test.describe("wide screen", () => {
