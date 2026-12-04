@@ -79,7 +79,7 @@ export function SessionsTable({
         cell: ({ getValue }) => {
           const clientIp = getValue();
           return clientIp === undefined ? (
-            unknown
+            t("sessions.unknownClientIp")
           ) : (
             <code className="font-mono">{clientIp}</code>
           );

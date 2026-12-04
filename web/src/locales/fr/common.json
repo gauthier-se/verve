@@ -280,7 +280,8 @@
       "title": "Déconnecter les autres sessions ?"
     },
     "title": "Sessions",
-    "unknown": "Inconnu"
+    "unknown": "Inconnu",
+    "unknownClientIp": "Inconnue"
   },
   "settings": {
     "navigation": "Paramètres"

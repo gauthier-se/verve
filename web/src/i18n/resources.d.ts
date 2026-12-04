@@ -363,7 +363,8 @@ export default interface Resources {
         "title": "Sign out the other sessions?"
       },
       "title": "Sessions",
-      "unknown": "Unknown"
+      "unknown": "Unknown",
+      "unknownClientIp": "Unknown"
     },
     "settings": {
       "navigation": "Settings"
