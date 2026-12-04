@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
-import { type RefObject, useRef, useState } from "react";
+import { type RefObject, useState } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 
@@ -10,6 +10,7 @@ import {
   listSessionsQueryKey,
   revokeSessionMutation,
 } from "@/api/generated/@tanstack/react-query.gen";
+import { useFocusAfterRevoke } from "@/components/sessions/focus-after-revoke";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -48,7 +49,7 @@ export function RevokeSessionDialog({
   const queryClient = useQueryClient();
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const revoked = useRef(false);
+  const revokeFocus = useFocusAfterRevoke(focusAfterRevoke);
   const revoke = useMutation({
     ...revokeSessionMutation(),
     onSuccess: async () => {
@@ -56,7 +57,7 @@ export function RevokeSessionDialog({
         await leaveSession(router);
         return;
       }
-      revoked.current = true;
+      revokeFocus.revoked();
       await queryClient.invalidateQueries({ queryKey: listSessionsQueryKey() });
       setOpen(false);
     },
@@ -84,14 +85,7 @@ export function RevokeSessionDialog({
           {t("sessions.revoke.action")}
         </Button>
       </AlertDialogTrigger>
-      <AlertDialogContent
-        onCloseAutoFocus={(event) => {
-          if (revoked.current) {
-            event.preventDefault();
-            focusAfterRevoke.current?.focus();
-          }
-        }}
-      >
+      <AlertDialogContent onCloseAutoFocus={revokeFocus.onCloseAutoFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle className="break-words">
             {texts.title}
