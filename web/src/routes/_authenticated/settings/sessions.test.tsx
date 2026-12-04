@@ -17,20 +17,20 @@ import {
   unknownSession,
 } from "@/test/sessions";
 
-/** Opens the sessions page for `user`, once it shows its heading. */
-async function openSessionsPage(
-  user: CurrentUser = member,
-  title = "Sessions",
-) {
-  server.use(...fakeAuth({ user, signedIn: true }));
+/**
+ * Opens the sessions page for `account`, once it shows its heading, which
+ * reads the same in English and in French.
+ */
+async function openSessionsPage(account: CurrentUser = member) {
+  server.use(...fakeAuth({ user: account, signedIn: true }));
   const rendered = renderRoute("/settings/sessions");
-  await screen.findByRole("heading", { level: 1, name: title });
+  await screen.findByRole("heading", { level: 1, name: "Sessions" });
   return rendered;
 }
 
 /** The rows of the table of sessions, without its header row. */
-async function sessionRows(name = "Sessions") {
-  const table = await screen.findByRole("table", { name });
+async function sessionRows() {
+  const table = await screen.findByRole("table", { name: "Sessions" });
   return within(table).getAllByRole("row").slice(1);
 }
 
@@ -75,7 +75,7 @@ async function tabTo(user: UserEvent, target: HTMLElement) {
 async function openFrenchSessionsPage() {
   const i18n = await initI18n();
   await i18n.changeLanguage("fr");
-  return openSessionsPage(member, "Sessions");
+  return openSessionsPage();
 }
 
 /** The server answers the requests of `method` to `path` with 500. */
