@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { type RefObject, useRef, useState } from "react";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 
 import { errorMessage } from "@/api/errors";
@@ -61,10 +62,7 @@ export function RevokeSessionDialog({
     },
   });
 
-  const names = {
-    browser: session.browser ?? t("sessions.revoke.unknownBrowser"),
-    device: session.device ?? t("sessions.revoke.unknownDevice"),
-  };
+  const texts = revokeTexts(t, session);
 
   return (
     <AlertDialog
@@ -81,11 +79,7 @@ export function RevokeSessionDialog({
           variant="outline"
           size="lg"
           className="min-h-11"
-          aria-label={
-            session.current
-              ? t("sessions.revoke.currentLabel")
-              : t("sessions.revoke.label", names)
-          }
+          aria-label={texts.label}
         >
           {t("sessions.revoke.action")}
         </Button>
@@ -100,15 +94,9 @@ export function RevokeSessionDialog({
       >
         <AlertDialogHeader>
           <AlertDialogTitle className="break-words">
-            {session.current
-              ? t("sessions.revoke.currentTitle")
-              : t("sessions.revoke.title", names)}
+            {texts.title}
           </AlertDialogTitle>
-          <AlertDialogDescription>
-            {session.current
-              ? t("sessions.revoke.currentDescription")
-              : t("sessions.revoke.description")}
-          </AlertDialogDescription>
+          <AlertDialogDescription>{texts.description}</AlertDialogDescription>
         </AlertDialogHeader>
         {revoke.isError && (
           <p role="alert" className="text-sm text-destructive">
@@ -134,4 +122,28 @@ export function RevokeSessionDialog({
       </AlertDialogContent>
     </AlertDialog>
   );
+}
+
+/**
+ * The name of the revoke action of `session`, and the title and description
+ * of its confirmation: the current session, or another one named after its
+ * browser and device.
+ */
+function revokeTexts(t: TFunction, session: Session) {
+  if (session.current) {
+    return {
+      label: t("sessions.revoke.currentLabel"),
+      title: t("sessions.revoke.currentTitle"),
+      description: t("sessions.revoke.currentDescription"),
+    };
+  }
+  const names = {
+    browser: session.browser ?? t("sessions.revoke.unknownBrowser"),
+    device: session.device ?? t("sessions.revoke.unknownDevice"),
+  };
+  return {
+    label: t("sessions.revoke.label", names),
+    title: t("sessions.revoke.title", names),
+    description: t("sessions.revoke.description"),
+  };
 }
