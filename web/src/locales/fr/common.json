@@ -246,7 +246,24 @@
     "title": "Activité de sécurité"
   },
   "sessions": {
-    "title": "Sessions"
+    "columns": {
+      "actions": "Actions",
+      "browser": "Navigateur",
+      "clientIp": "Adresse IP",
+      "device": "Appareil",
+      "lastActivity": "Dernière activité",
+      "method": "Méthode"
+    },
+    "current": "Session actuelle",
+    "description": "Là où votre compte est connecté, de la plus récemment active à la plus ancienne. Révoquez une session que vous ne reconnaissez pas.",
+    "methods": {
+      "password": "Mot de passe"
+    },
+    "revoke": {
+      "action": "Révoquer"
+    },
+    "title": "Sessions",
+    "unknown": "Inconnu"
   },
   "settings": {
     "navigation": "Paramètres"

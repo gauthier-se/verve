@@ -329,7 +329,24 @@ export default interface Resources {
       "title": "Security activity"
     },
     "sessions": {
-      "title": "Sessions"
+      "columns": {
+        "actions": "Actions",
+        "browser": "Browser",
+        "clientIp": "Client IP",
+        "device": "Device",
+        "lastActivity": "Last activity",
+        "method": "Method"
+      },
+      "current": "Current session",
+      "description": "Where your account is signed in, most recently active first. Revoke a session that you do not recognize.",
+      "methods": {
+        "password": "Password"
+      },
+      "revoke": {
+        "action": "Revoke"
+      },
+      "title": "Sessions",
+      "unknown": "Unknown"
     },
     "settings": {
       "navigation": "Settings"
