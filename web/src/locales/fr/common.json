@@ -260,7 +260,24 @@
       "password": "Mot de passe"
     },
     "revoke": {
-      "action": "Révoquer"
+      "action": "Révoquer",
+      "cancel": "Annuler",
+      "confirm": "Révoquer la session",
+      "currentDescription": "Ce navigateur sera déconnecté de votre compte.",
+      "currentLabel": "Révoquer la session actuelle",
+      "currentTitle": "Révoquer la session actuelle ?",
+      "description": "Ce navigateur sera déconnecté à sa prochaine requête.",
+      "label": "Révoquer la session {{browser}} sur {{device}}",
+      "title": "Révoquer la session {{browser}} sur {{device}} ?",
+      "unknownBrowser": "d'un navigateur inconnu",
+      "unknownDevice": "un appareil inconnu"
+    },
+    "revokeOthers": {
+      "action": "Déconnecter les autres sessions",
+      "cancel": "Annuler",
+      "confirm": "Déconnecter les autres sessions",
+      "description": "Toutes les sessions sauf celle-ci seront déconnectées à leur prochaine requête.",
+      "title": "Déconnecter les autres sessions ?"
     },
     "title": "Sessions",
     "unknown": "Inconnu"

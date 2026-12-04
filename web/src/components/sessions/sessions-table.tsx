@@ -7,8 +7,8 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { Session } from "@/api/generated";
+import { RevokeSessionDialog } from "@/components/sessions/revoke-session-dialog";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -94,11 +94,7 @@ export function SessionsTable({
       columnHelper.display({
         id: "actions",
         header: () => t("sessions.columns.actions"),
-        cell: () => (
-          <Button variant="outline" size="lg" className="min-h-11">
-            {t("sessions.revoke.action")}
-          </Button>
-        ),
+        cell: ({ row }) => <RevokeSessionDialog session={row.original} />,
       }),
     ]);
   }, [t, lng, timeZone]);

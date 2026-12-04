@@ -308,6 +308,10 @@ describe("sessions page", () => {
         );
         expect(screen.getByRole("alertdialog")).toBe(dialog);
         expect(router.state.location.pathname).toBe("/settings/sessions");
+        // The open confirmation hides the page from the accessibility tree.
+        await user.click(
+          within(dialog).getByRole("button", { name: "Cancel" }),
+        );
         expect(await listedBrowsers()).toEqual([
           "FirefoxCurrent session",
           "Safari",

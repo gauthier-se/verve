@@ -1,0 +1,119 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "@tanstack/react-router";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { errorMessage } from "@/api/errors";
+import type { Session } from "@/api/generated";
+import {
+  listSessionsQueryKey,
+  revokeSessionMutation,
+} from "@/api/generated/@tanstack/react-query.gen";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import { leaveSession } from "@/lib/session";
+
+interface RevokeSessionDialogProps {
+  session: Session;
+}
+
+/**
+ * The revoke action of a session, behind a confirmation. Revoking another
+ * session closes the confirmation once the list of sessions is fresh.
+ * Revoking the current session ended it on the server, so the app leaves the
+ * session for the login page, as the logout does. Until then, the
+ * confirmation stays open, with the error of a revocation that failed.
+ */
+export function RevokeSessionDialog({ session }: RevokeSessionDialogProps) {
+  const { t, i18n } = useTranslation();
+  const queryClient = useQueryClient();
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const revoke = useMutation({
+    ...revokeSessionMutation(),
+    onSuccess: async () => {
+      if (session.current) {
+        await leaveSession(router);
+        return;
+      }
+      await queryClient.invalidateQueries({ queryKey: listSessionsQueryKey() });
+      setOpen(false);
+    },
+  });
+
+  const names = {
+    browser: session.browser ?? t("sessions.revoke.unknownBrowser"),
+    device: session.device ?? t("sessions.revoke.unknownDevice"),
+  };
+
+  return (
+    <AlertDialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) {
+          revoke.reset();
+        }
+      }}
+    >
+      <AlertDialogTrigger asChild>
+        <Button
+          variant="outline"
+          size="lg"
+          className="min-h-11"
+          aria-label={
+            session.current
+              ? t("sessions.revoke.currentLabel")
+              : t("sessions.revoke.label", names)
+          }
+        >
+          {t("sessions.revoke.action")}
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle className="break-words">
+            {session.current
+              ? t("sessions.revoke.currentTitle")
+              : t("sessions.revoke.title", names)}
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            {session.current
+              ? t("sessions.revoke.currentDescription")
+              : t("sessions.revoke.description")}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        {revoke.isError && (
+          <p role="alert" className="text-sm text-destructive">
+            {errorMessage(revoke.error, i18n)}
+          </p>
+        )}
+        <AlertDialogFooter>
+          <AlertDialogCancel size="lg" className="min-h-11">
+            {t("sessions.revoke.cancel")}
+          </AlertDialogCancel>
+          <Button
+            variant="destructive"
+            size="lg"
+            className="min-h-11"
+            disabled={revoke.isPending}
+            onClick={() => {
+              revoke.mutate({ path: { id: session.id } });
+            }}
+          >
+            {t("sessions.revoke.confirm")}
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
