@@ -1,13 +1,18 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
+import { http } from "msw";
 import { describe, expect, it } from "vitest";
 
 import type { CurrentUser } from "@/api/generated";
+import { getCurrentUserQueryKey } from "@/api/generated/@tanstack/react-query.gen";
+import { rejection } from "@/test/problem";
 import { renderRoute } from "@/test/render";
 import { fakeAuth, member, server } from "@/test/server";
 import {
   currentSession,
   fakeSessions,
   iPhoneSession,
+  sessionsPath,
   unknownSession,
 } from "@/test/sessions";
 
@@ -41,6 +46,24 @@ function cellTexts(row: HTMLElement) {
   return within(row)
     .getAllByRole("cell")
     .map((cell) => cell.textContent);
+}
+
+/** The browsers of the sessions that the table lists, in its order. */
+async function listedBrowsers() {
+  return (await sessionRows()).map((row) => cellTexts(row)[0]);
+}
+
+/** Opens the confirmation of the button named `button` with a click. */
+async function openConfirmation(user: UserEvent, button: string) {
+  await user.click(await screen.findByRole("button", { name: button }));
+  return screen.findByRole("alertdialog");
+}
+
+/** The server answers the requests of `method` to `path` with 500. */
+function failing(method: "get" | "delete", path: string) {
+  server.use(
+    http[method](path, () => rejection({ status: 500, code: "internal" })),
+  );
 }
 
 describe("sessions page", () => {
@@ -112,5 +135,184 @@ describe("sessions page", () => {
         within(await findSessionRow("Safari")).queryByText("Current session"),
       ).not.toBeInTheDocument();
     });
+  });
+
+  describe("revocation", () => {
+    it("given another session, when the user revokes it and confirms, then the app sends its revocation and the list no longer shows it", async () => {
+      const user = userEvent.setup();
+      const { revoked } = fakeSessions([currentSession, iPhoneSession]);
+      await openSessionsPage();
+
+      const dialog = await openConfirmation(
+        user,
+        "Revoke the session of Safari on iPhone",
+      );
+      expect(dialog).toHaveAccessibleName(
+        "Revoke the session of Safari on iPhone?",
+      );
+      expect(dialog).toHaveAccessibleDescription(
+        "That browser is signed out at its next request.",
+      );
+      await user.click(
+        within(dialog).getByRole("button", { name: "Revoke session" }),
+      );
+
+      await waitFor(() => {
+        expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+      });
+      expect(revoked).toEqual([iPhoneSession.id]);
+      expect(await listedBrowsers()).toEqual(["FirefoxCurrent session"]);
+    });
+
+    it("given a session whose browser and device are unknown, then its revoke action says so", async () => {
+      fakeSessions([currentSession, unknownSession]);
+      await openSessionsPage();
+
+      expect(
+        await screen.findByRole("button", {
+          name: "Revoke the session of an unknown browser on an unknown device",
+        }),
+      ).toBeInTheDocument();
+    });
+
+    it("given the confirmation, when the user cancels, then nothing is revoked", async () => {
+      const user = userEvent.setup();
+      const { revoked } = fakeSessions([currentSession, iPhoneSession]);
+      await openSessionsPage();
+
+      const dialog = await openConfirmation(
+        user,
+        "Revoke the session of Safari on iPhone",
+      );
+      await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+      await waitFor(() => {
+        expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+      });
+      expect(revoked).toEqual([]);
+      expect(await listedBrowsers()).toEqual([
+        "FirefoxCurrent session",
+        "Safari",
+      ]);
+    });
+
+    it("given the current session, when the user revokes it and confirms, then the app clears the data it cached for the account and goes to the login page, as the logout does", async () => {
+      const user = userEvent.setup();
+      const { revoked } = fakeSessions([currentSession, iPhoneSession]);
+      const { queryClient, router } = await openSessionsPage();
+      const cachedKey = ["data of the account"];
+      queryClient.setQueryData(cachedKey, "health data");
+
+      const dialog = await openConfirmation(user, "Revoke the current session");
+      expect(dialog).toHaveAccessibleName("Revoke the current session?");
+      expect(dialog).toHaveAccessibleDescription(
+        "You are logged out in this browser.",
+      );
+      await user.click(
+        within(dialog).getByRole("button", { name: "Revoke session" }),
+      );
+
+      expect(
+        await screen.findByRole("heading", { level: 1, name: "Log in" }),
+      ).toBeInTheDocument();
+      expect(revoked).toEqual([currentSession.id]);
+      expect(router.state.location.pathname).toBe("/login");
+      expect(router.state.location.search).toEqual({});
+      expect(queryClient.getQueryData(cachedKey)).toBeUndefined();
+      expect(
+        queryClient.getQueryData(getCurrentUserQueryKey()),
+      ).toBeUndefined();
+    });
+  });
+
+  describe("other sessions", () => {
+    it("given other sessions, when the user signs them out and confirms, then the app sends their revocation and the list shows the current session only", async () => {
+      const user = userEvent.setup();
+      const { revoked, revokedOthers } = fakeSessions([
+        iPhoneSession,
+        currentSession,
+        unknownSession,
+      ]);
+      await openSessionsPage();
+
+      const dialog = await openConfirmation(user, "Sign out other sessions");
+      expect(dialog).toHaveAccessibleName("Sign out the other sessions?");
+      expect(dialog).toHaveAccessibleDescription(
+        "Every session but this one is signed out at its next request.",
+      );
+      await user.click(
+        within(dialog).getByRole("button", { name: "Sign out other sessions" }),
+      );
+
+      await waitFor(() => {
+        expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+      });
+      expect(revokedOthers.count).toBe(1);
+      expect(revoked).toEqual([]);
+      expect(await listedBrowsers()).toEqual(["FirefoxCurrent session"]);
+    });
+
+    it("given the current session only, then the page does not offer to sign out other sessions", async () => {
+      fakeSessions([currentSession]);
+      await openSessionsPage();
+
+      await screen.findByRole("table", { name: "Sessions" });
+      expect(
+        screen.queryByRole("button", { name: "Sign out other sessions" }),
+      ).not.toBeInTheDocument();
+    });
+  });
+
+  describe("failures", () => {
+    it("given the sessions cannot be loaded, then the page says so", async () => {
+      failing("get", sessionsPath);
+      await openSessionsPage();
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Something went wrong. Try again.",
+      );
+    });
+
+    it.each([
+      {
+        name: "the revocation of another session",
+        path: `${sessionsPath}/${iPhoneSession.id}`,
+        button: "Revoke the session of Safari on iPhone",
+        confirm: "Revoke session",
+      },
+      {
+        name: "the revocation of the current session",
+        path: `${sessionsPath}/${currentSession.id}`,
+        button: "Revoke the current session",
+        confirm: "Revoke session",
+      },
+      {
+        name: "the sign out of the other sessions",
+        path: sessionsPath,
+        button: "Sign out other sessions",
+        confirm: "Sign out other sessions",
+      },
+    ])(
+      "given $name fails, then the confirmation says so and stays open, and the list is unchanged",
+      async ({ path, button, confirm }) => {
+        const user = userEvent.setup();
+        fakeSessions([currentSession, iPhoneSession]);
+        failing("delete", path);
+        const { router } = await openSessionsPage();
+
+        const dialog = await openConfirmation(user, button);
+        await user.click(within(dialog).getByRole("button", { name: confirm }));
+
+        expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+          "Something went wrong. Try again.",
+        );
+        expect(screen.getByRole("alertdialog")).toBe(dialog);
+        expect(router.state.location.pathname).toBe("/settings/sessions");
+        expect(await listedBrowsers()).toEqual([
+          "FirefoxCurrent session",
+          "Safari",
+        ]);
+      },
+    );
   });
 });
