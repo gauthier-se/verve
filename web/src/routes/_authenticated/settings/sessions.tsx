@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { useId } from "react";
+import { useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import { errorMessage } from "@/api/errors";
@@ -20,6 +20,8 @@ function Sessions() {
   const { t, i18n } = useTranslation();
   const { user } = Route.useRouteContext();
   const headingId = useId();
+  // Takes the focus from a revoke action that leaves the page.
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const sessions = useQuery(listSessionsOptions());
   const hasOthers =
     sessions.data?.items.some((session) => !session.current) ?? false;
@@ -28,12 +30,19 @@ function Sessions() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-2">
-          <h1 id={headingId} className="font-heading text-2xl font-semibold">
+          <h1
+            ref={headingRef}
+            id={headingId}
+            tabIndex={-1}
+            className="font-heading text-2xl font-semibold outline-none"
+          >
             {t("sessions.title")}
           </h1>
           <p className="text-muted-foreground">{t("sessions.description")}</p>
         </div>
-        {hasOthers && <RevokeOtherSessionsDialog />}
+        {hasOthers && (
+          <RevokeOtherSessionsDialog focusAfterRevoke={headingRef} />
+        )}
       </div>
       {sessions.isError && (
         <p role="alert" className="text-sm text-destructive">
@@ -44,6 +53,7 @@ function Sessions() {
         <SessionsTable
           sessions={sessions.data.items}
           timeZone={user.timezone}
+          focusAfterRevoke={headingRef}
           aria-labelledby={headingId}
         />
       )}

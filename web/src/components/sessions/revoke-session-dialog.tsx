@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
-import { useState } from "react";
+import { type RefObject, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { errorMessage } from "@/api/errors";
@@ -24,20 +24,30 @@ import { leaveSession } from "@/lib/session";
 
 interface RevokeSessionDialogProps {
   session: Session;
+  /**
+   * Takes the focus once the session is revoked: its row leaves the page,
+   * with the revoke action that had it.
+   */
+  focusAfterRevoke: RefObject<HTMLElement | null>;
 }
 
 /**
  * The revoke action of a session, behind a confirmation. Revoking another
- * session closes the confirmation once the list of sessions is fresh.
+ * session closes the confirmation once the list of sessions is fresh, and
+ * moves the focus to `focusAfterRevoke`, since the row leaves the page.
  * Revoking the current session ended it on the server, so the app leaves the
  * session for the login page, as the logout does. Until then, the
  * confirmation stays open, with the error of a revocation that failed.
  */
-export function RevokeSessionDialog({ session }: RevokeSessionDialogProps) {
+export function RevokeSessionDialog({
+  session,
+  focusAfterRevoke,
+}: RevokeSessionDialogProps) {
   const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const revoked = useRef(false);
   const revoke = useMutation({
     ...revokeSessionMutation(),
     onSuccess: async () => {
@@ -45,6 +55,7 @@ export function RevokeSessionDialog({ session }: RevokeSessionDialogProps) {
         await leaveSession(router);
         return;
       }
+      revoked.current = true;
       await queryClient.invalidateQueries({ queryKey: listSessionsQueryKey() });
       setOpen(false);
     },
@@ -79,7 +90,14 @@ export function RevokeSessionDialog({ session }: RevokeSessionDialogProps) {
           {t("sessions.revoke.action")}
         </Button>
       </AlertDialogTrigger>
-      <AlertDialogContent>
+      <AlertDialogContent
+        onCloseAutoFocus={(event) => {
+          if (revoked.current) {
+            event.preventDefault();
+            focusAfterRevoke.current?.focus();
+          }
+        }}
+      >
         <AlertDialogHeader>
           <AlertDialogTitle className="break-words">
             {session.current

@@ -3,7 +3,7 @@ import {
   tableFeatures,
   useTable,
 } from "@tanstack/react-table";
-import { useMemo } from "react";
+import { type RefObject, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { Session } from "@/api/generated";
@@ -27,6 +27,8 @@ interface SessionsTableProps {
   sessions: Session[];
   /** The timezone of the user, in which the last activity is shown. */
   timeZone: string | null;
+  /** Takes the focus once a session is revoked, with its row. */
+  focusAfterRevoke: RefObject<HTMLElement | null>;
   "aria-labelledby": string;
 }
 
@@ -40,6 +42,7 @@ interface SessionsTableProps {
 export function SessionsTable({
   sessions,
   timeZone,
+  focusAfterRevoke,
   "aria-labelledby": labelledBy,
 }: SessionsTableProps) {
   const { t, i18n } = useTranslation();
@@ -94,10 +97,15 @@ export function SessionsTable({
       columnHelper.display({
         id: "actions",
         header: () => t("sessions.columns.actions"),
-        cell: ({ row }) => <RevokeSessionDialog session={row.original} />,
+        cell: ({ row }) => (
+          <RevokeSessionDialog
+            session={row.original}
+            focusAfterRevoke={focusAfterRevoke}
+          />
+        ),
       }),
     ]);
-  }, [t, lng, timeZone]);
+  }, [t, lng, timeZone, focusAfterRevoke]);
 
   const table = useTable({
     features,
