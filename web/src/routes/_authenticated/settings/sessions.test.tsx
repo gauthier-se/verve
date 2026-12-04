@@ -463,7 +463,7 @@ describe("sessions page", () => {
           "Inconnu",
           "Inconnu",
           "Mot de passe",
-          "Inconnu",
+          "Inconnue",
           "2 oct. 2026, 18:05",
           "Révoquer",
         ],
