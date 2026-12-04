@@ -329,7 +329,42 @@ export default interface Resources {
       "title": "Security activity"
     },
     "sessions": {
-      "title": "Sessions"
+      "columns": {
+        "actions": "Actions",
+        "browser": "Browser",
+        "clientIp": "Client IP",
+        "device": "Device",
+        "lastActivity": "Last activity",
+        "method": "Method"
+      },
+      "current": "Current session",
+      "description": "Where your account is signed in, most recently active first. Revoke a session that you do not recognize.",
+      "methods": {
+        "password": "Password"
+      },
+      "revoke": {
+        "action": "Revoke",
+        "cancel": "Cancel",
+        "confirm": "Revoke session",
+        "currentDescription": "You are logged out in this browser.",
+        "currentLabel": "Revoke the current session",
+        "currentTitle": "Revoke the current session?",
+        "description": "That browser is signed out at its next request.",
+        "label": "Revoke the session of {{browser}} on {{device}}",
+        "title": "Revoke the session of {{browser}} on {{device}}?",
+        "unknownBrowser": "an unknown browser",
+        "unknownDevice": "an unknown device"
+      },
+      "revokeOthers": {
+        "action": "Sign out other sessions",
+        "cancel": "Cancel",
+        "confirm": "Sign out other sessions",
+        "description": "Every session but this one is signed out at its next request.",
+        "title": "Sign out the other sessions?"
+      },
+      "title": "Sessions",
+      "unknown": "Unknown",
+      "unknownClientIp": "Unknown"
     },
     "settings": {
       "navigation": "Settings"
