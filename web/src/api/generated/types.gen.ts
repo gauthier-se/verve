@@ -109,6 +109,10 @@ export type AuditEvent = {
      */
     actor?: AuditUser;
     /**
+     * The browser that the user agent names, left out when unknown. It is only a hint.
+     */
+    browser?: string;
+    /**
      * The IP address of the client, left out outside requests.
      */
     clientIp?: string;
@@ -116,6 +120,10 @@ export type AuditEvent = {
      * The number of occurrences of the event, more than 1 for a burst aggregated into one event.
      */
     count: number;
+    /**
+     * The device that the user agent names, left out when unknown. It is only a hint.
+     */
+    device?: string;
     /**
      * The id of the event.
      */

@@ -10,6 +10,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/gauthier-se/verve/internal/auth"
 	"github.com/gauthier-se/verve/internal/store"
 )
 
@@ -22,6 +23,8 @@ type AuditEvent struct {
 	Subject    *AuditUser `json:"subject,omitempty" doc:"The user the event is about, left out when there is none."`
 	ClientIP   string     `json:"clientIp,omitempty" example:"203.0.113.7" doc:"The IP address of the client, left out outside requests."`
 	UserAgent  string     `json:"userAgent,omitempty" example:"Mozilla/5.0 (iPhone)" doc:"The user agent of the client, left out outside requests."`
+	Browser    string     `json:"browser,omitempty" example:"Safari" doc:"The browser that the user agent names, left out when unknown. It is only a hint."`
+	Device     string     `json:"device,omitempty" example:"iPhone" doc:"The device that the user agent names, left out when unknown. It is only a hint."`
 	// Payload is the JSON object of the constructor of the event in internal/audit.
 	Payload json.RawMessage `json:"payload" doc:"The details of the event, an object whose fields depend on its type."`
 	Count   int64           `json:"count" example:"1" doc:"The number of occurrences of the event, more than 1 for a burst aggregated into one event."`
@@ -125,6 +128,8 @@ func listAuditEvents(ctx context.Context, repos store.Repositories, filter store
 
 	items := make([]AuditEvent, 0, len(events))
 	for _, event := range events {
+		agent := auth.ParseUserAgent(event.UserAgent)
+
 		items = append(items, AuditEvent{
 			ID:         event.ID,
 			OccurredAt: event.OccurredAt,
@@ -133,6 +138,8 @@ func listAuditEvents(ctx context.Context, repos store.Repositories, filter store
 			Subject:    users[event.SubjectID],
 			ClientIP:   event.ClientIP,
 			UserAgent:  event.UserAgent,
+			Browser:    agent.Browser,
+			Device:     agent.Device,
 			Payload:    event.Payload,
 			Count:      event.Count,
 			LastAt:     event.LastAt,
