@@ -227,6 +227,7 @@ func TestAudit_AccountListsTheEventsOfTheUserNewestFirst(t *testing.T) {
 			"actor": {"id": %[1]d, "username": "alice", "deleted": false},
 			"clientIp": "203.0.113.7",
 			"userAgent": "Mozilla/5.0 (iPhone)",
+			"device": "iPhone",
 			"payload": {},
 			"count": 1,
 			"lastAt": "2026-11-04T08:01:00Z"
@@ -235,6 +236,63 @@ func TestAudit_AccountListsTheEventsOfTheUserNewestFirst(t *testing.T) {
 
 	page := a.getAuditPage(t, accountAuditPath, a.rootCookie)
 	require.Equal(t, idsOf(log.setting, log.disabled), page.ids())
+}
+
+// Given events with a client, then both endpoints answer the browser and the device that their
+// user agent names, as the sessions do, each left out when unknown or without a user agent.
+func TestAudit_EventWithAClientHasTheBrowserAndDeviceOfItsUserAgent(t *testing.T) {
+	t.Parallel()
+
+	a := newAuditTest(t)
+
+	byAlice := func(userAgent string) store.NewAuditEvent {
+		return store.NewAuditEvent{
+			ActorID:   a.alice.ID,
+			Type:      "auth.logout",
+			ClientIP:  "203.0.113.7",
+			UserAgent: userAgent,
+			Payload:   json.RawMessage(`{}`),
+		}
+	}
+
+	known := a.mustAppend(t, byAlice(iPhoneSafari))
+	deviceOnly := a.mustAppend(t, byAlice("Mozilla/5.0 (iPhone)"))
+	unknown := a.mustAppend(t, byAlice("curl/8.11.0"))
+	withoutClient := a.mustAppend(t, store.NewAuditEvent{
+		ActorID: a.alice.ID,
+		Type:    "auth.logout",
+		Payload: json.RawMessage(`{}`),
+	})
+
+	type agent struct {
+		ID      int64   `json:"id"`
+		Browser *string `json:"browser"`
+		Device  *string `json:"device"`
+	}
+
+	ptr := func(s string) *string { return &s }
+
+	want := []agent{
+		{ID: withoutClient.ID},
+		{ID: unknown.ID},
+		{ID: deviceOnly.ID, Device: ptr("iPhone")},
+		{ID: known.ID, Browser: ptr("Safari"), Device: ptr("iPhone")},
+	}
+
+	for _, e := range a.endpoints() {
+		t.Run(e.path, func(t *testing.T) {
+			t.Parallel()
+
+			rec := getWith(t, a.handler, e.path, e.cookie)
+			require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+
+			var page struct {
+				Items []agent `json:"items"`
+			}
+			require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &page))
+			require.Equal(t, want, page.Items)
+		})
+	}
 }
 
 // Given an admin, then GET /api/v1/admin/audit returns every event, newest first, and the filters

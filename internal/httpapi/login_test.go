@@ -585,6 +585,7 @@ func TestLogin_FailedLoginOfAnAccountStaysOutOfTheBurstsOfOtherLogins(t *testing
 		"subject": {"id": %d, "username": "alice", "deleted": false},
 		"clientIp": "203.0.113.7",
 		"userAgent": %q,
+		"device": "iPhone",
 		"payload": {"attempted": "alice"},
 		"count": 1,
 		"lastAt": "2026-11-04T08:00:01Z"
