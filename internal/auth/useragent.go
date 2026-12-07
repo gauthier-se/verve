@@ -3,7 +3,8 @@ package auth
 import "strings"
 
 // UserAgent is the browser and the device that a user agent names, empty when it names none that
-// ParseUserAgent knows. It is only a hint for the sessions page: a client can send any user agent.
+// ParseUserAgent knows. It is only a hint for the sessions and the audit events: a client can send
+// any user agent.
 type UserAgent struct {
 	Browser string
 	Device  string

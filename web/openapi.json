@@ -208,6 +208,13 @@
             "$ref": "#/components/schemas/AuditUser",
             "description": "The user who acted, left out for the system."
           },
+          "browser": {
+            "description": "The browser that the user agent names, left out when unknown. It is only a hint.",
+            "examples": [
+              "Safari"
+            ],
+            "type": "string"
+          },
           "clientIp": {
             "description": "The IP address of the client, left out outside requests.",
             "examples": [
@@ -222,6 +229,13 @@
             ],
             "format": "int64",
             "type": "integer"
+          },
+          "device": {
+            "description": "The device that the user agent names, left out when unknown. It is only a hint.",
+            "examples": [
+              "iPhone"
+            ],
+            "type": "string"
           },
           "id": {
             "description": "The id of the event.",
