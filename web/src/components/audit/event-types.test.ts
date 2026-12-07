@@ -132,7 +132,7 @@ describe("audit event types", () => {
         categoryLabel: "Other",
         Icon: neutral,
         label: type,
-        unknownActor: false,
+        unknownSender: false,
       });
     },
   );
@@ -187,7 +187,7 @@ describe("audit event types", () => {
 
     expect(
       serverTypes.filter(
-        (type) => describeAuditEventType(t, type).unknownActor,
+        (type) => describeAuditEventType(t, type).unknownSender,
       ),
     ).toEqual(["auth.login_failed", "token.rejected"]);
   });

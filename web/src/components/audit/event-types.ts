@@ -91,7 +91,7 @@ function categoryLabels(t: TFunction): Record<AuditCategory, string> {
  * The types whose event, without actor, comes from someone unknown rather
  * than from the system: whoever sent the login or the API token.
  */
-const unknownActorTypes: ReadonlySet<AuditEventType> = new Set([
+const unknownSenderTypes: ReadonlySet<AuditEventType> = new Set([
   "auth.login_failed",
   "token.rejected",
 ]);
@@ -154,10 +154,10 @@ export interface AuditEventTypeDescription {
   Icon: LucideIcon;
   label: string;
   /**
-   * Whether an event of the type without actor comes from someone unknown,
+   * Whether an event of the type without actor comes from an unknown sender,
    * such as a failed login, rather than from the system.
    */
-  unknownActor: boolean;
+  unknownSender: boolean;
 }
 
 /**
@@ -176,7 +176,7 @@ export function describeAuditEventType(
       categoryLabel: t("auditEvents.categories.other"),
       Icon: unknownTypeIcon,
       label: type,
-      unknownActor: false,
+      unknownSender: false,
     };
   }
   return {
@@ -184,6 +184,6 @@ export function describeAuditEventType(
     categoryLabel: categoryLabels(t)[prefix],
     Icon: categoryIcons[prefix],
     label: typeLabels(t)[type],
-    unknownActor: unknownActorTypes.has(type),
+    unknownSender: unknownSenderTypes.has(type),
   };
 }

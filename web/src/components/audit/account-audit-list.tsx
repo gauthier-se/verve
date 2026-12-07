@@ -37,9 +37,9 @@ export function AccountAuditList({
   return (
     <ol aria-labelledby={labelledBy} className="flex flex-col divide-y">
       {events.map((event) => {
-        const { categoryLabel, Icon, label, unknownActor } =
+        const { categoryLabel, Icon, label, unknownSender } =
           describeAuditEventType(t, event.type);
-        const involved = involvedParty(t, event, userId, unknownActor);
+        const otherParty = otherPartyLabel(t, event, userId, unknownSender);
         const agent = agentLabel(t, event);
 
         return (
@@ -67,11 +67,11 @@ export function AccountAuditList({
                   })}
                 </span>
               )}
-              {(involved !== undefined ||
+              {(otherParty !== undefined ||
                 event.clientIp !== undefined ||
                 agent !== undefined) && (
                 <div className="flex flex-wrap gap-x-3 text-sm text-muted-foreground">
-                  {involved !== undefined && <span>{involved}</span>}
+                  {otherParty !== undefined && <span>{otherParty}</span>}
                   {event.clientIp !== undefined && (
                     <code className="font-mono">{event.clientIp}</code>
                   )}
@@ -94,20 +94,20 @@ function userName(t: TFunction, user: AuditUser) {
 }
 
 /**
- * Who else than the user `userId` the event involves: another user who
+ * Names who else than the user `userId` the event involves: another user who
  * acted, the system when no one did, or another user the event is about.
  * Undefined when the event involves the user alone, or when its missing actor
- * is someone unknown rather than the system.
+ * is an unknown sender rather than the system.
  */
-function involvedParty(
+function otherPartyLabel(
   t: TFunction,
   event: AuditEvent,
   userId: number,
-  unknownActor: boolean,
+  unknownSender: boolean,
 ) {
   const { actor, subject } = event;
   if (actor === undefined) {
-    return unknownActor ? undefined : t("securityActivity.bySystem");
+    return unknownSender ? undefined : t("securityActivity.bySystem");
   }
   if (actor.id !== userId) {
     return t("securityActivity.by", { user: userName(t, actor) });
