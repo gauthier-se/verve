@@ -40,6 +40,52 @@
   "admin": {
     "navigation": "Espace d'administration"
   },
+  "auditEvents": {
+    "types": {
+      "auth": {
+        "login_failed": "Échec de connexion",
+        "login_succeeded": "Connexion",
+        "logout": "Déconnexion",
+        "password_changed": "Mot de passe modifié",
+        "password_reset_completed": "Mot de passe réinitialisé par un lien",
+        "session_revoked": "Session révoquée"
+      },
+      "backup": {
+        "created": "Sauvegarde créée",
+        "downloaded": "Sauvegarde téléchargée",
+        "restored": "Sauvegarde restaurée"
+      },
+      "block_rule": {
+        "created": "Règle de blocage créée",
+        "removed": "Règle de blocage supprimée"
+      },
+      "data": {
+        "deleted": "Données supprimées"
+      },
+      "import": {
+        "cancelled": "Importation annulée",
+        "completed": "Importation terminée",
+        "failed": "Échec de l'importation",
+        "started": "Importation démarrée"
+      },
+      "token": {
+        "created": "Jeton d'API créé",
+        "rejected": "Jeton d'API refusé",
+        "revoked": "Jeton d'API révoqué"
+      },
+      "user": {
+        "created": "Compte créé",
+        "deletion_completed": "Compte supprimé",
+        "deletion_requested": "Suppression du compte demandée",
+        "disabled": "Compte désactivé",
+        "enabled": "Compte activé",
+        "invited": "Utilisateur invité",
+        "password_reset": "Mot de passe réinitialisé",
+        "password_reset_link_created": "Lien de réinitialisation du mot de passe créé",
+        "role_changed": "Rôle modifié"
+      }
+    }
+  },
   "auditLog": {
     "title": "Journal d'audit"
   },

@@ -128,6 +128,52 @@ export default interface Resources {
     "admin": {
       "navigation": "Admin area"
     },
+    "auditEvents": {
+      "types": {
+        "auth": {
+          "login_failed": "Failed login",
+          "login_succeeded": "Login",
+          "logout": "Logout",
+          "password_changed": "Password changed",
+          "password_reset_completed": "Password reset with a link",
+          "session_revoked": "Session revoked"
+        },
+        "backup": {
+          "created": "Backup created",
+          "downloaded": "Backup downloaded",
+          "restored": "Backup restored"
+        },
+        "block_rule": {
+          "created": "Block rule created",
+          "removed": "Block rule removed"
+        },
+        "data": {
+          "deleted": "Data deleted"
+        },
+        "import": {
+          "cancelled": "Import cancelled",
+          "completed": "Import completed",
+          "failed": "Import failed",
+          "started": "Import started"
+        },
+        "token": {
+          "created": "API token created",
+          "rejected": "API token rejected",
+          "revoked": "API token revoked"
+        },
+        "user": {
+          "created": "Account created",
+          "deletion_completed": "Account deleted",
+          "deletion_requested": "Account deletion requested",
+          "disabled": "Account disabled",
+          "enabled": "Account enabled",
+          "invited": "User invited",
+          "password_reset": "Password reset",
+          "password_reset_link_created": "Password reset link created",
+          "role_changed": "Role changed"
+        }
+      }
+    },
     "auditLog": {
       "title": "Audit log"
     },
