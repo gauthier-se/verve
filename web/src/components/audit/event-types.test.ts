@@ -121,9 +121,66 @@ describe("audit event types", () => {
 
       expect(describeAuditEventType(t, type)).toEqual({
         category: undefined,
+        categoryLabel: "Other",
         Icon: neutral,
         label: type,
+        unknownActor: false,
       });
     },
   );
+
+  it.each([
+    {
+      lng: "en",
+      labels: [
+        "Authentication",
+        "Account",
+        "API token",
+        "Import",
+        "Data",
+        "Block rule",
+        "Backup",
+      ],
+    },
+    {
+      lng: "fr",
+      labels: [
+        "Authentification",
+        "Compte",
+        "Jeton d'API",
+        "Importation",
+        "Données",
+        "Règle de blocage",
+        "Sauvegarde",
+      ],
+    },
+  ] as const)(
+    "given a type of each category in $lng, then the name of its category labels its icon",
+    async ({ lng, labels }) => {
+      const t = await fixedT(lng);
+      const types = [
+        "auth.logout",
+        "user.disabled",
+        "token.created",
+        "import.started",
+        "data.deleted",
+        "block_rule.created",
+        "backup.created",
+      ];
+
+      expect(
+        types.map((type) => describeAuditEventType(t, type).categoryLabel),
+      ).toEqual(labels);
+    },
+  );
+
+  it("given the types whose sender is unknown, failed logins and rejected API tokens, then their missing actor is not the system, unlike the other types", async () => {
+    const t = await fixedT("en");
+
+    expect(
+      serverTypes.filter(
+        (type) => describeAuditEventType(t, type).unknownActor,
+      ),
+    ).toEqual(["auth.login_failed", "token.rejected"]);
+  });
 });
