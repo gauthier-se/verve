@@ -18,21 +18,41 @@ import {
   roleChangedByDeletedUser,
   unknownTypeEvent,
 } from "@/test/audit";
+import { initI18n } from "@/i18n";
 import { rejection } from "@/test/problem";
 import { renderRoute } from "@/test/render";
 import { admin, fakeAuth, member, server } from "@/test/server";
 
-/** Opens the security activity page for `account`, once it shows its heading. */
-async function openSecurityPage(account: CurrentUser = member) {
+/** The title of the page in English. */
+const title = "Security activity";
+
+/** The title of the page in French. */
+const frenchTitle = "Activité de sécurité";
+
+/**
+ * Opens the security activity page for `account`, once it shows its heading,
+ * `heading`.
+ */
+async function openSecurityPage(
+  account: CurrentUser = member,
+  heading = title,
+) {
   server.use(...fakeAuth({ user: account, signedIn: true }));
   const rendered = renderRoute("/settings/security");
-  await screen.findByRole("heading", { level: 1, name: "Security activity" });
+  await screen.findByRole("heading", { level: 1, name: heading });
   return rendered;
 }
 
-/** The rows of the list of events, once it shows. */
-async function eventRows() {
-  const list = await screen.findByRole("list", { name: "Security activity" });
+/** Opens the security activity page for `account` in French. */
+async function openFrenchSecurityPage(account: CurrentUser = member) {
+  const i18n = await initI18n();
+  await i18n.changeLanguage("fr");
+  return openSecurityPage(account, frenchTitle);
+}
+
+/** The rows of the list of events named `name`, once it shows. */
+async function eventRows(name = title) {
+  const list = await screen.findByRole("list", { name });
   return within(list).getAllByRole("listitem");
 }
 
@@ -313,6 +333,126 @@ describe("security activity page", () => {
 
       expect(await screen.findByRole("alert")).toHaveTextContent(
         "Something went wrong. Try again.",
+      );
+    });
+  });
+
+  describe("keyboard", () => {
+    it("given the keyboard only, when the user asks for more, then the next page loads below the first", async () => {
+      const user = userEvent.setup();
+      fakeAccountAudit(aliceEvents, { pageSize: 4 });
+      await openSecurityPage();
+      expect(await eventRows()).toHaveLength(4);
+
+      const more = screen.getByRole("button", { name: "Show more" });
+      for (let i = 0; i < 30 && document.activeElement !== more; i++) {
+        await user.tab();
+      }
+      expect(more).toHaveFocus();
+      await user.keyboard("{Enter}");
+
+      await waitFor(async () => {
+        expect(await eventRows()).toHaveLength(6);
+      });
+    });
+  });
+
+  describe("translation", () => {
+    it("given the app in French, then the page, the categories, the types, the times, the other users, the clients, the aggregation and the action are translated", async () => {
+      const user = userEvent.setup();
+      fakeAccountAudit(aliceEvents, { pageSize: 4 });
+      await openFrenchSecurityPage();
+
+      expect(
+        screen.getByText(
+          "Les connexions, changements de mot de passe, jetons d'API et opérations sur les données de votre compte, des plus récents aux plus anciens. Repérez ce que vous n'avez pas fait.",
+        ),
+      ).toBeInTheDocument();
+      await user.click(
+        await screen.findByRole("button", { name: "Afficher plus" }),
+      );
+      await waitFor(async () => {
+        expect(await eventRows(frenchTitle)).toHaveLength(6);
+      });
+
+      const rows = await eventRows(frenchTitle);
+      expect(rows.map(categoryOf)).toEqual([
+        "Authentification",
+        "Compte",
+        "Authentification",
+        "Compte",
+        "Compte",
+        "Autre",
+      ]);
+      expect(rows.map(rowTexts)).toEqual([
+        [
+          "Connexion",
+          "10 nov. 2026, 09:30",
+          "198.51.100.7",
+          "Safari sur iPhone",
+        ],
+        [
+          "Compte désactivé",
+          "9 nov. 2026, 18:00",
+          "Par root",
+          "192.0.2.20",
+          "Firefox sur Mac",
+        ],
+        [
+          "Échec de connexion",
+          "8 nov. 2026, 08:00",
+          "22 fois, la dernière le 8 nov. 2026, 08:09",
+          "203.0.113.7",
+        ],
+        ["Compte activé", "7 nov. 2026, 13:00", "Par le système"],
+        ["Rôle modifié", "6 nov. 2026, 13:00", "Par un utilisateur supprimé"],
+        ["auth.passkey_added", "5 nov. 2026, 13:00"],
+      ]);
+    });
+
+    it.each([
+      {
+        name: "another user",
+        subject: { id: 5, username: "bob", deleted: false },
+        text: "Concernant bob",
+      },
+      {
+        name: "a user deleted since then",
+        subject: deletedInEvents,
+        text: "Concernant un utilisateur supprimé",
+      },
+    ])(
+      "given the app in French and an admin who acted on $name, then the row names that user in French",
+      async ({ subject, text }) => {
+        fakeAccountAudit([
+          { ...disabledByRoot, actor: adminInEvents, subject },
+        ]);
+        await openFrenchSecurityPage(admin);
+
+        const [row] = await eventRows(frenchTitle);
+        expect(row && rowTexts(row)).toContain(text);
+      },
+    );
+
+    it("given the app in French and a user without events, then the page says so in French", async () => {
+      fakeAccountAudit([]);
+      await openFrenchSecurityPage();
+
+      expect(
+        await screen.findByText("Aucune activité de sécurité pour l'instant."),
+      ).toBeInTheDocument();
+    });
+
+    it("given the app in French, when the events cannot be loaded, then the page says so in French", async () => {
+      server.use(
+        http.get(accountAuditPath, () =>
+          rejection({ status: 500, code: "internal" }),
+        ),
+      );
+      await openFrenchSecurityPage();
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Une erreur s'est produite. Réessayez.",
       );
     });
   });
