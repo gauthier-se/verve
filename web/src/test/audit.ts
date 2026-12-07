@@ -49,30 +49,42 @@ function event(
   };
 }
 
-/** Alice logging in from Safari on her iPhone. */
-export const aliceLogin = event(
-  6,
-  "auth.login_succeeded",
-  "2026-11-10T08:30:00Z",
-  {
+/**
+ * Alice logging in from 198.51.100.7, with the browser and the device of
+ * `agent`, each left out when unknown.
+ */
+export function aliceLoginWith(
+  agent: Pick<AuditEvent, "browser" | "device">,
+): AuditEvent {
+  return event(6, "auth.login_succeeded", "2026-11-10T08:30:00Z", {
     actor: aliceInEvents,
     clientIp: "198.51.100.7",
     userAgent: "Mozilla/5.0 (iPhone) Safari/604.1",
-    browser: "Safari",
-    device: "iPhone",
+    ...agent,
     payload: { method: "password" },
-  },
-);
+  });
+}
+
+/** Alice logging in from Safari on her iPhone. */
+export const aliceLogin = aliceLoginWith({
+  browser: "Safari",
+  device: "iPhone",
+});
 
 /** root disabling the account of alice, from Firefox on a Mac. */
-export const disabledByRoot = event(5, "user.disabled", "2026-11-09T17:00:00Z", {
-  actor: rootInEvents,
-  subject: aliceInEvents,
-  clientIp: "192.0.2.20",
-  userAgent: "Mozilla/5.0 (Macintosh) Firefox/132.0",
-  browser: "Firefox",
-  device: "Mac",
-});
+export const disabledByRoot = event(
+  5,
+  "user.disabled",
+  "2026-11-09T17:00:00Z",
+  {
+    actor: rootInEvents,
+    subject: aliceInEvents,
+    clientIp: "192.0.2.20",
+    userAgent: "Mozilla/5.0 (Macintosh) Firefox/132.0",
+    browser: "Firefox",
+    device: "Mac",
+  },
+);
 
 /**
  * 22 failed logins on the account of alice from one client, whose user agent

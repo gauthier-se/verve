@@ -82,7 +82,15 @@ describe("audit event types", () => {
 
   it("given the categories, then they are the prefixes auth, user, token, import, data, block_rule and backup", () => {
     expect([...auditCategories].sort()).toEqual(
-      ["auth", "user", "token", "import", "data", "block_rule", "backup"].sort(),
+      [
+        "auth",
+        "user",
+        "token",
+        "import",
+        "data",
+        "block_rule",
+        "backup",
+      ].sort(),
     );
   });
 

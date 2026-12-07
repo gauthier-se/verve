@@ -41,6 +41,16 @@
     "navigation": "Espace d'administration"
   },
   "auditEvents": {
+    "categories": {
+      "auth": "Authentification",
+      "backup": "Sauvegarde",
+      "block_rule": "Règle de blocage",
+      "data": "Données",
+      "import": "Importation",
+      "other": "Autre",
+      "token": "Jeton d'API",
+      "user": "Compte"
+    },
     "types": {
       "auth": {
         "login_failed": "Échec de connexion",
@@ -289,6 +299,17 @@
     "title": "Réinitialiser votre mot de passe"
   },
   "securityActivity": {
+    "about": "Concernant {{user}}",
+    "aggregated_one": "{{count}} fois, la dernière le {{date}}",
+    "aggregated_many": "{{count}} fois, la dernière le {{date}}",
+    "aggregated_other": "{{count}} fois, la dernière le {{date}}",
+    "browserOnDevice": "{{browser}} sur {{device}}",
+    "by": "Par {{user}}",
+    "bySystem": "Par le système",
+    "deletedUser": "un utilisateur supprimé",
+    "description": "Les connexions, changements de mot de passe, jetons d'API et opérations sur les données de votre compte, des plus récents aux plus anciens. Repérez ce que vous n'avez pas fait.",
+    "empty": "Aucune activité de sécurité pour l'instant.",
+    "more": "Afficher plus",
     "title": "Activité de sécurité"
   },
   "sessions": {

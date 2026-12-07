@@ -129,6 +129,16 @@ export default interface Resources {
       "navigation": "Admin area"
     },
     "auditEvents": {
+      "categories": {
+        "auth": "Authentication",
+        "backup": "Backup",
+        "block_rule": "Block rule",
+        "data": "Data",
+        "import": "Import",
+        "other": "Other",
+        "token": "API token",
+        "user": "Account"
+      },
       "types": {
         "auth": {
           "login_failed": "Failed login",
@@ -372,6 +382,16 @@ export default interface Resources {
       "title": "Reset your password"
     },
     "securityActivity": {
+      "about": "About {{user}}",
+      "aggregated_one": "{{count}} time, last on {{date}}",
+      "aggregated_other": "{{count}} times, last on {{date}}",
+      "browserOnDevice": "{{browser}} on {{device}}",
+      "by": "By {{user}}",
+      "bySystem": "By the system",
+      "deletedUser": "a deleted user",
+      "description": "The logins, password changes, API tokens and data operations of your account, newest first. Look out for anything that you did not do.",
+      "empty": "No security activity yet.",
+      "more": "Show more",
       "title": "Security activity"
     },
     "sessions": {

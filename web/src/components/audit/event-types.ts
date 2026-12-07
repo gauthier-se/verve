@@ -74,6 +74,28 @@ const categoryIcons: Record<AuditCategory, LucideIcon> = {
 /** The icon of an event type that the web app does not know. */
 const unknownTypeIcon = CircleDashedIcon;
 
+/** The names of the categories, each key written out for the extraction. */
+function categoryLabels(t: TFunction): Record<AuditCategory, string> {
+  return {
+    auth: t("auditEvents.categories.auth"),
+    user: t("auditEvents.categories.user"),
+    token: t("auditEvents.categories.token"),
+    import: t("auditEvents.categories.import"),
+    data: t("auditEvents.categories.data"),
+    block_rule: t("auditEvents.categories.block_rule"),
+    backup: t("auditEvents.categories.backup"),
+  };
+}
+
+/**
+ * The types whose event, without actor, comes from someone unknown rather
+ * than from the system: whoever sent the login or the API token.
+ */
+const unknownActorTypes: ReadonlySet<AuditEventType> = new Set([
+  "auth.login_failed",
+  "token.rejected",
+]);
+
 /**
  * The names of the known event types. Each key is written out, so that the
  * extraction of the translations finds it.
@@ -127,8 +149,15 @@ function isAuditCategory(prefix: string): prefix is AuditCategory {
 export interface AuditEventTypeDescription {
   /** The prefix of the type, undefined for a type that the web app does not know. */
   category: AuditCategory | undefined;
+  /** The name of the category, which labels its icon. */
+  categoryLabel: string;
   Icon: LucideIcon;
   label: string;
+  /**
+   * Whether an event of the type without actor comes from someone unknown,
+   * such as a failed login, rather than from the system.
+   */
+  unknownActor: boolean;
 }
 
 /**
@@ -142,11 +171,19 @@ export function describeAuditEventType(
 ): AuditEventTypeDescription {
   const prefix = type.slice(0, type.indexOf("."));
   if (!isAuditEventType(type) || !isAuditCategory(prefix)) {
-    return { category: undefined, Icon: unknownTypeIcon, label: type };
+    return {
+      category: undefined,
+      categoryLabel: t("auditEvents.categories.other"),
+      Icon: unknownTypeIcon,
+      label: type,
+      unknownActor: false,
+    };
   }
   return {
     category: prefix,
+    categoryLabel: categoryLabels(t)[prefix],
     Icon: categoryIcons[prefix],
     label: typeLabels(t)[type],
+    unknownActor: unknownActorTypes.has(type),
   };
 }

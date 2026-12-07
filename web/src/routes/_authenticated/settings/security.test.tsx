@@ -9,6 +9,7 @@ import {
   adminInEvents,
   aliceEvents,
   aliceLogin,
+  aliceLoginWith,
   deletedInEvents,
   disabledByRoot,
   enabledByTheSystem,
@@ -155,7 +156,7 @@ describe("security activity page", () => {
 
         const texts = rowTexts(await onlyRow());
         expect(texts).not.toContain("By the system");
-        expect(texts.filter((text) => text?.startsWith("By "))).toEqual([]);
+        expect(texts.filter((text) => text.startsWith("By "))).toEqual([]);
       },
     );
 
@@ -183,7 +184,7 @@ describe("security activity page", () => {
 
         const texts = rowTexts(await onlyRow());
         expect(texts).toContain(text);
-        expect(texts.filter((part) => part?.startsWith("By "))).toEqual([]);
+        expect(texts.filter((part) => part.startsWith("By "))).toEqual([]);
       },
     );
   });
@@ -213,8 +214,7 @@ describe("security activity page", () => {
     ])(
       "given an event whose client has $name, then the row shows its client IP and what is known of its browser and device",
       async ({ client, texts }) => {
-        const { browser: _browser, device: _device, ...rest } = aliceLogin;
-        fakeAccountAudit([{ ...rest, ...client }]);
+        fakeAccountAudit([aliceLoginWith(client)]);
         await openSecurityPage();
 
         expect(rowTexts(await onlyRow())).toEqual([
