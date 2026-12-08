@@ -8,6 +8,7 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { AdminUser } from "@/api/generated";
+import { roleLabel } from "@/components/account/labels";
 import { isOrigin, originLabel, origins } from "@/components/imports/labels";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -175,16 +176,6 @@ const statusVariants = {
   disabled: "outline",
   deleting: "destructive",
 } as const satisfies Record<AdminUser["status"], string>;
-
-/** The name of the role of a user. */
-function roleLabel(t: TFunction, role: AdminUser["role"]) {
-  switch (role) {
-    case "admin":
-      return t("account.roles.admin");
-    case "member":
-      return t("account.roles.member");
-  }
-}
 
 /** The name of the status of an account. */
 function statusLabel(t: TFunction, status: AdminUser["status"]) {

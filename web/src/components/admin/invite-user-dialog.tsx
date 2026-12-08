@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { errorMessage, hasProblemCode } from "@/api/errors";
 import type { CreateInvitationInputBody, Invitation } from "@/api/generated";
 import { createInvitationMutation } from "@/api/generated/@tanstack/react-query.gen";
+import { roleLabel } from "@/components/account/labels";
 import { CopyField } from "@/components/copy-field";
 import { useAppForm } from "@/components/form/app-form";
 import { Choice } from "@/components/form/choice";
@@ -117,12 +118,12 @@ function InviteUser({ onDone }: { onDone: () => void }) {
   const roleChoices: { role: Role; label: string; description: string }[] = [
     {
       role: "member",
-      label: t("account.roles.member"),
+      label: roleLabel(t, "member"),
       description: t("users.invite.memberDescription"),
     },
     {
       role: "admin",
-      label: t("account.roles.admin"),
+      label: roleLabel(t, "admin"),
       description: t("users.invite.adminDescription"),
     },
   ];

@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 
 import type { CurrentUser } from "@/api/generated";
+import { roleLabel } from "@/components/account/labels";
 
 interface AccountDetailsProps {
   /** The user of the session. */
@@ -10,10 +11,6 @@ interface AccountDetailsProps {
 /** The username of the user, their email when they have one, and their role. */
 export function AccountDetails({ user }: AccountDetailsProps) {
   const { t } = useTranslation();
-  const roles: Record<CurrentUser["role"], string> = {
-    admin: t("account.roles.admin"),
-    member: t("account.roles.member"),
-  };
 
   return (
     <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2">
@@ -26,7 +23,7 @@ export function AccountDetails({ user }: AccountDetailsProps) {
         </>
       )}
       <dt className="text-muted-foreground">{t("account.role")}</dt>
-      <dd>{roles[user.role]}</dd>
+      <dd>{roleLabel(t, user.role)}</dd>
     </dl>
   );
 }
