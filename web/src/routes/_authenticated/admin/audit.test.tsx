@@ -878,6 +878,7 @@ describe("audit log page", () => {
           allUsers: "All users",
           deletedUser: "Deleted user",
           loadingUsers: "Loading users…",
+          userId: "User 7",
           clear: "Clear filters",
           lastDayBeforeFirst: "The last day cannot be before the first day.",
           firstDayAfterLast: "The first day cannot be after the last day.",
@@ -946,6 +947,7 @@ describe("audit log page", () => {
           allUsers: "Tous les utilisateurs",
           deletedUser: "Utilisateur supprimé",
           loadingUsers: "Chargement des utilisateurs…",
+          userId: "Utilisateur 7",
           clear: "Effacer les filtres",
           lastDayBeforeFirst:
             "Le dernier jour ne peut pas être avant le premier.",
@@ -1056,6 +1058,31 @@ describe("audit log page", () => {
         expect(
           selectedText(screen.getByRole("combobox", { name: labels.actor })),
         ).toBe(labels.loadingUsers);
+      },
+    );
+
+    it.each(languages)(
+      "given the app in $lng and the users that cannot be loaded, then a user filter of the search params shows by id",
+      async ({ lng, title, filters: labels }) => {
+        fakeAdminAudit(aliceEvents);
+        server.use(
+          http.get(adminUsersPath, () =>
+            rejection({ status: 403, code: "forbidden" }),
+          ),
+        );
+        const i18n = await initI18n();
+        await i18n.changeLanguage(lng);
+        server.use(...fakeAuth({ user: admin, signedIn: true }));
+        renderRoute("/admin/audit?subject=7");
+        await screen.findByRole("heading", { level: 1, name: title });
+
+        await waitFor(() => {
+          expect(
+            selectedText(
+              screen.getByRole("combobox", { name: labels.subject }),
+            ),
+          ).toBe(labels.userId);
+        });
       },
     );
 
