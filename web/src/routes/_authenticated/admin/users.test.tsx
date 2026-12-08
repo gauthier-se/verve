@@ -89,13 +89,19 @@ function cellTexts(row: HTMLElement) {
     });
 }
 
-/** Opens the actions menu of the row of `username`, and returns the menu. */
-async function openActions(user: UserEvent, username: string) {
-  const row = await findUserRow(username);
-  await user.click(
-    within(row).getByRole("button", { name: `Actions for ${username}` }),
-  );
-  return screen.findByRole("menu", { name: `Actions for ${username}` });
+/**
+ * Opens the actions menu of the row of `username`, named `label`, in the
+ * table named `table`, and returns the menu.
+ */
+async function openActions(
+  user: UserEvent,
+  username: string,
+  label = `Actions for ${username}`,
+  table = "Users",
+) {
+  const row = await findUserRow(username, table);
+  await user.click(within(row).getByRole("button", { name: label }));
+  return screen.findByRole("menu", { name: label });
 }
 
 /** The names of the items of `menu`, in their order. */
@@ -894,6 +900,154 @@ describe("users page", () => {
     );
   });
 
+  describe("keyboard", () => {
+    it("given the keyboard only, when the admin opens the menu of a row, chooses a change and confirms it, then each step works and the focus returns to the actions button", async () => {
+      const user = userEvent.setup();
+      fakeAdminUsers();
+      const { requests } = fakeUserActions();
+      await openUsersPage();
+      const actions = within(await findUserRow("dave")).getByRole("button", {
+        name: "Actions for dave",
+      });
+
+      await tabTo(user, actions);
+      await user.keyboard("{Enter}");
+      const menu = await screen.findByRole("menu", {
+        name: "Actions for dave",
+      });
+      await waitFor(() => {
+        expect(
+          within(menu).getByRole("menuitem", { name: "Make admin" }),
+        ).toHaveFocus();
+      });
+      await user.keyboard("{ArrowDown}");
+      expect(
+        within(menu).getByRole("menuitem", { name: "Disable account" }),
+      ).toHaveFocus();
+      await user.keyboard("{Enter}");
+      const dialog = await screen.findByRole("alertdialog", {
+        name: "Disable dave?",
+      });
+      await tabTo(
+        user,
+        within(dialog).getByRole("button", { name: "Disable account" }),
+      );
+      await user.keyboard("{Enter}");
+
+      await dialogsClosed();
+      expect(requests).toEqual([
+        { action: "status", id: dave.id, body: { status: "disabled" } },
+      ]);
+      expect(cellTexts(await findUserRow("dave"))[3]).toBe("Disabled");
+      await waitFor(() => {
+        expect(actions).toHaveFocus();
+      });
+    });
+
+    it("given the keyboard only, when the admin creates a reset link, copies it and presses Escape, then each step works and the focus returns to the actions button", async () => {
+      const user = userEvent.setup();
+      fakeAdminUsers();
+      fakeUserActions();
+      await openUsersPage();
+      const actions = within(await findUserRow("alice")).getByRole("button", {
+        name: "Actions for alice",
+      });
+
+      await tabTo(user, actions);
+      await user.keyboard("{Enter}");
+      const menu = await screen.findByRole("menu", {
+        name: "Actions for alice",
+      });
+      const item = within(menu).getByRole("menuitem", {
+        name: "Create password reset link",
+      });
+      await user.keyboard("{ArrowDown}{ArrowDown}");
+      expect(item).toHaveFocus();
+      await user.keyboard("{Enter}");
+      const dialog = await screen.findByRole("dialog", {
+        name: "Create a password reset link for alice?",
+      });
+      await tabTo(
+        user,
+        within(dialog).getByRole("button", { name: "Create link" }),
+      );
+      await user.keyboard("{Enter}");
+      const created = await screen.findByRole("dialog", {
+        name: "Password reset link created",
+      });
+      await tabTo(
+        user,
+        within(created).getByRole("button", { name: "Copy link" }),
+      );
+      await user.keyboard("{Enter}");
+      expect(await navigator.clipboard.readText()).toBe(
+        `${window.location.origin}/reset-password#${resetToken}`,
+      );
+      await user.keyboard("{Escape}");
+
+      await dialogsClosed();
+      await waitFor(() => {
+        expect(actions).toHaveFocus();
+      });
+    });
+
+    it("given the keyboard only, when the admin deletes an account, types the username and presses Enter, then the deletion is sent and the focus returns to the actions button", async () => {
+      const user = userEvent.setup();
+      fakeAdminUsers();
+      const { requests } = fakeUserActions();
+      await openUsersPage();
+      const actions = within(await findUserRow("dave")).getByRole("button", {
+        name: "Actions for dave",
+      });
+
+      await tabTo(user, actions);
+      await user.keyboard("{Enter}");
+      const menu = await screen.findByRole("menu", {
+        name: "Actions for dave",
+      });
+      await user.keyboard("{End}");
+      expect(
+        within(menu).getByRole("menuitem", { name: "Delete account" }),
+      ).toHaveFocus();
+      await user.keyboard("{Enter}");
+      const dialog = await screen.findByRole("alertdialog", {
+        name: "Delete dave?",
+      });
+      await tabTo(
+        user,
+        within(dialog).getByRole("textbox", { name: "Type dave to confirm" }),
+      );
+      await user.keyboard("dave{Enter}");
+
+      await dialogsClosed();
+      expect(requests).toEqual([
+        { action: "delete", id: dave.id, body: { confirmation: "dave" } },
+      ]);
+      await waitFor(() => {
+        expect(actions).toHaveFocus();
+      });
+    });
+
+    it("given the menu of a row, when the admin presses Escape, then it closes and the focus returns to the actions button", async () => {
+      const user = userEvent.setup();
+      fakeAdminUsers();
+      await openUsersPage();
+      const actions = within(await findUserRow("dave")).getByRole("button", {
+        name: "Actions for dave",
+      });
+
+      await tabTo(user, actions);
+      await user.keyboard("{Enter}");
+      await screen.findByRole("menu", { name: "Actions for dave" });
+      await user.keyboard("{Escape}");
+
+      await waitFor(() => {
+        expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+      });
+      expect(actions).toHaveFocus();
+    });
+  });
+
   describe("translation", () => {
     const languages = [
       {
@@ -990,6 +1144,105 @@ describe("users page", () => {
           copy: "Copy link",
           done: "Done",
         },
+        actions: {
+          label: (username: string) => `Actions for ${username}`,
+          menus: {
+            dave: [
+              "Make member",
+              "Disable account",
+              "Create password reset link",
+              "Delete account",
+            ],
+            alice: [
+              "Make admin",
+              "Enable account",
+              "Create password reset link",
+              "Delete account",
+            ],
+            carol: ["Delete account"],
+          },
+          cancel: "Cancel",
+          confirmations: [
+            {
+              username: "dave",
+              item: "Make member",
+              title: "Make dave a member?",
+              description:
+                "dave will no longer administer Verve. Their sessions are revoked, so they log in again.",
+            },
+            {
+              username: "dave",
+              item: "Disable account",
+              title: "Disable dave?",
+              description:
+                "dave can no longer log in until the account is enabled again. Their sessions are revoked and their API tokens stop working.",
+            },
+            {
+              username: "alice",
+              item: "Make admin",
+              title: "Make alice an admin?",
+              description:
+                "alice will administer Verve, without access to the health data of others. Their sessions are revoked, so they log in again.",
+            },
+            {
+              username: "alice",
+              item: "Enable account",
+              title: "Enable alice?",
+              description:
+                "alice can log in again, and their active API tokens work again.",
+            },
+            {
+              username: "admin",
+              item: "Make member",
+              title: "Make yourself a member?",
+              description:
+                "You will no longer administer Verve. Your sessions are revoked, so you log in again.",
+            },
+            {
+              username: "admin",
+              item: "Disable account",
+              title: "Disable your account?",
+              description:
+                "You can no longer log in until another admin enables your account. Your sessions are revoked and your API tokens stop working.",
+            },
+            {
+              username: "dave",
+              item: "Delete account",
+              title: "Delete dave?",
+              description:
+                "Every sample, workout, route, import, source, token and session of dave will be removed. This cannot be undone.",
+              field: "Type dave to confirm",
+            },
+            {
+              username: "admin",
+              item: "Delete account",
+              title: "Delete your account?",
+              description:
+                "Every sample, workout, route, import, source, token and session of your account will be removed. This cannot be undone.",
+              field: "Type admin to confirm",
+            },
+          ],
+          reset: {
+            item: "Create password reset link",
+            title: "Create a password reset link for alice?",
+            description:
+              "alice chooses a new password with the link. It replaces the earlier reset links of alice, which stop working.",
+            create: "Create link",
+            created: {
+              title: "Password reset link created",
+              description:
+                "Send this link to alice. It works once, expires after 24 hours and replaces the earlier reset links of alice. Verve shows it only once.",
+              link: "Password reset link",
+              copy: "Copy link",
+              done: "Done",
+            },
+          },
+          errors: [
+            "The text does not match the username. Type it exactly, case included.",
+            "This account is already being deleted.",
+            "This item no longer exists. Reload the page.",
+          ],
+        },
       },
       {
         lng: "fr",
@@ -1085,6 +1338,106 @@ describe("users page", () => {
           copy: "Copier le lien",
           done: "Terminé",
         },
+        actions: {
+          label: (username: string) => `Actions pour ${username}`,
+          menus: {
+            dave: [
+              "Rendre membre",
+              "Désactiver le compte",
+              "Créer un lien de réinitialisation du mot de passe",
+              "Supprimer le compte",
+            ],
+            alice: [
+              "Rendre administrateur",
+              "Réactiver le compte",
+              "Créer un lien de réinitialisation du mot de passe",
+              "Supprimer le compte",
+            ],
+            carol: ["Supprimer le compte"],
+          },
+          cancel: "Annuler",
+          confirmations: [
+            {
+              username: "dave",
+              item: "Rendre membre",
+              title: "Rendre dave membre ?",
+              description:
+                "dave n'administrera plus Verve. Ses sessions sont révoquées : il faudra se reconnecter.",
+            },
+            {
+              username: "dave",
+              item: "Désactiver le compte",
+              title: "Désactiver dave ?",
+              description:
+                "dave ne peut plus se connecter tant que le compte n'est pas réactivé. Ses sessions sont révoquées et ses jetons d'API cessent de fonctionner.",
+            },
+            {
+              username: "alice",
+              item: "Rendre administrateur",
+              title: "Rendre alice administrateur ?",
+              description:
+                "alice administrera Verve, sans accès aux données de santé des autres. Ses sessions sont révoquées : il faudra se reconnecter.",
+            },
+            {
+              username: "alice",
+              item: "Réactiver le compte",
+              title: "Réactiver alice ?",
+              description:
+                "alice peut de nouveau se connecter, et ses jetons d'API actifs fonctionnent de nouveau.",
+            },
+            {
+              username: "admin",
+              item: "Rendre membre",
+              title: "Devenir membre ?",
+              description:
+                "Vous n'administrerez plus Verve. Vos sessions sont révoquées : vous devrez vous reconnecter.",
+            },
+            {
+              username: "admin",
+              item: "Désactiver le compte",
+              title: "Désactiver votre compte ?",
+              description:
+                "Vous ne pouvez plus vous connecter tant qu'un autre administrateur ne réactive pas votre compte. Vos sessions sont révoquées et vos jetons d'API cessent de fonctionner.",
+            },
+            {
+              username: "dave",
+              item: "Supprimer le compte",
+              title: "Supprimer dave ?",
+              description:
+                "Tous les échantillons, entraînements, parcours, imports, sources, jetons et sessions de dave seront supprimés. Cette action est irréversible.",
+              field: "Saisissez dave pour confirmer",
+            },
+            {
+              username: "admin",
+              item: "Supprimer le compte",
+              title: "Supprimer votre compte ?",
+              description:
+                "Tous les échantillons, entraînements, parcours, imports, sources, jetons et sessions de votre compte seront supprimés. Cette action est irréversible.",
+              field: "Saisissez admin pour confirmer",
+            },
+          ],
+          reset: {
+            item: "Créer un lien de réinitialisation du mot de passe",
+            title:
+              "Créer un lien de réinitialisation du mot de passe pour alice ?",
+            description:
+              "alice choisit un nouveau mot de passe avec ce lien. Il remplace les liens de réinitialisation précédents de alice, qui cessent de fonctionner.",
+            create: "Créer le lien",
+            created: {
+              title: "Lien de réinitialisation créé",
+              description:
+                "Envoyez ce lien à alice. Il ne fonctionne qu'une fois, expire au bout de 24 heures et remplace les liens de réinitialisation précédents de alice. Verve ne l'affiche qu'une fois.",
+              link: "Lien de réinitialisation du mot de passe",
+              copy: "Copier le lien",
+              done: "Terminé",
+            },
+          },
+          errors: [
+            "Le texte ne correspond pas au nom d'utilisateur. Saisissez-le exactement, en respectant les majuscules.",
+            "Ce compte est déjà en cours de suppression.",
+            "Cet élément n'existe plus. Rechargez la page.",
+          ],
+        },
       },
     ];
 
@@ -1177,6 +1530,148 @@ describe("users page", () => {
         expect(
           within(created).getByRole("button", { name: invited.done }),
         ).toBeInTheDocument();
+      },
+    );
+
+    it.each(languages)(
+      "given the app in $lng, then the actions menu of each row and the confirmation of each action are translated",
+      async ({ lng, title, actions }) => {
+        const user = userEvent.setup();
+        const i18n = await initI18n();
+        await i18n.changeLanguage(lng);
+        fakeAdminUsers([daveAdmin, carol, alice, adminUser]);
+        await openUsersPage(admin, title);
+
+        for (const [username, items] of Object.entries(actions.menus)) {
+          const menu = await openActions(
+            user,
+            username,
+            actions.label(username),
+            title,
+          );
+          expect(itemNames(menu)).toEqual(items);
+          await user.keyboard("{Escape}");
+          await waitFor(() => {
+            expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+          });
+        }
+        for (const confirmation of actions.confirmations) {
+          const menu = await openActions(
+            user,
+            confirmation.username,
+            actions.label(confirmation.username),
+            title,
+          );
+          await user.click(
+            within(menu).getByRole("menuitem", { name: confirmation.item }),
+          );
+          const dialog = await screen.findByRole("alertdialog", {
+            name: confirmation.title,
+          });
+          expect(dialog).toHaveAccessibleDescription(confirmation.description);
+          expect(
+            within(dialog).getByRole("button", { name: confirmation.item }),
+          ).toBeInTheDocument();
+          if ("field" in confirmation) {
+            expect(
+              within(dialog).getByRole("textbox", { name: confirmation.field }),
+            ).toBeInTheDocument();
+          }
+          await user.click(
+            within(dialog).getByRole("button", { name: actions.cancel }),
+          );
+          await dialogsClosed();
+        }
+      },
+    );
+
+    it.each(languages)(
+      "given the app in $lng, then the dialog of a password reset link is translated",
+      async ({ lng, title, actions: { label, reset, cancel } }) => {
+        const user = userEvent.setup();
+        const i18n = await initI18n();
+        await i18n.changeLanguage(lng);
+        fakeAdminUsers();
+        fakeUserActions();
+        await openUsersPage(admin, title);
+
+        const menu = await openActions(user, "alice", label("alice"), title);
+        await user.click(
+          within(menu).getByRole("menuitem", { name: reset.item }),
+        );
+        const dialog = await screen.findByRole("dialog", { name: reset.title });
+        expect(dialog).toHaveAccessibleDescription(reset.description);
+        expect(
+          within(dialog).getByRole("button", { name: cancel }),
+        ).toBeInTheDocument();
+        await user.click(
+          within(dialog).getByRole("button", { name: reset.create }),
+        );
+
+        const created = await screen.findByRole("dialog", {
+          name: reset.created.title,
+        });
+        expect(created).toHaveAccessibleDescription(reset.created.description);
+        expect(
+          within(created).getByRole("textbox", { name: reset.created.link }),
+        ).toHaveValue(`${window.location.origin}/reset-password#${resetToken}`);
+        expect(
+          within(created).getByRole("button", { name: reset.created.copy }),
+        ).toBeInTheDocument();
+        expect(
+          within(created).getByRole("button", { name: reset.created.done }),
+        ).toBeInTheDocument();
+      },
+    );
+
+    it.each(languages)(
+      "given the app in $lng, then confirmation_mismatch, user_deleting and not_found are translated",
+      async ({ lng, title, actions: { label, confirmations, errors } }) => {
+        const user = userEvent.setup();
+        const i18n = await initI18n();
+        await i18n.changeLanguage(lng);
+        const answers = [
+          { status: 422, code: "confirmation_mismatch" },
+          { status: 409, code: "user_deleting" },
+          { status: 404, code: "not_found" },
+        ];
+        fakeAdminUsers();
+        server.use(
+          http.delete(`${adminUsersPath}/:id`, () =>
+            rejection(answers.shift() ?? { status: 500, code: "internal" }),
+          ),
+        );
+        await openUsersPage(admin, title);
+        const deletion = confirmations.find(
+          (confirmation) =>
+            confirmation.username === "dave" && "field" in confirmation,
+        );
+        if (deletion === undefined || !("field" in deletion)) {
+          throw new Error("no deletion of dave");
+        }
+
+        const menu = await openActions(user, "dave", label("dave"), title);
+        await user.click(
+          within(menu).getByRole("menuitem", { name: deletion.item }),
+        );
+        const dialog = await screen.findByRole("alertdialog", {
+          name: deletion.title,
+        });
+        await user.type(
+          within(dialog).getByRole("textbox", { name: deletion.field }),
+          "dave",
+        );
+        const submit = within(dialog).getByRole("button", {
+          name: deletion.item,
+        });
+        for (const message of errors) {
+          await user.click(submit);
+          await waitFor(() => {
+            expect(within(dialog).getByRole("alert")).toHaveTextContent(
+              message,
+            );
+          });
+        }
       },
     );
   });
