@@ -496,7 +496,8 @@ describe("audit log page", () => {
       await waitFor(() => {
         expect(selectedText(filters().actor)).toBe("Deleted user");
       });
-      expect(queries).toEqual([{ actor: "7" }]);
+      await lastQueryIs(queries, { actor: "7" });
+      expect(queries).toHaveLength(1);
     });
   });
 
@@ -587,7 +588,8 @@ describe("audit log page", () => {
       });
 
       expect(filters().lastDay).toHaveValue("");
-      expect(queries).toEqual([{ from: "2026-11-06T23:00:00Z" }]);
+      await lastQueryIs(queries, { from: "2026-11-06T23:00:00Z" });
+      expect(queries).toHaveLength(1);
     });
   });
 
@@ -607,15 +609,17 @@ describe("audit log page", () => {
       expect(selectedText(subject)).toBe("alice");
       expect(firstDay).toHaveValue("2026-11-01");
       expect(lastDay).toHaveValue("2026-11-07");
-      expect(queries).toEqual([
-        {
-          type: "auth.login_failed",
-          actor: "1",
-          subject: "2",
-          from: "2026-10-31T23:00:00Z",
-          to: "2026-11-07T23:00:00Z",
-        },
-      ]);
+      await waitFor(() => {
+        expect(queries).toEqual([
+          {
+            type: "auth.login_failed",
+            actor: "1",
+            subject: "2",
+            from: "2026-10-31T23:00:00Z",
+            to: "2026-11-07T23:00:00Z",
+          },
+        ]);
+      });
     });
 
     it("given the filters, when the admin picks them, then they go into the typed search params of the page", async () => {
