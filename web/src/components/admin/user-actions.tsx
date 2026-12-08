@@ -8,8 +8,10 @@ import {
   changeAction,
   type ChangeKind,
 } from "@/components/admin/change-user";
+import { CreateResetLink } from "@/components/admin/create-reset-link";
 import { AlertDialog, AlertDialogContent } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -43,19 +45,17 @@ export function UserActions({ user, self }: UserActionsProps) {
   const close = () => {
     setDialog(null);
   };
+  const closeOnDismiss = (open: boolean) => {
+    if (!open) {
+      close();
+    }
+  };
   const focusTrigger = (event: Event) => {
     event.preventDefault();
     trigger.current?.focus();
   };
   const changeDialog = (kind: ChangeKind) => (
-    <AlertDialog
-      open={dialog === kind}
-      onOpenChange={(open) => {
-        if (!open) {
-          close();
-        }
-      }}
-    >
+    <AlertDialog open={dialog === kind} onOpenChange={closeOnDismiss}>
       <AlertDialogContent onCloseAutoFocus={focusTrigger}>
         <ChangeUser user={user} kind={kind} self={self} onDone={close} />
       </AlertDialogContent>
@@ -119,6 +119,14 @@ export function UserActions({ user, self }: UserActionsProps) {
       </DropdownMenu>
       {changeDialog("role")}
       {changeDialog("status")}
+      <Dialog open={dialog === "reset"} onOpenChange={closeOnDismiss}>
+        <DialogContent
+          className="max-h-[calc(100svh-2rem)] overflow-y-auto sm:max-w-md"
+          onCloseAutoFocus={focusTrigger}
+        >
+          <CreateResetLink user={user} onDone={close} />
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

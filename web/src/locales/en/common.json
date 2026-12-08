@@ -542,7 +542,17 @@
         "title": "Make {{username}} an admin?"
       },
       "reset": {
-        "action": "Create password reset link"
+        "action": "Create password reset link",
+        "create": "Create link",
+        "description": "{{username}} chooses a new password with the link. It replaces the earlier reset links of {{username}}, which stop working.",
+        "title": "Create a password reset link for {{username}}?"
+      },
+      "resetCreated": {
+        "copy": "Copy link",
+        "description": "Send this link to {{username}}. It works once, expires after 24 hours and replaces the earlier reset links of {{username}}. Verve shows it only once.",
+        "done": "Done",
+        "link": "Password reset link",
+        "title": "Password reset link created"
       }
     },
     "approximateStorage": "about {{size}}",

@@ -548,7 +548,17 @@
         "title": "Rendre {{username}} administrateur ?"
       },
       "reset": {
-        "action": "Créer un lien de réinitialisation du mot de passe"
+        "action": "Créer un lien de réinitialisation du mot de passe",
+        "create": "Créer le lien",
+        "description": "{{username}} choisit un nouveau mot de passe avec ce lien. Il remplace les liens de réinitialisation précédents de {{username}}, qui cessent de fonctionner.",
+        "title": "Créer un lien de réinitialisation du mot de passe pour {{username}} ?"
+      },
+      "resetCreated": {
+        "copy": "Copier le lien",
+        "description": "Envoyez ce lien à {{username}}. Il ne fonctionne qu'une fois, expire au bout de 24 heures et remplace les liens de réinitialisation précédents de {{username}}. Verve ne l'affiche qu'une fois.",
+        "done": "Terminé",
+        "link": "Lien de réinitialisation du mot de passe",
+        "title": "Lien de réinitialisation créé"
       }
     },
     "approximateStorage": "environ {{size}}",
