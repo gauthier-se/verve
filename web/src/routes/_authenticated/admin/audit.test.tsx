@@ -1,9 +1,10 @@
 import { screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { http } from "msw";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
+import { delay, http } from "msw";
 import { describe, expect, it } from "vitest";
 
 import type { CurrentUser } from "@/api/generated";
+import { initI18n } from "@/i18n";
 import {
   adminAuditPath,
   aliceEvents,
@@ -19,7 +20,7 @@ import {
 import { rejection } from "@/test/problem";
 import { renderRoute } from "@/test/render";
 import { admin, fakeAuth, server } from "@/test/server";
-import { allUsers, fakeAdminUsers } from "@/test/users";
+import { adminUsersPath, allUsers, fakeAdminUsers } from "@/test/users";
 
 /** The title of the page in English. */
 const title = "Audit log";
@@ -58,6 +59,14 @@ function filters() {
     firstDay: screen.getByLabelText("First day"),
     lastDay: screen.getByLabelText("Last day"),
   };
+}
+
+/** Moves the focus with Tab until it reaches `target`. */
+async function tabTo(user: UserEvent, target: HTMLElement) {
+  for (let i = 0; i < 40 && document.activeElement !== target; i++) {
+    await user.tab();
+  }
+  expect(target).toHaveFocus();
 }
 
 /** The texts of the options of `select`, in their order. */
@@ -704,5 +713,335 @@ describe("audit log page", () => {
       expect(await screen.findByText("No event yet.")).toBeInTheDocument();
       expect(screen.queryByRole("table")).not.toBeInTheDocument();
     });
+  });
+
+  describe("keyboard", () => {
+    it("given the keyboard only, then the admin reaches each filter with Tab, in order, picks a type and users, types the days of the period and clears the filters", async () => {
+      const user = userEvent.setup();
+      const { queries } = fakeAdminAudit(aliceEvents);
+      const { router } = await openAuditPage();
+      const { type, actor, subject, firstDay, lastDay } = filters();
+      await within(subject).findByRole("option", { name: "alice" });
+
+      await tabTo(user, type);
+      await user.selectOptions(type, "Failed login");
+      await user.tab();
+      expect(actor).toHaveFocus();
+      await user.selectOptions(actor, "admin");
+      await user.tab();
+      expect(subject).toHaveFocus();
+      await user.selectOptions(subject, "alice");
+      await user.tab();
+      expect(firstDay).toHaveFocus();
+      await user.keyboard("2026-11-01");
+      await user.tab();
+      expect(lastDay).toHaveFocus();
+      await user.keyboard("2026-11-07");
+
+      await lastQueryIs(queries, {
+        type: "auth.login_failed",
+        actor: "1",
+        subject: "2",
+        from: "2026-10-31T23:00:00Z",
+        to: "2026-11-07T23:00:00Z",
+      });
+
+      await user.tab();
+      expect(
+        screen.getByRole("button", { name: "Clear filters" }),
+      ).toHaveFocus();
+      await user.keyboard("{Enter}");
+
+      await lastQueryIs(queries, {});
+      expect(router.state.location.search).toEqual({});
+    });
+
+    it("given more events than a page, when the admin asks for more with the keyboard, then the next page loads", async () => {
+      const user = userEvent.setup();
+      const { queries } = fakeAdminAudit(aliceEvents, { pageSize: 4 });
+      await openAuditPage();
+      expect(await eventRows()).toHaveLength(4);
+
+      await tabTo(
+        user,
+        screen.getByRole("button", { name: "Show more events" }),
+      );
+      await user.keyboard("{Enter}");
+
+      await waitFor(async () => {
+        expect(await eventRows()).toHaveLength(6);
+      });
+      expect(queries).toEqual([{}, { cursor: "4" }]);
+    });
+  });
+
+  describe("translation", () => {
+    const languages = [
+      {
+        lng: "en",
+        title: "Audit log",
+        columns: [
+          "Time",
+          "Type",
+          "Actor",
+          "Subject",
+          "Client IP",
+          "Occurrences",
+        ],
+        rows: [
+          ["Nov 10, 2026, 9:30 AM", "Login", "alice", "", "198.51.100.7", ""],
+          [
+            "Nov 9, 2026, 6:00 PM",
+            "Account disabled",
+            "root",
+            "alice",
+            "192.0.2.20",
+            "",
+          ],
+          [
+            "Nov 8, 2026, 8:00 AM",
+            "Failed login",
+            "",
+            "alice",
+            "203.0.113.7",
+            "22 times, last on Nov 8, 2026, 8:09 AM",
+          ],
+          [
+            "Nov 7, 2026, 1:00 PM",
+            "Account enabled",
+            "System",
+            "alice",
+            "",
+            "",
+          ],
+          [
+            "Nov 6, 2026, 1:00 PM",
+            "Role changed",
+            "Deleted user",
+            "alice",
+            "",
+            "",
+          ],
+          ["Nov 5, 2026, 1:00 PM", "auth.passkey_added", "alice", "", "", ""],
+        ],
+        more: "Show more events",
+        filters: {
+          region: "Filters",
+          type: "Type",
+          actor: "Actor",
+          subject: "Subject",
+          firstDay: "First day",
+          lastDay: "Last day",
+          allTypes: "All types",
+          categories: [
+            "Authentication",
+            "Account",
+            "API token",
+            "Import",
+            "Data",
+            "Block rule",
+            "Backup",
+          ],
+          allUsers: "All users",
+          deletedUser: "Deleted user",
+          loadingUsers: "Loading users…",
+          clear: "Clear filters",
+          lastDayBeforeFirst: "The last day cannot be before the first day.",
+          firstDayAfterLast: "The first day cannot be after the last day.",
+        },
+        noMatch: "No event matches these filters.",
+        empty: "No event yet.",
+      },
+      {
+        lng: "fr",
+        title: "Journal d'audit",
+        columns: [
+          "Date",
+          "Type",
+          "Auteur",
+          "Concerné",
+          "IP du client",
+          "Occurrences",
+        ],
+        rows: [
+          ["10 nov. 2026, 09:30", "Connexion", "alice", "", "198.51.100.7", ""],
+          [
+            "9 nov. 2026, 18:00",
+            "Compte désactivé",
+            "root",
+            "alice",
+            "192.0.2.20",
+            "",
+          ],
+          [
+            "8 nov. 2026, 08:00",
+            "Échec de connexion",
+            "",
+            "alice",
+            "203.0.113.7",
+            "22 fois, la dernière le 8 nov. 2026, 08:09",
+          ],
+          ["7 nov. 2026, 13:00", "Compte activé", "Système", "alice", "", ""],
+          [
+            "6 nov. 2026, 13:00",
+            "Rôle modifié",
+            "Utilisateur supprimé",
+            "alice",
+            "",
+            "",
+          ],
+          ["5 nov. 2026, 13:00", "auth.passkey_added", "alice", "", "", ""],
+        ],
+        more: "Afficher plus d'événements",
+        filters: {
+          region: "Filtres",
+          type: "Type",
+          actor: "Auteur",
+          subject: "Concerné",
+          firstDay: "Premier jour",
+          lastDay: "Dernier jour",
+          allTypes: "Tous les types",
+          categories: [
+            "Authentification",
+            "Compte",
+            "Jeton d'API",
+            "Importation",
+            "Données",
+            "Règle de blocage",
+            "Sauvegarde",
+          ],
+          allUsers: "Tous les utilisateurs",
+          deletedUser: "Utilisateur supprimé",
+          loadingUsers: "Chargement des utilisateurs…",
+          clear: "Effacer les filtres",
+          lastDayBeforeFirst:
+            "Le dernier jour ne peut pas être avant le premier.",
+          firstDayAfterLast:
+            "Le premier jour ne peut pas être après le dernier.",
+        },
+        noMatch: "Aucun événement ne correspond à ces filtres.",
+        empty: "Aucun événement pour l'instant.",
+      },
+    ];
+
+    /** Opens the audit log in `lng`, at `path`. */
+    async function openTranslatedPage(
+      lng: string,
+      heading: string,
+      path?: string,
+    ) {
+      const i18n = await initI18n();
+      await i18n.changeLanguage(lng);
+      return openAuditPage({ heading, ...(path !== undefined && { path }) });
+    }
+
+    it.each(languages)(
+      "given the app in $lng, then the page, its table and its more button are translated",
+      async ({ lng, title, columns, rows, more }) => {
+        fakeAdminAudit(aliceEvents, { pageSize: 4 });
+        await openTranslatedPage(lng, title);
+
+        const table = await screen.findByRole("table", { name: title });
+        expect(
+          within(table)
+            .getAllByRole("columnheader")
+            .map((header) => header.textContent),
+        ).toEqual(columns);
+        await userEvent
+          .setup()
+          .click(screen.getByRole("button", { name: more }));
+
+        await waitFor(async () => {
+          expect((await eventRows(title)).map(cellTexts)).toEqual(rows);
+        });
+      },
+    );
+
+    it.each(languages)(
+      "given the app in $lng, then the filters, their choices and the error of the period are translated",
+      async ({ lng, title, filters: labels }) => {
+        const user = userEvent.setup();
+        fakeAdminAudit(aliceEvents);
+        await openTranslatedPage(
+          lng,
+          title,
+          "/admin/audit?from=2026-11-07&subject=7",
+        );
+
+        const region = screen.getByRole("search", { name: labels.region });
+        const type = within(region).getByRole("combobox", {
+          name: labels.type,
+        });
+        expect(optionTexts(type)[0]).toBe(labels.allTypes);
+        expect(optionGroups(type).map(([label]) => label)).toEqual(
+          labels.categories,
+        );
+        const actor = within(region).getByRole("combobox", {
+          name: labels.actor,
+        });
+        expect(optionTexts(actor)[0]).toBe(labels.allUsers);
+        const subject = within(region).getByRole("combobox", {
+          name: labels.subject,
+        });
+        await waitFor(() => {
+          expect(selectedText(subject)).toBe(labels.deletedUser);
+        });
+
+        const firstDay = within(region).getByLabelText(labels.firstDay);
+        const lastDay = within(region).getByLabelText(labels.lastDay);
+        await user.type(lastDay, "2026-11-01");
+        expect(lastDay).toHaveAccessibleDescription(labels.lastDayBeforeFirst);
+        await user.clear(lastDay);
+        await user.type(lastDay, "2026-11-09");
+        await waitFor(() => {
+          expect(firstDay).toHaveAttribute("max", "2026-11-09");
+        });
+        await user.clear(firstDay);
+        await user.type(firstDay, "2026-11-10");
+        expect(firstDay).toHaveAccessibleDescription(labels.firstDayAfterLast);
+        expect(
+          within(region).getByRole("button", { name: labels.clear }),
+        ).toBeInTheDocument();
+      },
+    );
+
+    it.each(languages)(
+      "given the app in $lng and the users still loading, then a user filter of the search params says so",
+      async ({ lng, title, filters: labels }) => {
+        fakeAdminAudit(aliceEvents);
+        server.use(
+          http.get(adminUsersPath, async () => {
+            await delay("infinite");
+          }),
+        );
+        const i18n = await initI18n();
+        await i18n.changeLanguage(lng);
+        server.use(...fakeAuth({ user: admin, signedIn: true }));
+        renderRoute("/admin/audit?actor=7");
+        await screen.findByRole("heading", { level: 1, name: title });
+
+        expect(
+          selectedText(screen.getByRole("combobox", { name: labels.actor })),
+        ).toBe(labels.loadingUsers);
+      },
+    );
+
+    it.each(languages)(
+      "given the app in $lng, then the pages without events are translated",
+      async ({ lng, title, filters: labels, noMatch, empty }) => {
+        fakeAdminAudit([]);
+        await openTranslatedPage(
+          lng,
+          title,
+          "/admin/audit?type=backup.restored",
+        );
+
+        expect(await screen.findByText(noMatch)).toBeInTheDocument();
+        await userEvent
+          .setup()
+          .click(screen.getByRole("button", { name: labels.clear }));
+        expect(await screen.findByText(empty)).toBeInTheDocument();
+      },
+    );
   });
 });
