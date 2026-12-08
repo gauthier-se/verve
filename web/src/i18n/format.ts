@@ -14,6 +14,45 @@ export function formatPercent(ratio: number, lng: string): string {
   return formatNumber(ratio, lng, { style: "percent" });
 }
 
+/** The units of `formatBytes` from the kilobyte, each 1,000 times the last. */
+const byteUnits = [
+  "kilobyte",
+  "megabyte",
+  "gigabyte",
+  "terabyte",
+  "petabyte",
+] as const;
+
+/**
+ * Formats a size in bytes for `lng` in the largest decimal unit that keeps
+ * the value, rounded to one decimal, at 1 or more: "219.8 MB" in English and
+ * "219,8 Mo" in French. Below a kilobyte, the unit is a full word, as in
+ * "512 bytes", since the short unit of English reads "512 byte".
+ */
+export function formatBytes(bytes: number, lng: string): string {
+  let value = bytes;
+  let unit: (typeof byteUnits)[number] | undefined;
+  for (const larger of byteUnits) {
+    if (Math.round(value * 10) / 10 < 1000) {
+      break;
+    }
+    value /= 1000;
+    unit = larger;
+  }
+  if (unit === undefined) {
+    return formatNumber(bytes, lng, {
+      style: "unit",
+      unit: "byte",
+      unitDisplay: "long",
+    });
+  }
+  return formatNumber(value, lng, {
+    style: "unit",
+    unit,
+    maximumFractionDigits: 1,
+  });
+}
+
 /** Formats a date with `Intl.DateTimeFormat` for `lng`. */
 export function formatDate(
   date: Date,

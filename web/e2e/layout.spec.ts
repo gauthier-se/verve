@@ -65,6 +65,33 @@ async function visibleBounds(target: Locator) {
   return bounds;
 }
 
+/**
+ * Waits until the animations of `target` end, such as the zoom of a dialog or
+ * a menu as it opens, which scales its controls until it ends.
+ */
+async function waitForAnimations(target: Locator) {
+  await target.evaluate((element) =>
+    Promise.all(element.getAnimations().map((animation) => animation.finished)),
+  );
+}
+
+/**
+ * Checks that `table` scrolls on its own: its container scrolls sideways, and
+ * the table is wider than it.
+ */
+async function expectScrollsOnItsOwn(table: Locator) {
+  const scroll = await table.evaluate((element) => {
+    const container = element.parentElement;
+    return {
+      overflowX: container ? getComputedStyle(container).overflowX : "",
+      scrollWidth: container?.scrollWidth ?? 0,
+      clientWidth: container?.clientWidth ?? 0,
+    };
+  });
+  expect(scroll.overflowX).toBe("auto");
+  expect(scroll.scrollWidth).toBeGreaterThan(scroll.clientWidth);
+}
+
 async function expectTouchTarget(target: Locator) {
   const box = await target.boundingBox();
   expect(box?.width).toBeGreaterThanOrEqual(minTouchTarget);
@@ -116,12 +143,7 @@ test("given a phone screen and a session, when a protected page loads, then the 
   await expectTouchTarget(banner.getByRole("link", { name: "View imports" }));
 
   await userMenu.click();
-  // The menu zooms in as it opens, which scales its items until it ends.
-  await page
-    .getByRole("menu")
-    .evaluate((menu) =>
-      Promise.all(menu.getAnimations().map((animation) => animation.finished)),
-    );
+  await waitForAnimations(page.getByRole("menu"));
   await expectTouchTarget(page.getByRole("menuitem", { name: "Log out" }));
   await expectNoHorizontalScroll(page);
 });
@@ -139,10 +161,7 @@ test("given a phone screen and a user without a timezone, when a protected page 
   await page.goto("/");
   const dialog = page.getByRole("dialog", { name: "Confirm your timezone" });
   await expect(dialog).toBeVisible();
-  // The dialog zooms in as it opens, which scales its controls until it ends.
-  await dialog.evaluate((element) =>
-    Promise.all(element.getAnimations().map((animation) => animation.finished)),
-  );
+  await waitForAnimations(dialog);
 
   await expectNoHorizontalScroll(page);
   await expectTouchTarget(dialog.getByLabel("Timezone"));
@@ -193,24 +212,13 @@ test("given a phone screen and tokens, when the tokens page loads, then the page
   await expect(table.getByText(name)).toBeVisible();
 
   await expectNoHorizontalScroll(page);
-  const tableScroll = await table.evaluate((element) => {
-    const container = element.parentElement;
-    return {
-      overflowX: container ? getComputedStyle(container).overflowX : "",
-      scrollWidth: container?.scrollWidth ?? 0,
-      clientWidth: container?.clientWidth ?? 0,
-    };
-  });
-  expect(tableScroll.overflowX).toBe("auto");
-  expect(tableScroll.scrollWidth).toBeGreaterThan(tableScroll.clientWidth);
+  await expectScrollsOnItsOwn(table);
   await expectTouchTarget(page.getByRole("button", { name: "Create token" }));
 
   await page.getByRole("button", { name: "Create token" }).click();
   const dialog = page.getByRole("dialog", { name: "Create a token" });
   await expect(dialog).toBeVisible();
-  await dialog.evaluate((element) =>
-    Promise.all(element.getAnimations().map((animation) => animation.finished)),
-  );
+  await waitForAnimations(dialog);
   await expectNoHorizontalScroll(page);
   await expectTouchTarget(dialog.getByLabel("Name"));
   await expectTouchTarget(dialog.getByRole("button", { name: "Create" }));
@@ -298,10 +306,7 @@ test("given a phone screen, when a settings page loads, then its navigation is a
   await page.keyboard.press("Enter");
   const menu = page.getByRole("menu");
   await expect(menu).toBeVisible();
-  // The menu zooms in as it opens, which scales its items until it ends.
-  await menu.evaluate((element) =>
-    Promise.all(element.getAnimations().map((animation) => animation.finished)),
-  );
+  await waitForAnimations(menu);
   await expect(menu.getByRole("menuitem")).toHaveText(settingsPages);
   await expectNoHorizontalScroll(page);
   for (const item of await menu.getByRole("menuitem").all()) {
@@ -357,16 +362,7 @@ test("given a phone screen and sessions, when the sessions page loads, then the 
   await expect(table.getByText(clientIp)).toBeVisible();
 
   await expectNoHorizontalScroll(page);
-  const tableScroll = await table.evaluate((element) => {
-    const container = element.parentElement;
-    return {
-      overflowX: container ? getComputedStyle(container).overflowX : "",
-      scrollWidth: container?.scrollWidth ?? 0,
-      clientWidth: container?.clientWidth ?? 0,
-    };
-  });
-  expect(tableScroll.overflowX).toBe("auto");
-  expect(tableScroll.scrollWidth).toBeGreaterThan(tableScroll.clientWidth);
+  await expectScrollsOnItsOwn(table);
   // The row of the current session has a background of its own, beside its
   // label. No pointer hovers a row yet.
   const [currentBackground, otherBackground] = await Promise.all(
@@ -393,12 +389,7 @@ test("given a phone screen and sessions, when the sessions page loads, then the 
     await page.getByRole("button", { name: action }).click();
     const dialog = page.getByRole("alertdialog");
     await expect(dialog).toBeVisible();
-    // The dialog zooms in as it opens, which scales its controls until it ends.
-    await dialog.evaluate((element) =>
-      Promise.all(
-        element.getAnimations().map((animation) => animation.finished),
-      ),
-    );
+    await waitForAnimations(dialog);
     await expectNoHorizontalScroll(page);
     for (const button of await dialog.getByRole("button").all()) {
       await expectTouchTarget(button);
@@ -406,6 +397,103 @@ test("given a phone screen and sessions, when the sessions page loads, then the 
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(dialog).toBeHidden();
   }
+});
+
+test("given a phone screen and users, when the users page loads, then the page fits without horizontal scroll, the table scrolls on its own and the invite dialog fits, also once it shows the link", async ({
+  page,
+}) => {
+  await fakeAdminSession(page);
+  // A long email checks that a cell cannot push the page wider.
+  const email =
+    "an-account-with-an-email-longer-than-a-phone-screen@example.com";
+  const users = [
+    {
+      id: 2,
+      username: "alice",
+      email,
+      role: "member",
+      status: "deleting",
+      createdAt: "2026-10-01T09:00:00Z",
+      lastLoginAt: "2026-11-10T08:30:00Z",
+      activeTokens: 2,
+      samples: 1_234_567,
+      storageBytes: 219_753_000,
+      lastIngestions: {
+        xml: "2026-11-01T18:00:00Z",
+        hae: "2026-11-11T07:00:00Z",
+      },
+    },
+    {
+      id: 1,
+      username: "admin",
+      role: "admin",
+      status: "active",
+      createdAt: "2026-09-01T08:00:00Z",
+      activeTokens: 0,
+      samples: 0,
+      storageBytes: 0,
+      lastIngestions: {},
+    },
+  ];
+  await page.route(
+    (url) => url.pathname === "/api/v1/admin/users",
+    (route) => route.fulfill({ json: { items: users } }),
+  );
+  // A link given as a path, as without VERVE_PUBLIC_URL.
+  await page.route("/api/v1/admin/invitations", (route) =>
+    route.fulfill({
+      status: 201,
+      json: {
+        id: 1,
+        username: "erin",
+        role: "member",
+        expiresAt: "2026-11-14T12:00:00Z",
+        link: "/invite#Xk3vT9qLm2Rw7Yp4Hn8Bc1Zs6Df0Gj5Ka3Ue9Wo2Qi7",
+      },
+    }),
+  );
+
+  await page.goto("/admin/users");
+  const table = page.getByRole("table", { name: "Users" });
+  await expect(table.getByText(email)).toBeVisible();
+
+  await expectNoHorizontalScroll(page);
+  await expectScrollsOnItsOwn(table);
+  const invite = page.getByRole("button", { name: "Invite user" });
+  await expectTouchTarget(invite);
+
+  await invite.click();
+  const dialog = page.getByRole("dialog", { name: "Invite a user" });
+  await expect(dialog).toBeVisible();
+  await waitForAnimations(dialog);
+  await expectNoHorizontalScroll(page);
+  await expectTouchTarget(dialog.getByLabel("Username"));
+  await expectTouchTarget(dialog.getByLabel("Email (optional)"));
+  for (const role of [/^Member/, /^Admin/]) {
+    // The label around the radio button is its touch target.
+    await expectTouchTarget(
+      dialog
+        .locator("label")
+        .filter({ has: page.getByRole("radio", { name: role }) }),
+    );
+  }
+  await expectTouchTarget(dialog.getByRole("button", { name: "Cancel" }));
+  await expectTouchTarget(
+    dialog.getByRole("button", { name: "Create invitation" }),
+  );
+
+  await dialog.getByLabel("Username").fill("erin");
+  await dialog.getByRole("button", { name: "Create invitation" }).click();
+  const created = page.getByRole("dialog", { name: "Invitation created" });
+  await expect(created).toBeVisible();
+  await expect(created.getByLabel("Invitation link")).toHaveValue(
+    new URL("/invite#Xk3vT9qLm2Rw7Yp4Hn8Bc1Zs6Df0Gj5Ka3Ue9Wo2Qi7", page.url())
+      .href,
+  );
+  await expectNoHorizontalScroll(page);
+  await expectTouchTarget(created.getByLabel("Invitation link"));
+  await expectTouchTarget(created.getByRole("button", { name: "Copy link" }));
+  await expectTouchTarget(created.getByRole("button", { name: "Done" }));
 });
 
 test.describe("wide screen", () => {

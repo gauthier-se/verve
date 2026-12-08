@@ -1,0 +1,554 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
+import { http } from "msw";
+import { describe, expect, it } from "vitest";
+
+import type { CurrentUser } from "@/api/generated";
+import { initI18n } from "@/i18n";
+import { rejection } from "@/test/problem";
+import { renderRoute } from "@/test/render";
+import { admin, fakeAuth, server } from "@/test/server";
+import {
+  adminUser,
+  adminUsersPath,
+  alice,
+  allUsers,
+  dave,
+  fakeAdminUsers,
+  fakeInvitations,
+  invitationToken,
+} from "@/test/users";
+
+/**
+ * Opens the users page for `account`, once it shows its heading, `heading`.
+ */
+async function openUsersPage(account: CurrentUser = admin, heading = "Users") {
+  server.use(...fakeAuth({ user: account, signedIn: true }));
+  const rendered = renderRoute("/admin/users");
+  await screen.findByRole("heading", { level: 1, name: heading });
+  return rendered;
+}
+
+/**
+ * The rows of the table of users named `name`, without its header, once it
+ * shows.
+ */
+async function userRows(name = "Users") {
+  const table = await screen.findByRole("table", { name });
+  return within(table).getAllByRole("row").slice(1);
+}
+
+/** The row of the user named `username` in the table named `name`. */
+async function findUserRow(username: string, name = "Users") {
+  const row = (await userRows(name)).find(
+    (candidate) => within(candidate).queryByText(username) !== null,
+  );
+  if (row === undefined) {
+    throw new Error(`no row for the user ${username}`);
+  }
+  return row;
+}
+
+/** The usernames of the rows of the table of users, in their order. */
+async function listedUsernames() {
+  return (await userRows()).map((row) => cellTexts(row)[0]);
+}
+
+/** Moves the focus with Tab until it reaches `target`. */
+async function tabTo(user: UserEvent, target: HTMLElement) {
+  for (let i = 0; i < 30 && document.activeElement !== target; i++) {
+    await user.tab();
+  }
+  expect(target).toHaveFocus();
+}
+
+/** `text` with each run of whitespace, no-break spaces included, as a space. */
+function normalize(text: string | null) {
+  return (text ?? "").replace(/\s+/g, " ").trim();
+}
+
+/**
+ * The texts of the cells of `row`, in the order of the columns. A cell that
+ * lists items, as the last imports do, gives the texts of its items.
+ */
+function cellTexts(row: HTMLElement) {
+  return within(row)
+    .getAllByRole("cell")
+    .map((cell) => {
+      const items = within(cell).queryAllByRole("listitem");
+      return items.length === 0
+        ? normalize(cell.textContent)
+        : items.map((item) => normalize(item.textContent));
+    });
+}
+
+describe("users page", () => {
+  describe("table", () => {
+    it("given users, then the table lists them in the order of the API, newest first, with a column for each metadata", async () => {
+      fakeAdminUsers();
+      await openUsersPage();
+
+      const table = await screen.findByRole("table", { name: "Users" });
+      expect(
+        within(table)
+          .getAllByRole("columnheader")
+          .map((header) => header.textContent),
+      ).toEqual([
+        "Username",
+        "Email",
+        "Role",
+        "Status",
+        "Created",
+        "Last login",
+        "Samples",
+        "Storage used",
+        "Active tokens",
+        "Last imports",
+      ]);
+      expect((await userRows()).map((row) => cellTexts(row)[0])).toEqual([
+        "dave",
+        "carol",
+        "alice",
+        "admin",
+      ]);
+    });
+
+    it("given users, then each row shows the username, email, translated role and status, creation date, last login, samples, approximate storage, active tokens and the last import of each origin, translated, with the dates in the timezone of the admin", async () => {
+      fakeAdminUsers();
+      await openUsersPage();
+
+      expect(cellTexts(await findUserRow("alice"))).toEqual([
+        "alice",
+        "alice@example.com",
+        "Member",
+        "Disabled",
+        "Oct 1, 2026",
+        "Nov 10, 2026, 9:30 AM",
+        "1,234,567",
+        "about 219.8 MB",
+        "2",
+        [
+          "Apple Health export: Nov 1, 2026, 7:00 PM",
+          "Health Auto Export: Nov 11, 2026, 8:00 AM",
+        ],
+      ]);
+      expect(cellTexts(await findUserRow("carol"))).toEqual([
+        "carol",
+        "carol@example.com",
+        "Member",
+        "Being deleted",
+        "Nov 5, 2026",
+        "Nov 6, 2026, 11:00 AM",
+        "5,120",
+        "about 911.4 kB",
+        "0",
+        [
+          "Native format: Nov 6, 2026, 11:05 AM",
+          "Command line: Nov 6, 2026, 10:00 AM",
+        ],
+      ]);
+      expect(cellTexts(await findUserRow("admin"))).toEqual([
+        "admin",
+        "None",
+        "Admin",
+        "Active",
+        "Sep 1, 2026",
+        "Nov 11, 2026, 12:00 PM",
+        "34,567,890",
+        "about 6.2 GB",
+        "1",
+        ["Native format: Nov 11, 2026, 7:00 AM"],
+      ]);
+    });
+
+    it("given a user who never logged in and never imported, then their last login and last imports say never", async () => {
+      fakeAdminUsers([dave]);
+      await openUsersPage();
+
+      expect(cellTexts(await findUserRow("dave"))).toEqual([
+        "dave",
+        "dave@example.com",
+        "Member",
+        "Active",
+        "Nov 13, 2026",
+        "Never",
+        "0",
+        "about 0 bytes",
+        "0",
+        "Never",
+      ]);
+    });
+
+    it("given an admin in another timezone, then the dates are in their timezone, not in the one of the browser", async () => {
+      fakeAdminUsers([dave, alice]);
+      await openUsersPage({ ...admin, timezone: "America/New_York" });
+
+      expect(cellTexts(await findUserRow("dave"))[4]).toBe("Nov 12, 2026");
+      const aliceCells = cellTexts(await findUserRow("alice"));
+      expect(aliceCells[5]).toBe("Nov 10, 2026, 3:30 AM");
+      expect(aliceCells[9]).toEqual([
+        "Apple Health export: Nov 1, 2026, 1:00 PM",
+        "Health Auto Export: Nov 11, 2026, 2:00 AM",
+      ]);
+    });
+
+    it("given the users cannot be loaded, then the page says so", async () => {
+      server.use(
+        http.get(adminUsersPath, () =>
+          rejection({ status: 403, code: "forbidden" }),
+        ),
+      );
+      await openUsersPage();
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "You do not have permission to do this.",
+      );
+      expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    });
+  });
+
+  describe("pagination", () => {
+    it("given more users than a page, when the admin asks for more, then the next page loads from nextCursor and its users follow the first ones", async () => {
+      const user = userEvent.setup();
+      const { cursors } = fakeAdminUsers(allUsers, { pageSize: 2 });
+      await openUsersPage();
+      expect((await userRows()).map((row) => cellTexts(row)[0])).toEqual([
+        "dave",
+        "carol",
+      ]);
+
+      await user.click(screen.getByRole("button", { name: "Show more users" }));
+
+      await waitFor(async () => {
+        expect((await userRows()).map((row) => cellTexts(row)[0])).toEqual([
+          "dave",
+          "carol",
+          "alice",
+          "admin",
+        ]);
+      });
+      expect(cursors).toEqual([undefined, "2"]);
+      expect(
+        screen.queryByRole("button", { name: "Show more users" }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("given more users than a page, when the admin asks for more with the keyboard, then the next page loads", async () => {
+      const user = userEvent.setup();
+      const { cursors } = fakeAdminUsers(allUsers, { pageSize: 2 });
+      await openUsersPage();
+      await findUserRow("carol");
+
+      await tabTo(
+        user,
+        screen.getByRole("button", { name: "Show more users" }),
+      );
+      await user.keyboard("{Enter}");
+
+      await waitFor(async () => {
+        expect(await listedUsernames()).toEqual([
+          "dave",
+          "carol",
+          "alice",
+          "admin",
+        ]);
+      });
+      expect(cursors).toEqual([undefined, "2"]);
+    });
+
+    it("given users that fit in one page, then the page offers no more", async () => {
+      fakeAdminUsers([adminUser]);
+      await openUsersPage();
+
+      await findUserRow("admin");
+      expect(
+        screen.queryByRole("button", { name: "Show more users" }),
+      ).not.toBeInTheDocument();
+    });
+  });
+
+  describe("translation", () => {
+    const languages = [
+      {
+        lng: "en",
+        title: "Users",
+        columns: [
+          "Username",
+          "Email",
+          "Role",
+          "Status",
+          "Created",
+          "Last login",
+          "Samples",
+          "Storage used",
+          "Active tokens",
+          "Last imports",
+        ],
+        rows: {
+          alice: [
+            "alice",
+            "alice@example.com",
+            "Member",
+            "Disabled",
+            "Oct 1, 2026",
+            "Nov 10, 2026, 9:30 AM",
+            "1,234,567",
+            "about 219.8 MB",
+            "2",
+            [
+              "Apple Health export: Nov 1, 2026, 7:00 PM",
+              "Health Auto Export: Nov 11, 2026, 8:00 AM",
+            ],
+          ],
+          dave: [
+            "dave",
+            "dave@example.com",
+            "Member",
+            "Active",
+            "Nov 13, 2026",
+            "Never",
+            "0",
+            "about 0 bytes",
+            "0",
+            "Never",
+          ],
+          carol: [
+            "carol",
+            "carol@example.com",
+            "Member",
+            "Being deleted",
+            "Nov 5, 2026",
+            "Nov 6, 2026, 11:00 AM",
+            "5,120",
+            "about 911.4 kB",
+            "0",
+            [
+              "Native format: Nov 6, 2026, 11:05 AM",
+              "Command line: Nov 6, 2026, 10:00 AM",
+            ],
+          ],
+          admin: [
+            "admin",
+            "None",
+            "Admin",
+            "Active",
+            "Sep 1, 2026",
+            "Nov 11, 2026, 12:00 PM",
+            "34,567,890",
+            "about 6.2 GB",
+            "1",
+            ["Native format: Nov 11, 2026, 7:00 AM"],
+          ],
+        },
+        more: "Show more users",
+        invite: {
+          open: "Invite user",
+          title: "Invite a user",
+          username: "Username",
+          usernameRequired: "Enter a username.",
+          email: "Email (optional)",
+          emailTaken: "Another account already has this email address.",
+          role: "Role",
+          member: /^Member/,
+          admin: /^Admin/,
+          cancel: "Cancel",
+          submit: "Create invitation",
+        },
+        invited: {
+          title: "Invitation created",
+          description:
+            "Send this link to erin. It works once and expires after 72 hours. Verve shows it only once.",
+          link: "Invitation link",
+          copy: "Copy link",
+          done: "Done",
+        },
+      },
+      {
+        lng: "fr",
+        title: "Utilisateurs",
+        columns: [
+          "Nom d'utilisateur",
+          "E-mail",
+          "Rôle",
+          "Statut",
+          "Création",
+          "Dernière connexion",
+          "Échantillons",
+          "Stockage utilisé",
+          "Jetons actifs",
+          "Dernières importations",
+        ],
+        rows: {
+          alice: [
+            "alice",
+            "alice@example.com",
+            "Membre",
+            "Désactivé",
+            "1 oct. 2026",
+            "10 nov. 2026, 09:30",
+            "1 234 567",
+            "environ 219,8 Mo",
+            "2",
+            [
+              "Export Apple Santé : 1 nov. 2026, 19:00",
+              "Health Auto Export : 11 nov. 2026, 08:00",
+            ],
+          ],
+          dave: [
+            "dave",
+            "dave@example.com",
+            "Membre",
+            "Actif",
+            "13 nov. 2026",
+            "Jamais",
+            "0",
+            "environ 0 octet",
+            "0",
+            "Jamais",
+          ],
+          carol: [
+            "carol",
+            "carol@example.com",
+            "Membre",
+            "Suppression en cours",
+            "5 nov. 2026",
+            "6 nov. 2026, 11:00",
+            "5 120",
+            "environ 911,4 ko",
+            "0",
+            [
+              "Format natif : 6 nov. 2026, 11:05",
+              "Ligne de commande : 6 nov. 2026, 10:00",
+            ],
+          ],
+          admin: [
+            "admin",
+            "Aucun",
+            "Administrateur",
+            "Actif",
+            "1 sept. 2026",
+            "11 nov. 2026, 12:00",
+            "34 567 890",
+            "environ 6,2 Go",
+            "1",
+            ["Format natif : 11 nov. 2026, 07:00"],
+          ],
+        },
+        more: "Afficher plus d'utilisateurs",
+        invite: {
+          open: "Inviter un utilisateur",
+          title: "Inviter un utilisateur",
+          username: "Nom d'utilisateur",
+          usernameRequired: "Saisissez un nom d'utilisateur.",
+          email: "E-mail (facultatif)",
+          emailTaken: "Un autre compte a déjà cette adresse e-mail.",
+          role: "Rôle",
+          member: /^Membre/,
+          admin: /^Administrateur/,
+          cancel: "Annuler",
+          submit: "Créer l'invitation",
+        },
+        invited: {
+          title: "Invitation créée",
+          description:
+            "Envoyez ce lien à erin. Il ne fonctionne qu'une fois et expire au bout de 72 heures. Verve ne l'affiche qu'une fois.",
+          link: "Lien d'invitation",
+          copy: "Copier le lien",
+          done: "Terminé",
+        },
+      },
+    ];
+
+    it.each(languages)(
+      "given the app in $lng, then the page, its table and its more button are translated",
+      async ({ lng, title, columns, rows, more }) => {
+        const i18n = await initI18n();
+        await i18n.changeLanguage(lng);
+        fakeAdminUsers(allUsers, { pageSize: 3 });
+        await openUsersPage(admin, title);
+
+        const table = await screen.findByRole("table", { name: title });
+        expect(
+          within(table)
+            .getAllByRole("columnheader")
+            .map((header) => header.textContent),
+        ).toEqual(columns);
+        for (const username of ["dave", "carol", "alice"] as const) {
+          expect(cellTexts(await findUserRow(username, title))).toEqual(
+            rows[username],
+          );
+        }
+        await userEvent
+          .setup()
+          .click(screen.getByRole("button", { name: more }));
+        expect(cellTexts(await findUserRow("admin", title))).toEqual(
+          rows.admin,
+        );
+      },
+    );
+
+    it.each(languages)(
+      "given the app in $lng, then the invite dialog, its errors and its link are translated",
+      async ({ lng, title, invite, invited }) => {
+        const user = userEvent.setup();
+        const i18n = await initI18n();
+        await i18n.changeLanguage(lng);
+        fakeAdminUsers();
+        fakeInvitations();
+        await openUsersPage(admin, title);
+
+        await user.click(screen.getByRole("button", { name: invite.open }));
+        const dialog = await screen.findByRole("dialog", {
+          name: invite.title,
+        });
+        const username = within(dialog).getByRole("textbox", {
+          name: invite.username,
+        });
+        const email = within(dialog).getByRole("textbox", {
+          name: invite.email,
+        });
+        const roles = within(dialog).getByRole("radiogroup", {
+          name: invite.role,
+        });
+        expect(
+          within(roles).getByRole("radio", { name: invite.member }),
+        ).toBeChecked();
+        expect(
+          within(roles).getByRole("radio", { name: invite.admin }),
+        ).toBeInTheDocument();
+        expect(
+          within(dialog).getByRole("button", { name: invite.cancel }),
+        ).toBeInTheDocument();
+        const submit = within(dialog).getByRole("button", {
+          name: invite.submit,
+        });
+
+        await user.click(submit);
+        expect(username).toHaveAccessibleDescription(invite.usernameRequired);
+
+        await user.type(username, "erin");
+        await user.type(email, "alice@example.com");
+        await user.click(submit);
+        await waitFor(() => {
+          expect(email).toHaveAccessibleDescription(invite.emailTaken);
+        });
+
+        await user.clear(email);
+        await user.click(submit);
+        const created = await screen.findByRole("dialog", {
+          name: invited.title,
+        });
+        expect(created).toHaveAccessibleDescription(invited.description);
+        expect(
+          within(created).getByRole("textbox", { name: invited.link }),
+        ).toHaveValue(`${window.location.origin}/invite#${invitationToken}`);
+        expect(
+          within(created).getByRole("button", { name: invited.copy }),
+        ).toBeInTheDocument();
+        expect(
+          within(created).getByRole("button", { name: invited.done }),
+        ).toBeInTheDocument();
+      },
+    );
+  });
+});
