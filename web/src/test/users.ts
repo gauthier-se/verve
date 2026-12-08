@@ -3,7 +3,11 @@ import { http, HttpResponse } from "msw";
 import type {
   AdminUser,
   CreateInvitationInputBody,
+  DeleteUserInputBody,
   Invitation,
+  ResetLink,
+  SetUserRoleInputBody,
+  SetUserStatusInputBody,
 } from "@/api/generated";
 import { problemResponse } from "@/test/problem";
 import { admin, member, server } from "@/test/server";
@@ -218,4 +222,110 @@ export function fakeInvitations(
   );
 
   return { created };
+}
+
+/** The synthetic token of the links that `fakeUserActions` answers. */
+export const resetToken = "Rp7Lw2Nx9Kd4Vb6Hs1Qt8Mz3Fy5Cj0Ga2Ue7Wo4Xi9";
+
+/** How long a password reset link stays valid, in milliseconds. */
+const resetValidity = 24 * 60 * 60 * 1000;
+
+/** A request of an admin about the account of a user. */
+export type UserAction =
+  | { action: "role"; id: number; body: SetUserRoleInputBody }
+  | { action: "status"; id: number; body: SetUserStatusInputBody }
+  | { action: "reset"; id: number }
+  | { action: "delete"; id: number; body: DeleteUserInputBody };
+
+interface FakeUserActionsOptions {
+  /**
+   * The VERVE_PUBLIC_URL of the server, which a reset link starts with.
+   * Without one, the link is a path.
+   */
+  publicUrl?: string;
+}
+
+/**
+ * Fakes the requests of an admin about the account of one of `users`: PUT
+ * /api/v1/admin/users/{id}/role and /status answer 200 with the user and its
+ * new role or status, POST /api/v1/admin/users/{id}/password-reset answers
+ * 201 with a link, `<publicUrl>/reset-password#<resetToken>`, and DELETE
+ * /api/v1/admin/users/{id} answers 202 with the user being deleted, or 422
+ * confirmation_mismatch when the confirmation is not the exact username. An
+ * unknown user answers 404 not_found. The users of the list do not change, as
+ * when another page answered them before. Returns the requests it receives.
+ */
+export function fakeUserActions(
+  users: AdminUser[] = allUsers,
+  { publicUrl = "" }: FakeUserActionsOptions = {},
+) {
+  const requests: UserAction[] = [];
+  const notFound = () =>
+    problemResponse({ title: "Not Found", status: 404, code: "not_found" });
+  const find = (id: string) => users.find((user) => String(user.id) === id);
+
+  server.use(
+    http.put<{ id: string }, SetUserRoleInputBody>(
+      `${adminUsersPath}/:id/role`,
+      async ({ params, request }) => {
+        const body = await request.json();
+        requests.push({ action: "role", id: Number(params.id), body });
+        const user = find(params.id);
+        return user === undefined
+          ? notFound()
+          : HttpResponse.json({ ...user, role: body.role });
+      },
+    ),
+    http.put<{ id: string }, SetUserStatusInputBody>(
+      `${adminUsersPath}/:id/status`,
+      async ({ params, request }) => {
+        const body = await request.json();
+        requests.push({ action: "status", id: Number(params.id), body });
+        const user = find(params.id);
+        return user === undefined
+          ? notFound()
+          : HttpResponse.json({ ...user, status: body.status });
+      },
+    ),
+    http.post<{ id: string }>(
+      `${adminUsersPath}/:id/password-reset`,
+      ({ params }) => {
+        requests.push({ action: "reset", id: Number(params.id) });
+        const user = find(params.id);
+        if (user === undefined) {
+          return notFound();
+        }
+        const link: ResetLink = {
+          userId: user.id,
+          expiresAt: new Date(Date.now() + resetValidity).toISOString(),
+          link: `${publicUrl}/reset-password#${resetToken}`,
+        };
+        return HttpResponse.json(link, { status: 201 });
+      },
+    ),
+    http.delete<{ id: string }, DeleteUserInputBody>(
+      `${adminUsersPath}/:id`,
+      async ({ params, request }) => {
+        const body = await request.json();
+        requests.push({ action: "delete", id: Number(params.id), body });
+        const user = find(params.id);
+        if (user === undefined) {
+          return notFound();
+        }
+        if (body.confirmation !== user.username) {
+          return problemResponse({
+            title: "Unprocessable Entity",
+            status: 422,
+            code: "confirmation_mismatch",
+          });
+        }
+        return HttpResponse.json(
+          { ...user, status: "deleting" },
+          { status: 202 },
+        );
+      },
+    ),
+  );
+
+  return { requests };
 }
