@@ -130,6 +130,7 @@
     "s": "{{s}}s"
   },
   "errors": {
+    "confirmation_mismatch": "The text does not match the username. Type it exactly, case included.",
     "csrf_failed": "The request was blocked as a security measure. Reload the page and try again.",
     "email_invalid": "Enter an email address with an @.",
     "email_taken": "Another account already has this email address.",
@@ -138,6 +139,7 @@
     "invalid_credentials": "The username, email or password is incorrect.",
     "invitation_invalid": "This invitation link is no longer valid: it was already used, it expired, or it is incomplete. Ask an admin for a new link.",
     "last_admin": "This is the last active admin of Verve. Make another account an admin first.",
+    "not_found": "This item no longer exists. Reload the page.",
     "password_too_common": "This password is too common. Choose another one.",
     "password_too_long": "Use at most 128 characters for the password.",
     "password_too_short": "Use at least 12 characters for the password.",
@@ -148,6 +150,7 @@
     "setup_token_invalid": "This setup token is not valid. Each start of Verve writes a new setup link to its log: use the latest one.",
     "timezone_invalid": "Verve does not know this timezone. Enter a name such as Europe/Paris.",
     "unauthorized": "Log in to continue.",
+    "user_deleting": "This account is already being deleted.",
     "username_invalid": "Use 1 to 64 characters for the username, without @, spaces or invisible characters.",
     "username_taken": "Another account already has this username."
   },
@@ -514,7 +517,12 @@
     "actions": {
       "cancel": "Cancel",
       "delete": {
-        "action": "Delete account"
+        "action": "Delete account",
+        "confirmation": "Type {{username}} to confirm",
+        "description": "Every sample, workout, route, import, source, token and session of {{username}} will be removed. This cannot be undone.",
+        "selfDescription": "Every sample, workout, route, import, source, token and session of your account will be removed. This cannot be undone.",
+        "selfTitle": "Delete your account?",
+        "title": "Delete {{username}}?"
       },
       "demote": {
         "action": "Make member",

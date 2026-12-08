@@ -9,6 +9,7 @@ import {
   type ChangeKind,
 } from "@/components/admin/change-user";
 import { CreateResetLink } from "@/components/admin/create-reset-link";
+import { DeleteUser } from "@/components/admin/delete-user";
 import { AlertDialog, AlertDialogContent } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -127,6 +128,11 @@ export function UserActions({ user, self }: UserActionsProps) {
           <CreateResetLink user={user} onDone={close} />
         </DialogContent>
       </Dialog>
+      <AlertDialog open={dialog === "delete"} onOpenChange={closeOnDismiss}>
+        <AlertDialogContent onCloseAutoFocus={focusTrigger}>
+          <DeleteUser user={user} self={self} onDone={close} />
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }
