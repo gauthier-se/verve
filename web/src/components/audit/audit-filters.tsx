@@ -15,7 +15,11 @@ import { groupAuditEventTypes } from "@/components/audit/event-types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { NativeSelect } from "@/components/ui/native-select";
+import {
+  NativeSelect,
+  NativeSelectOptGroup,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
 
 interface AuditFiltersProps {
   /** The filters of the search params of the page. */
@@ -138,6 +142,13 @@ function useAllUsers() {
   return { users, status, error };
 }
 
+/**
+ * The size of the selects of the filters: as wide as their column, touch
+ * targets, and in a font large enough that phones do not zoom on focus.
+ */
+const selectClassName =
+  "w-full min-w-0 [&>select]:h-11 [&>select]:text-base md:[&>select]:text-sm";
+
 interface TypeFilterProps {
   value: string | undefined;
   onChange: (type: string | undefined) => void;
@@ -160,23 +171,26 @@ function TypeFilter({ value, onChange }: TypeFilterProps) {
       <Label htmlFor={id}>{t("auditLog.filters.type")}</Label>
       <NativeSelect
         id={id}
+        className={selectClassName}
         value={value ?? ""}
         onChange={(event) => {
           onChange(event.target.value || undefined);
         }}
       >
-        <option value="">{t("auditLog.filters.allTypes")}</option>
+        <NativeSelectOption value="">
+          {t("auditLog.filters.allTypes")}
+        </NativeSelectOption>
         {groups.map((group) => (
-          <optgroup key={group.category} label={group.label}>
+          <NativeSelectOptGroup key={group.category} label={group.label}>
             {group.types.map(({ type, label }) => (
-              <option key={type} value={type}>
+              <NativeSelectOption key={type} value={type}>
                 {label}
-              </option>
+              </NativeSelectOption>
             ))}
-          </optgroup>
+          </NativeSelectOptGroup>
         ))}
         {value !== undefined && !known && (
-          <option value={value}>{value}</option>
+          <NativeSelectOption value={value}>{value}</NativeSelectOption>
         )}
       </NativeSelect>
     </div>
@@ -214,22 +228,25 @@ function UserFilter({
       <Label htmlFor={id}>{label}</Label>
       <NativeSelect
         id={id}
+        className={selectClassName}
         value={value === undefined ? "" : String(value)}
         onChange={(event) => {
           const { value: selected } = event.target;
           onChange(selected === "" ? undefined : Number(selected));
         }}
       >
-        <option value="">{t("auditLog.filters.allUsers")}</option>
+        <NativeSelectOption value="">
+          {t("auditLog.filters.allUsers")}
+        </NativeSelectOption>
         {users.map((user) => (
-          <option key={user.id} value={String(user.id)}>
+          <NativeSelectOption key={user.id} value={String(user.id)}>
             {user.username}
-          </option>
+          </NativeSelectOption>
         ))}
         {value !== undefined && !listed && (
-          <option value={String(value)}>
+          <NativeSelectOption value={String(value)}>
             {unlistedUserLabel(t, status, value)}
-          </option>
+          </NativeSelectOption>
         )}
       </NativeSelect>
     </div>
