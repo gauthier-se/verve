@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { http } from "msw";
 import { describe, expect, it } from "vitest";
 
@@ -47,6 +47,19 @@ async function findUserRow(username: string, name = "Users") {
     throw new Error(`no row for the user ${username}`);
   }
   return row;
+}
+
+/** The usernames of the rows of the table of users, in their order. */
+async function listedUsernames() {
+  return (await userRows()).map((row) => cellTexts(row)[0]);
+}
+
+/** Moves the focus with Tab until it reaches `target`. */
+async function tabTo(user: UserEvent, target: HTMLElement) {
+  for (let i = 0; i < 30 && document.activeElement !== target; i++) {
+    await user.tab();
+  }
+  expect(target).toHaveFocus();
 }
 
 /** `text` with each run of whitespace, no-break spaces included, as a space. */
@@ -218,6 +231,29 @@ describe("users page", () => {
       expect(
         screen.queryByRole("button", { name: "Show more users" }),
       ).not.toBeInTheDocument();
+    });
+
+    it("given more users than a page, when the admin asks for more with the keyboard, then the next page loads", async () => {
+      const user = userEvent.setup();
+      const { cursors } = fakeAdminUsers(allUsers, { pageSize: 2 });
+      await openUsersPage();
+      await findUserRow("carol");
+
+      await tabTo(
+        user,
+        screen.getByRole("button", { name: "Show more users" }),
+      );
+      await user.keyboard("{Enter}");
+
+      await waitFor(async () => {
+        expect(await listedUsernames()).toEqual([
+          "dave",
+          "carol",
+          "alice",
+          "admin",
+        ]);
+      });
+      expect(cursors).toEqual([undefined, "2"]);
     });
 
     it("given users that fit in one page, then the page offers no more", async () => {
