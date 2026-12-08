@@ -599,6 +599,29 @@ export default interface Resources {
       "settings": "Settings"
     },
     "users": {
+      "approximateStorage": "about {{size}}",
+      "columns": {
+        "activeTokens": "Active tokens",
+        "created": "Created",
+        "email": "Email",
+        "lastImports": "Last imports",
+        "lastLogin": "Last login",
+        "role": "Role",
+        "samples": "Samples",
+        "status": "Status",
+        "storage": "Storage used",
+        "username": "Username"
+      },
+      "description": "The accounts of this instance, newest first. You see their metadata, never their health data.",
+      "lastImport": "{{origin}}: {{date}}",
+      "more": "Show more users",
+      "never": "Never",
+      "noEmail": "None",
+      "statuses": {
+        "active": "Active",
+        "deleting": "Being deleted",
+        "disabled": "Disabled"
+      },
       "title": "Users"
     }
   },

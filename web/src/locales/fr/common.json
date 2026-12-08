@@ -517,6 +517,29 @@
     "settings": "Paramètres"
   },
   "users": {
+    "approximateStorage": "environ {{size}}",
+    "columns": {
+      "activeTokens": "Jetons actifs",
+      "created": "Création",
+      "email": "E-mail",
+      "lastImports": "Dernières importations",
+      "lastLogin": "Dernière connexion",
+      "role": "Rôle",
+      "samples": "Échantillons",
+      "status": "Statut",
+      "storage": "Stockage utilisé",
+      "username": "Nom d'utilisateur"
+    },
+    "description": "Les comptes de cette instance, des plus récents aux plus anciens. Vous voyez leurs métadonnées, jamais leurs données de santé.",
+    "lastImport": "{{origin}} : {{date}}",
+    "more": "Afficher plus d'utilisateurs",
+    "never": "Jamais",
+    "noEmail": "Aucun",
+    "statuses": {
+      "active": "Actif",
+      "deleting": "Suppression en cours",
+      "disabled": "Désactivé"
+    },
     "title": "Utilisateurs"
   }
 }
