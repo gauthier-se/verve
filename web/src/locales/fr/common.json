@@ -123,7 +123,8 @@
       "lastDayBeforeFirst": "Le dernier jour ne peut pas être avant le premier.",
       "loadingUsers": "Chargement des utilisateurs…",
       "subject": "Concerné",
-      "type": "Type"
+      "type": "Type",
+      "userId": "Utilisateur {{id}}"
     },
     "more": "Afficher plus d'événements",
     "noMatch": "Aucun événement ne correspond à ces filtres.",

@@ -210,7 +210,8 @@ export default interface Resources {
         "lastDayBeforeFirst": "The last day cannot be before the first day.",
         "loadingUsers": "Loading users…",
         "subject": "Subject",
-        "type": "Type"
+        "type": "Type",
+        "userId": "User {{id}}"
       },
       "more": "Show more events",
       "noMatch": "No event matches these filters.",

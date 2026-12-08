@@ -38,7 +38,11 @@ export function validateAuditSearch(
     actor: isUserId(actor) ? actor : undefined,
     subject: isUserId(subject) ? subject : undefined,
     from: first,
-    to: isDay(to) && (first === undefined || to >= first) ? to : undefined,
+    to:
+      // The day after the last is the end of the period that the app sends.
+      isDay(to) && isDay(nextDay(to)) && (first === undefined || to >= first)
+        ? to
+        : undefined,
   };
 }
 

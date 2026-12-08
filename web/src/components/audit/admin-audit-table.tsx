@@ -24,8 +24,11 @@ const columnHelper = createColumnHelper<typeof features, AuditEvent>();
 
 interface AdminAuditTableProps {
   events: AuditEvent[];
-  /** The timezone of the admin, in which the times are shown. */
-  timeZone: string | null;
+  /**
+   * The timezone of the admin, or of the browser while they have none, in
+   * which the times are shown.
+   */
+  timeZone: string;
   "aria-labelledby": string;
 }
 
@@ -48,7 +51,7 @@ export function AdminAuditTable({
       formatDate(new Date(iso), lng, {
         dateStyle: "medium",
         timeStyle: "short",
-        timeZone: timeZone ?? undefined,
+        timeZone,
       });
 
     return columnHelper.columns([

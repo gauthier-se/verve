@@ -69,7 +69,7 @@ function AuditLog() {
         ) : (
           <AdminAuditTable
             events={items}
-            timeZone={user.timezone}
+            timeZone={timeZone}
             aria-labelledby={headingId}
           />
         ))}

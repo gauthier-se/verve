@@ -1,7 +1,9 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
+import type { TFunction } from "i18next";
 import { useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { errorMessage } from "@/api/errors";
 import type { AdminUser } from "@/api/generated";
 import { listAdminUsersInfiniteOptions } from "@/api/generated/@tanstack/react-query.gen";
 import {
@@ -27,8 +29,8 @@ interface AuditFiltersProps {
  * days, then a button that clears them while any is set.
  */
 export function AuditFilters({ search, onChange }: AuditFiltersProps) {
-  const { t } = useTranslation();
-  const { users, complete } = useAllUsers();
+  const { t, i18n } = useTranslation();
+  const { users, status, error } = useAllUsers();
 
   return (
     <div
@@ -47,7 +49,7 @@ export function AuditFilters({ search, onChange }: AuditFiltersProps) {
           label={t("auditLog.filters.actor")}
           value={search.actor}
           users={users}
-          complete={complete}
+          status={status}
           onChange={(actor) => {
             onChange(withFilter(search, "actor", actor));
           }}
@@ -56,7 +58,7 @@ export function AuditFilters({ search, onChange }: AuditFiltersProps) {
           label={t("auditLog.filters.subject")}
           value={search.subject}
           users={users}
-          complete={complete}
+          status={status}
           onChange={(subject) => {
             onChange(withFilter(search, "subject", subject));
           }}
@@ -69,6 +71,11 @@ export function AuditFilters({ search, onChange }: AuditFiltersProps) {
           }}
         />
       </div>
+      {error !== null && (
+        <p role="alert" className="text-sm text-destructive">
+          {errorMessage(error, i18n)}
+        </p>
+      )}
       {hasFilters(search) && (
         <Button
           variant="outline"
@@ -85,14 +92,18 @@ export function AuditFilters({ search, onChange }: AuditFiltersProps) {
   );
 }
 
+/** Whether the users of the instance are loading, all loaded, or failed to. */
+type UsersStatus = "loading" | "complete" | "failed";
+
 /**
  * Every user of the instance, by username, loading their pages one after the
- * other: a household has few users. `complete` tells once the last page has
- * loaded.
+ * other: a household has few users. `status` tells once the last page has
+ * loaded, or once a page failed to, with its `error`.
  */
 function useAllUsers() {
   const {
     data,
+    error,
     isSuccess,
     hasNextPage,
     isFetchingNextPage,
@@ -118,7 +129,13 @@ function useAllUsers() {
       ),
     [data],
   );
-  return { users, complete: isSuccess && !hasNextPage };
+  let status: UsersStatus = "loading";
+  if (error !== null) {
+    status = "failed";
+  } else if (isSuccess && !hasNextPage) {
+    status = "complete";
+  }
+  return { users, status, error };
 }
 
 interface TypeFilterProps {
@@ -172,19 +189,20 @@ interface UserFilterProps {
   /** The users of the instance, in the order to list them. */
   users: AdminUser[];
   /** Whether `users` holds every user of the instance. */
-  complete: boolean;
+  status: UsersStatus;
   onChange: (id: number | undefined) => void;
 }
 
 /**
  * A user of the instance, by username. A user that the search params name
- * but the instance no longer has shows as deleted.
+ * but the instance no longer has shows as deleted, or by id while the users
+ * cannot be loaded.
  */
 function UserFilter({
   label,
   value,
   users,
-  complete,
+  status,
   onChange,
 }: UserFilterProps) {
   const { t } = useTranslation();
@@ -210,14 +228,24 @@ function UserFilter({
         ))}
         {value !== undefined && !listed && (
           <option value={String(value)}>
-            {complete
-              ? t("auditLog.deletedUser")
-              : t("auditLog.filters.loadingUsers")}
+            {unlistedUserLabel(t, status, value)}
           </option>
         )}
       </NativeSelect>
     </div>
   );
+}
+
+/** The name of the user `id` of the search params, whom `users` does not list. */
+function unlistedUserLabel(t: TFunction, status: UsersStatus, id: number) {
+  switch (status) {
+    case "loading":
+      return t("auditLog.filters.loadingUsers");
+    case "complete":
+      return t("auditLog.deletedUser");
+    case "failed":
+      return t("auditLog.filters.userId", { id });
+  }
 }
 
 interface PeriodFilterProps {
@@ -249,10 +277,13 @@ function PeriodFilter({ from, to, onChange }: PeriodFilterProps) {
   const fromId = useId();
   const toId = useId();
   const errorId = useId();
-  const [stored, setRejected] = useState<RejectedDay>();
+  const [rejectedDay, setRejectedDay] = useState<RejectedDay>();
+  // A rejected day shows until the period changes.
   const rejected =
-    stored !== undefined && stored.from === from && stored.to === to
-      ? stored
+    rejectedDay !== undefined &&
+    rejectedDay.from === from &&
+    rejectedDay.to === to
+      ? rejectedDay
       : undefined;
 
   const change = (field: "from" | "to", value: string) => {
@@ -263,14 +294,14 @@ function PeriodFilter({ from, to, onChange }: PeriodFilterProps) {
       next.to !== undefined &&
       next.to < next.from
     ) {
-      setRejected({ field, value, from, to });
+      setRejectedDay({ field, value, from, to });
       return;
     }
-    setRejected(undefined);
+    setRejectedDay(undefined);
     onChange(next.from, next.to);
   };
 
-  const field = (
+  const dayField = (
     name: "from" | "to",
     id: string,
     label: string,
@@ -299,14 +330,14 @@ function PeriodFilter({ from, to, onChange }: PeriodFilterProps) {
 
   return (
     <>
-      {field(
+      {dayField(
         "from",
         fromId,
         t("auditLog.filters.firstDay"),
         from,
         to === undefined ? {} : { max: to },
       )}
-      {field(
+      {dayField(
         "to",
         toId,
         t("auditLog.filters.lastDay"),
