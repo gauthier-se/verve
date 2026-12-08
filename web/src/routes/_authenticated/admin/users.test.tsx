@@ -3,7 +3,8 @@ import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { http } from "msw";
 import { describe, expect, it } from "vitest";
 
-import type { CurrentUser } from "@/api/generated";
+import type { AdminUser, CurrentUser } from "@/api/generated";
+import { getCurrentUserQueryKey } from "@/api/generated/@tanstack/react-query.gen";
 import { initI18n } from "@/i18n";
 import { rejection } from "@/test/problem";
 import { renderRoute } from "@/test/render";
@@ -16,6 +17,7 @@ import {
   dave,
   fakeAdminUsers,
   fakeInvitations,
+  fakeUserActions,
   invitationToken,
 } from "@/test/users";
 
@@ -68,12 +70,14 @@ function normalize(text: string | null) {
 }
 
 /**
- * The texts of the cells of `row`, in the order of the columns. A cell that
- * lists items, as the last imports do, gives the texts of its items.
+ * The texts of the cells of `row`, in the order of the columns, without the
+ * cell of its actions. A cell that lists items, as the last imports do, gives
+ * the texts of its items.
  */
 function cellTexts(row: HTMLElement) {
   return within(row)
     .getAllByRole("cell")
+    .filter((cell) => within(cell).queryByRole("button") === null)
     .map((cell) => {
       const items = within(cell).queryAllByRole("listitem");
       return items.length === 0
@@ -81,6 +85,39 @@ function cellTexts(row: HTMLElement) {
         : items.map((item) => normalize(item.textContent));
     });
 }
+
+/** Opens the actions menu of the row of `username`, and returns the menu. */
+async function openActions(user: UserEvent, username: string) {
+  const row = await findUserRow(username);
+  await user.click(
+    within(row).getByRole("button", { name: `Actions for ${username}` }),
+  );
+  return screen.findByRole("menu", { name: `Actions for ${username}` });
+}
+
+/** The names of the items of `menu`, in their order. */
+function itemNames(menu: HTMLElement) {
+  return within(menu)
+    .getAllByRole("menuitem")
+    .map((item) => item.textContent);
+}
+
+/** Chooses the action `name` in the menu of the row of `username`. */
+async function chooseAction(user: UserEvent, username: string, name: string) {
+  const menu = await openActions(user, username);
+  await user.click(within(menu).getByRole("menuitem", { name }));
+}
+
+/** Waits until no dialog is open. */
+async function dialogsClosed() {
+  await waitFor(() => {
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+}
+
+/** dave, as an admin. */
+const daveAdmin: AdminUser = { ...dave, role: "admin" };
 
 describe("users page", () => {
   describe("table", () => {
@@ -104,6 +141,7 @@ describe("users page", () => {
         "Storage used",
         "Active tokens",
         "Last imports",
+        "Actions",
       ]);
       expect((await userRows()).map((row) => cellTexts(row)[0])).toEqual([
         "dave",
@@ -267,6 +305,192 @@ describe("users page", () => {
     });
   });
 
+  describe("actions", () => {
+    it.each([
+      {
+        username: "dave",
+        items: [
+          "Make admin",
+          "Disable account",
+          "Create password reset link",
+          "Delete account",
+        ],
+      },
+      {
+        username: "alice",
+        items: [
+          "Make admin",
+          "Enable account",
+          "Create password reset link",
+          "Delete account",
+        ],
+      },
+      {
+        username: "admin",
+        items: [
+          "Make member",
+          "Disable account",
+          "Create password reset link",
+          "Delete account",
+        ],
+      },
+      { username: "carol", items: ["Delete account"] },
+    ])(
+      "given the row of $username, then its actions menu offers $items",
+      async ({ username, items }) => {
+        const user = userEvent.setup();
+        fakeAdminUsers();
+        await openUsersPage();
+
+        const menu = await openActions(user, username);
+
+        expect(itemNames(menu)).toEqual(items);
+      },
+    );
+
+    it.each([
+      {
+        change: "makes a member an admin",
+        users: allUsers,
+        username: "dave",
+        action: "Make admin",
+        title: "Make dave an admin?",
+        description:
+          "dave will administer Verve, without access to the health data of others. Their sessions are revoked, so they log in again.",
+        request: { action: "role", id: dave.id, body: { role: "admin" } },
+        column: 2,
+        shown: "Admin",
+      },
+      {
+        change: "makes an admin a member",
+        users: [daveAdmin, adminUser],
+        username: "dave",
+        action: "Make member",
+        title: "Make dave a member?",
+        description:
+          "dave will no longer administer Verve. Their sessions are revoked, so they log in again.",
+        request: { action: "role", id: dave.id, body: { role: "member" } },
+        column: 2,
+        shown: "Member",
+      },
+      {
+        change: "disables an account",
+        users: allUsers,
+        username: "dave",
+        action: "Disable account",
+        title: "Disable dave?",
+        description:
+          "dave can no longer log in until the account is enabled again. Their sessions are revoked and their API tokens stop working.",
+        request: {
+          action: "status",
+          id: dave.id,
+          body: { status: "disabled" },
+        },
+        column: 3,
+        shown: "Disabled",
+      },
+      {
+        change: "enables an account",
+        users: allUsers,
+        username: "alice",
+        action: "Enable account",
+        title: "Enable alice?",
+        description:
+          "alice can log in again, and their active API tokens work again.",
+        request: { action: "status", id: alice.id, body: { status: "active" } },
+        column: 3,
+        shown: "Active",
+      },
+    ])(
+      "given a user, when the admin $change and confirms, then the app sends the request and the row shows the user as the API answers it",
+      async ({
+        users,
+        username,
+        action,
+        title,
+        description,
+        request,
+        column,
+        shown,
+      }) => {
+        const user = userEvent.setup();
+        fakeAdminUsers(users);
+        const { requests } = fakeUserActions(users);
+        await openUsersPage();
+
+        await chooseAction(user, username, action);
+        const dialog = await screen.findByRole("alertdialog", { name: title });
+        expect(dialog).toHaveAccessibleDescription(description);
+        await user.click(within(dialog).getByRole("button", { name: action }));
+
+        await dialogsClosed();
+        expect(cellTexts(await findUserRow(username))[column]).toBe(shown);
+        expect(requests).toEqual([request]);
+      },
+    );
+
+    it("given a confirmation, when the admin cancels, then nothing is sent and the row stays as it was", async () => {
+      const user = userEvent.setup();
+      fakeAdminUsers();
+      const { requests } = fakeUserActions();
+      await openUsersPage();
+
+      await chooseAction(user, "dave", "Disable account");
+      const dialog = await screen.findByRole("alertdialog", {
+        name: "Disable dave?",
+      });
+      await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+      await dialogsClosed();
+      expect(cellTexts(await findUserRow("dave"))[3]).toBe("Active");
+      expect(requests).toEqual([]);
+    });
+
+    it.each([
+      {
+        action: "Make member",
+        title: "Make yourself a member?",
+        description:
+          "You will no longer administer Verve. Your sessions are revoked, so you log in again.",
+        request: { action: "role", id: admin.id, body: { role: "member" } },
+      },
+      {
+        action: "Disable account",
+        title: "Disable your account?",
+        description:
+          "You can no longer log in until another admin enables your account. Your sessions are revoked and your API tokens stop working.",
+        request: {
+          action: "status",
+          id: admin.id,
+          body: { status: "disabled" },
+        },
+      },
+    ])(
+      "given the row of the admin, when they choose $action and it succeeds, then the app goes to the login page, since the change revoked their sessions",
+      async ({ action, title, description, request }) => {
+        const user = userEvent.setup();
+        const users = [daveAdmin, adminUser];
+        fakeAdminUsers(users);
+        const { requests } = fakeUserActions(users);
+        const { queryClient, router } = await openUsersPage();
+
+        await chooseAction(user, "admin", action);
+        const dialog = await screen.findByRole("alertdialog", { name: title });
+        expect(dialog).toHaveAccessibleDescription(description);
+        await user.click(within(dialog).getByRole("button", { name: action }));
+
+        expect(
+          await screen.findByRole("heading", { level: 1, name: "Log in" }),
+        ).toBeInTheDocument();
+        expect(router.state.location.pathname).toBe("/login");
+        expect(
+          queryClient.getQueryData(getCurrentUserQueryKey()),
+        ).toBeUndefined();
+        expect(requests).toEqual([request]);
+      },
+    );
+  });
+
   describe("translation", () => {
     const languages = [
       {
@@ -283,6 +507,7 @@ describe("users page", () => {
           "Storage used",
           "Active tokens",
           "Last imports",
+          "Actions",
         ],
         rows: {
           alice: [
@@ -377,6 +602,7 @@ describe("users page", () => {
           "Stockage utilisé",
           "Jetons actifs",
           "Dernières importations",
+          "Actions",
         ],
         rows: {
           alice: [
