@@ -79,18 +79,24 @@ async function tabTo(user: UserEvent, target: HTMLElement) {
   expect(target).toHaveFocus();
 }
 
-/** Everything that the caches of the app hold, queries and mutations. */
-function cacheContents(queryClient: QueryClient) {
-  return JSON.stringify({
-    queries: queryClient
+/** Everything that the query cache of the app holds. */
+function queryCacheContents(queryClient: QueryClient) {
+  return JSON.stringify(
+    queryClient
       .getQueryCache()
       .getAll()
       .map((query) => query.state),
-    mutations: queryClient
+  );
+}
+
+/** Everything that the mutation cache of the app holds. */
+function mutationCacheContents(queryClient: QueryClient) {
+  return JSON.stringify(
+    queryClient
       .getMutationCache()
       .getAll()
       .map((mutation) => mutation.state),
-  });
+  );
 }
 
 /** Everything that the storages of the browser hold. */
@@ -333,7 +339,8 @@ describe("invite dialog", () => {
         const user = userEvent.setup();
         fakeInvitations();
         const { dialog, queryClient } = await inviteErin(user);
-        expect(cacheContents(queryClient)).not.toContain(invitationToken);
+        expect(queryCacheContents(queryClient)).not.toContain(invitationToken);
+        expect(storageContents()).not.toContain(invitationToken);
 
         await close(user, dialog);
 
@@ -341,8 +348,11 @@ describe("invite dialog", () => {
           expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
         });
         await waitFor(() => {
-          expect(cacheContents(queryClient)).not.toContain(invitationToken);
+          expect(mutationCacheContents(queryClient)).not.toContain(
+            invitationToken,
+          );
         });
+        expect(queryCacheContents(queryClient)).not.toContain(invitationToken);
         expect(storageContents()).not.toContain(invitationToken);
         expect(JSON.stringify(window.history.state)).not.toContain(
           invitationToken,

@@ -531,6 +531,26 @@
       "username": "Nom d'utilisateur"
     },
     "description": "Les comptes de cette instance, des plus récents aux plus anciens. Vous voyez leurs métadonnées, jamais leurs données de santé.",
+    "invite": {
+      "adminDescription": "Gère ses propres données et administre Verve, sans accès aux données de santé des autres.",
+      "cancel": "Annuler",
+      "description": "Verve crée un lien avec lequel la personne choisit son propre mot de passe. C'est vous qui lui envoyez le lien.",
+      "email": "E-mail (facultatif)",
+      "memberDescription": "Gère ses propres données.",
+      "open": "Inviter un utilisateur",
+      "role": "Rôle",
+      "submit": "Créer l'invitation",
+      "title": "Inviter un utilisateur",
+      "username": "Nom d'utilisateur",
+      "usernameRequired": "Saisissez un nom d'utilisateur."
+    },
+    "invited": {
+      "copy": "Copier le lien",
+      "description": "Envoyez ce lien à {{username}}. Il ne fonctionne qu'une fois et expire au bout de 72 heures. Verve ne l'affiche qu'une fois.",
+      "done": "Terminé",
+      "link": "Lien d'invitation",
+      "title": "Invitation créée"
+    },
     "lastImport": "{{origin}} : {{date}}",
     "more": "Afficher plus d'utilisateurs",
     "never": "Jamais",

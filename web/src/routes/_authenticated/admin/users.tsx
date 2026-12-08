@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import { errorMessage } from "@/api/errors";
 import { listAdminUsersInfiniteOptions } from "@/api/generated/@tanstack/react-query.gen";
+import { InviteUserDialog } from "@/components/admin/invite-user-dialog";
 import { UsersTable } from "@/components/admin/users-table";
 import { Button } from "@/components/ui/button";
 
@@ -14,7 +15,7 @@ export const Route = createFileRoute("/_authenticated/admin/users")({
 
 /**
  * The users of the instance, newest first, in a table whose next pages load
- * on demand.
+ * on demand, and the dialog that invites one.
  */
 function Users() {
   const { t, i18n } = useTranslation();
@@ -30,11 +31,14 @@ function Users() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <h1 id={headingId} className="font-heading text-2xl font-semibold">
-          {t("users.title")}
-        </h1>
-        <p className="text-muted-foreground">{t("users.description")}</p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-col gap-2">
+          <h1 id={headingId} className="font-heading text-2xl font-semibold">
+            {t("users.title")}
+          </h1>
+          <p className="text-muted-foreground">{t("users.description")}</p>
+        </div>
+        <InviteUserDialog />
       </div>
       {users.isError && (
         <p role="alert" className="text-sm text-destructive">

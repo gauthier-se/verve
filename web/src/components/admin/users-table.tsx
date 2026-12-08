@@ -216,7 +216,5 @@ function sortedIngestions(ingestions: AdminUser["lastIngestions"]) {
     const index = (origins as string[]).indexOf(origin);
     return index === -1 ? origins.length : index;
   };
-  return Object.entries(ingestions).sort(
-    ([a], [b]) => rank(a) - rank(b),
-  );
+  return Object.entries(ingestions).sort(([a], [b]) => rank(a) - rank(b));
 }

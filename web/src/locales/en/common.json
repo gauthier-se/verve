@@ -525,6 +525,26 @@
       "username": "Username"
     },
     "description": "The accounts of this instance, newest first. You see their metadata, never their health data.",
+    "invite": {
+      "adminDescription": "Manages their own data and administers Verve, without access to the health data of others.",
+      "cancel": "Cancel",
+      "description": "Verve creates a link with which they choose their own password. You send them the link.",
+      "email": "Email (optional)",
+      "memberDescription": "Manages their own data.",
+      "open": "Invite user",
+      "role": "Role",
+      "submit": "Create invitation",
+      "title": "Invite a user",
+      "username": "Username",
+      "usernameRequired": "Enter a username."
+    },
+    "invited": {
+      "copy": "Copy link",
+      "description": "Send this link to {{username}}. It works once and expires after 72 hours. Verve shows it only once.",
+      "done": "Done",
+      "link": "Invitation link",
+      "title": "Invitation created"
+    },
     "lastImport": "{{origin}}: {{date}}",
     "more": "Show more users",
     "never": "Never",

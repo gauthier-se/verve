@@ -12,20 +12,32 @@ interface TextFieldProps extends Omit<
   "id" | "name" | "value" | "onChange" | "onBlur"
 > {
   label: string;
+  /**
+   * An error from outside the validators of the field, such as the one that
+   * the API answered about its value. It shows whether the field is touched
+   * or not, unless the field has an error of its own.
+   */
+  error?: string | undefined;
 }
 
 /**
  * A labelled input bound to the field of its `form.AppField`. Once the field
- * is touched, its first error describes the input, which is marked invalid.
- * Validators return the translated text of their errors.
+ * is touched, its first error describes the input, which is marked invalid,
+ * as `error` does. Validators return the translated text of their errors.
  */
-function TextField({ label, className, ...props }: TextFieldProps) {
+function TextField({
+  label,
+  error: externalError,
+  className,
+  ...props
+}: TextFieldProps) {
   const field = useFieldContext<string>();
   const id = useId();
   const errorId = `${id}-error`;
-  const error = field.state.meta.isTouched
+  const ownError = field.state.meta.isTouched
     ? field.state.meta.errors.find((e): e is string => typeof e === "string")
     : undefined;
+  const error = ownError ?? externalError;
 
   return (
     <div className="flex flex-col gap-2">
