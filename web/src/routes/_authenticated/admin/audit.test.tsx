@@ -19,7 +19,7 @@ import {
 import { rejection } from "@/test/problem";
 import { renderRoute } from "@/test/render";
 import { admin, fakeAuth, server } from "@/test/server";
-import { fakeAdminUsers } from "@/test/users";
+import { allUsers, fakeAdminUsers } from "@/test/users";
 
 /** The title of the page in English. */
 const title = "Audit log";
@@ -32,12 +32,69 @@ async function openAuditPage({
   account = admin,
   path = "/admin/audit",
   heading = title,
-}: { account?: CurrentUser; path?: string; heading?: string } = {}) {
+  usersPageSize,
+}: {
+  account?: CurrentUser;
+  path?: string;
+  heading?: string;
+  /** The number of users of a page of GET /api/v1/admin/users. */
+  usersPageSize?: number;
+} = {}) {
   server.use(...fakeAuth({ user: account, signedIn: true }));
-  fakeAdminUsers();
+  const { cursors: userCursors } = fakeAdminUsers(allUsers, {
+    ...(usersPageSize !== undefined && { pageSize: usersPageSize }),
+  });
   const rendered = renderRoute(path);
   await screen.findByRole("heading", { level: 1, name: heading });
-  return rendered;
+  return { ...rendered, userCursors };
+}
+
+/** The filters of the page, by their English labels. */
+function filters() {
+  return {
+    type: screen.getByRole("combobox", { name: "Type" }),
+    actor: screen.getByRole("combobox", { name: "Actor" }),
+    subject: screen.getByRole("combobox", { name: "Subject" }),
+    firstDay: screen.getByLabelText("First day"),
+    lastDay: screen.getByLabelText("Last day"),
+  };
+}
+
+/** The texts of the options of `select`, in their order. */
+function optionTexts(select: HTMLElement) {
+  return within(select)
+    .getAllByRole("option")
+    .map((option) => option.textContent);
+}
+
+/** The text of the option that `select` shows. */
+function selectedText(select: HTMLElement) {
+  return within(select)
+    .getAllByRole<HTMLOptionElement>("option")
+    .find((option) => option.selected)?.textContent;
+}
+
+/**
+ * The groups of options of `select`, each as its label followed by the
+ * texts of its options.
+ */
+function optionGroups(select: HTMLElement) {
+  return Array.from(select.querySelectorAll("optgroup")).map((group) => [
+    group.label,
+    ...Array.from(group.querySelectorAll("option")).map(
+      (option) => option.textContent,
+    ),
+  ]);
+}
+
+/** Waits until the last request of the events has the query `query`. */
+async function lastQueryIs(
+  queries: Record<string, string>[],
+  query: Record<string, string>,
+) {
+  await waitFor(() => {
+    expect(queries.at(-1)).toEqual(query);
+  });
 }
 
 /** `text` with each run of whitespace, no-break spaces included, as a space. */
@@ -291,6 +348,360 @@ describe("audit log page", () => {
       expect(
         screen.queryByRole("button", { name: "Show more events" }),
       ).not.toBeInTheDocument();
+    });
+  });
+
+  describe("type filter", () => {
+    it("given the type filter, then it lists every type, translated and grouped by category, after a choice of every type", async () => {
+      fakeAdminAudit(aliceEvents);
+      await openAuditPage();
+
+      const { type } = filters();
+      expect(optionTexts(type)[0]).toBe("All types");
+      expect(selectedText(type)).toBe("All types");
+      expect(optionGroups(type)).toEqual([
+        [
+          "Authentication",
+          "Login",
+          "Failed login",
+          "Logout",
+          "Password changed",
+          "Password reset with a link",
+          "Session revoked",
+        ],
+        [
+          "Account",
+          "Account created",
+          "User invited",
+          "Account disabled",
+          "Account enabled",
+          "Role changed",
+          "Password reset",
+          "Password reset link created",
+          "Account deletion requested",
+          "Account deleted",
+        ],
+        [
+          "API token",
+          "API token created",
+          "API token revoked",
+          "API token rejected",
+        ],
+        [
+          "Import",
+          "Import started",
+          "Import completed",
+          "Import failed",
+          "Import cancelled",
+        ],
+        ["Data", "Data deleted"],
+        ["Block rule", "Block rule created", "Block rule removed"],
+        ["Backup", "Backup created", "Backup downloaded", "Backup restored"],
+      ]);
+    });
+
+    it("given the type filter, when the admin picks a type, then the app sends it as type and lists the events that the API answers", async () => {
+      const user = userEvent.setup();
+      const { queries } = fakeAdminAudit(aliceEvents);
+      await openAuditPage();
+      await eventRows();
+
+      await user.selectOptions(filters().type, "Failed login");
+
+      await lastQueryIs(queries, { type: "auth.login_failed" });
+      await waitFor(async () => {
+        expect((await eventRows()).map((row) => cellTexts(row)[1])).toEqual([
+          "Failed login",
+        ]);
+      });
+    });
+
+    it("given a type that the web app does not know in the search params, then the filter shows it as is and the app sends it", async () => {
+      const { queries } = fakeAdminAudit(aliceEvents);
+      await openAuditPage({ path: "/admin/audit?type=auth.passkey_added" });
+
+      expect(selectedText(filters().type)).toBe("auth.passkey_added");
+      await lastQueryIs(queries, { type: "auth.passkey_added" });
+    });
+  });
+
+  describe("user filters", () => {
+    it.each(["Actor", "Subject"])(
+      "given the %s filter, then it lists the users of the instance by username, after a choice of every user",
+      async (name) => {
+        fakeAdminAudit(aliceEvents);
+        await openAuditPage();
+
+        const select = screen.getByRole("combobox", { name });
+        await waitFor(() => {
+          expect(optionTexts(select)).toEqual([
+            "All users",
+            "admin",
+            "alice",
+            "carol",
+            "dave",
+          ]);
+        });
+        expect(selectedText(select)).toBe("All users");
+      },
+    );
+
+    it("given more users than a page, then the user filters load every page of them", async () => {
+      fakeAdminAudit(aliceEvents);
+      const { userCursors } = await openAuditPage({ usersPageSize: 2 });
+
+      await waitFor(() => {
+        expect(optionTexts(filters().subject)).toEqual([
+          "All users",
+          "admin",
+          "alice",
+          "carol",
+          "dave",
+        ]);
+      });
+      expect(userCursors).toEqual([undefined, "2"]);
+    });
+
+    it.each([
+      { name: "Actor", param: "actor" },
+      { name: "Subject", param: "subject" },
+    ])(
+      "given the $name filter, when the admin picks a user, then the app sends their id as $param",
+      async ({ name, param }) => {
+        const user = userEvent.setup();
+        const { queries } = fakeAdminAudit(aliceEvents);
+        await openAuditPage();
+        const select = screen.getByRole("combobox", { name });
+        await within(select).findByRole("option", { name: "alice" });
+
+        await user.selectOptions(select, "alice");
+
+        await lastQueryIs(queries, { [param]: "2" });
+      },
+    );
+
+    it("given a user filter on a user deleted since then in the search params, then the filter names a deleted user and the app sends their id", async () => {
+      const { queries } = fakeAdminAudit(aliceEvents);
+      await openAuditPage({ path: "/admin/audit?actor=7" });
+
+      await waitFor(() => {
+        expect(selectedText(filters().actor)).toBe("Deleted user");
+      });
+      expect(queries).toEqual([{ actor: "7" }]);
+    });
+  });
+
+  describe("period filter", () => {
+    it("given the period filter, when the admin picks a first and a last day, then the app sends from at the start of the first day and to at the start of the day after the last, in the timezone of the admin", async () => {
+      const user = userEvent.setup();
+      const { queries } = fakeAdminAudit(aliceEvents);
+      await openAuditPage();
+      await eventRows();
+
+      // Paris changes from UTC+2 to UTC+1 on October 25.
+      await user.type(filters().firstDay, "2026-10-20");
+      await lastQueryIs(queries, { from: "2026-10-19T22:00:00Z" });
+      await user.type(filters().lastDay, "2026-10-31");
+
+      await lastQueryIs(queries, {
+        from: "2026-10-19T22:00:00Z",
+        to: "2026-10-31T23:00:00Z",
+      });
+    });
+
+    it.each([
+      {
+        zone: "America/New_York",
+        days: "?from=2026-11-01&to=2026-11-07",
+        query: { from: "2026-11-01T04:00:00Z", to: "2026-11-08T05:00:00Z" },
+      },
+      {
+        // Santiago skips from midnight to 1 AM on September 6.
+        zone: "America/Santiago",
+        days: "?from=2026-09-06&to=2026-09-06",
+        query: { from: "2026-09-06T04:00:00Z", to: "2026-09-07T03:00:00Z" },
+      },
+    ])(
+      "given an admin in $zone, then the days of the period start in their timezone, not in the one of the browser",
+      async ({ zone, days, query }) => {
+        const { queries } = fakeAdminAudit(aliceEvents);
+        await openAuditPage({
+          account: { ...admin, timezone: zone },
+          path: `/admin/audit${days}`,
+        });
+
+        await lastQueryIs(queries, query);
+      },
+    );
+
+    it("given a first day, then a last day before it cannot be picked: the last day starts at the first, and a day before it is not sent", async () => {
+      const user = userEvent.setup();
+      const { queries } = fakeAdminAudit(aliceEvents);
+      const { router } = await openAuditPage({
+        path: "/admin/audit?from=2026-11-07",
+      });
+      const { lastDay } = filters();
+      expect(lastDay).toHaveAttribute("min", "2026-11-07");
+
+      await user.type(lastDay, "2026-11-01");
+
+      expect(lastDay).toHaveAccessibleDescription(
+        "The last day cannot be before the first day.",
+      );
+      expect(lastDay).toHaveAttribute("aria-invalid", "true");
+      expect(router.state.location.search).toEqual({ from: "2026-11-07" });
+      expect(queries.every((query) => query.to === undefined)).toBe(true);
+    });
+
+    it("given a last day, then a first day after it cannot be picked: the first day ends at the last, and a day after it is not sent", async () => {
+      const user = userEvent.setup();
+      const { queries } = fakeAdminAudit(aliceEvents);
+      const { router } = await openAuditPage({
+        path: "/admin/audit?to=2026-11-01",
+      });
+      const { firstDay } = filters();
+      expect(firstDay).toHaveAttribute("max", "2026-11-01");
+
+      await user.type(firstDay, "2026-11-07");
+
+      expect(firstDay).toHaveAccessibleDescription(
+        "The first day cannot be after the last day.",
+      );
+      expect(router.state.location.search).toEqual({ to: "2026-11-01" });
+      expect(queries.every((query) => query.from === undefined)).toBe(true);
+    });
+
+    it("given a last day before the first in the search params, then the app leaves the last day out", async () => {
+      const { queries } = fakeAdminAudit(aliceEvents);
+      await openAuditPage({
+        path: "/admin/audit?from=2026-11-07&to=2026-11-01",
+      });
+
+      expect(filters().lastDay).toHaveValue("");
+      expect(queries).toEqual([{ from: "2026-11-06T23:00:00Z" }]);
+    });
+  });
+
+  describe("search params", () => {
+    const allFilters =
+      "/admin/audit?type=auth.login_failed&actor=1&subject=2&from=2026-11-01&to=2026-11-07";
+
+    it("given filters in the search params, as after a reload or from a shared link, then the filters show them and the app sends them", async () => {
+      const { queries } = fakeAdminAudit(aliceEvents);
+      await openAuditPage({ path: allFilters });
+
+      const { type, actor, subject, firstDay, lastDay } = filters();
+      expect(selectedText(type)).toBe("Failed login");
+      await waitFor(() => {
+        expect(selectedText(actor)).toBe("admin");
+      });
+      expect(selectedText(subject)).toBe("alice");
+      expect(firstDay).toHaveValue("2026-11-01");
+      expect(lastDay).toHaveValue("2026-11-07");
+      expect(queries).toEqual([
+        {
+          type: "auth.login_failed",
+          actor: "1",
+          subject: "2",
+          from: "2026-10-31T23:00:00Z",
+          to: "2026-11-07T23:00:00Z",
+        },
+      ]);
+    });
+
+    it("given the filters, when the admin picks them, then they go into the typed search params of the page", async () => {
+      const user = userEvent.setup();
+      fakeAdminAudit(aliceEvents);
+      const { router } = await openAuditPage();
+      const { type, actor, subject, firstDay, lastDay } = filters();
+      await within(actor).findByRole("option", { name: "admin" });
+
+      await user.selectOptions(type, "Failed login");
+      await user.selectOptions(actor, "admin");
+      await user.selectOptions(subject, "alice");
+      await user.type(firstDay, "2026-11-01");
+      await user.type(lastDay, "2026-11-07");
+
+      await waitFor(() => {
+        expect(router.state.location.search).toEqual({
+          type: "auth.login_failed",
+          actor: 1,
+          subject: 2,
+          from: "2026-11-01",
+          to: "2026-11-07",
+        });
+      });
+    });
+
+    it("given filters, when the admin clears them, then the search params lose them and the page lists every event again", async () => {
+      const user = userEvent.setup();
+      const { queries } = fakeAdminAudit(aliceEvents);
+      const { router } = await openAuditPage({
+        path: "/admin/audit?subject=2&type=user.enabled",
+      });
+      expect((await eventRows()).map((row) => cellTexts(row)[1])).toEqual([
+        "Account enabled",
+      ]);
+
+      await user.click(screen.getByRole("button", { name: "Clear filters" }));
+
+      await waitFor(async () => {
+        expect(await eventRows()).toHaveLength(6);
+      });
+      expect(router.state.location.search).toEqual({});
+      expect(queries.at(-1)).toEqual({});
+      const { type, actor, subject, firstDay, lastDay } = filters();
+      expect(selectedText(type)).toBe("All types");
+      expect(selectedText(actor)).toBe("All users");
+      expect(selectedText(subject)).toBe("All users");
+      expect(firstDay).toHaveValue("");
+      expect(lastDay).toHaveValue("");
+      expect(
+        screen.queryByRole("button", { name: "Clear filters" }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("given a filter, when the admin picks every type again, then the search params lose it", async () => {
+      const user = userEvent.setup();
+      const { queries } = fakeAdminAudit(aliceEvents);
+      const { router } = await openAuditPage({
+        path: "/admin/audit?type=user.enabled",
+      });
+
+      await user.selectOptions(filters().type, "All types");
+
+      await lastQueryIs(queries, {});
+      expect(router.state.location.search).toEqual({});
+    });
+
+    it("given no filter, then the page offers no clearing", async () => {
+      fakeAdminAudit(aliceEvents);
+      await openAuditPage();
+
+      await eventRows();
+      expect(
+        screen.queryByRole("button", { name: "Clear filters" }),
+      ).not.toBeInTheDocument();
+    });
+  });
+
+  describe("no events", () => {
+    it("given filters that match nothing, then the page says so instead of the table", async () => {
+      fakeAdminAudit(aliceEvents);
+      await openAuditPage({ path: "/admin/audit?type=backup.restored" });
+
+      expect(
+        await screen.findByText("No event matches these filters."),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    });
+
+    it("given an instance without events, then the page says so", async () => {
+      fakeAdminAudit([]);
+      await openAuditPage();
+
+      expect(await screen.findByText("No event yet.")).toBeInTheDocument();
+      expect(screen.queryByRole("table")).not.toBeInTheDocument();
     });
   });
 });
