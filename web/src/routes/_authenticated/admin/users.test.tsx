@@ -1,3 +1,4 @@
+import type { QueryClient } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { http } from "msw";
@@ -19,6 +20,7 @@ import {
   fakeInvitations,
   fakeUserActions,
   invitationToken,
+  resetToken,
 } from "@/test/users";
 
 /**
@@ -114,6 +116,52 @@ async function dialogsClosed() {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
+}
+
+/** Everything that the query cache of the app holds. */
+function queryCacheContents(queryClient: QueryClient) {
+  return JSON.stringify(
+    queryClient
+      .getQueryCache()
+      .getAll()
+      .map((query) => query.state),
+  );
+}
+
+/** Everything that the mutation cache of the app holds. */
+function mutationCacheContents(queryClient: QueryClient) {
+  return JSON.stringify(
+    queryClient
+      .getMutationCache()
+      .getAll()
+      .map((mutation) => mutation.state),
+  );
+}
+
+/** Everything that the storages of the browser hold. */
+function storageContents() {
+  const entries = (storage: Storage) =>
+    Array.from({ length: storage.length }, (_, index) => {
+      const key = storage.key(index) ?? "";
+      return [key, storage.getItem(key)];
+    });
+  return JSON.stringify({
+    local: entries(localStorage),
+    session: entries(sessionStorage),
+  });
+}
+
+/**
+ * Creates a password reset link for alice from the users page, and returns
+ * the dialog that shows it.
+ */
+async function createResetLink(user: UserEvent) {
+  await chooseAction(user, "alice", "Create password reset link");
+  const dialog = await screen.findByRole("dialog", {
+    name: "Create a password reset link for alice?",
+  });
+  await user.click(within(dialog).getByRole("button", { name: "Create link" }));
+  return screen.findByRole("dialog", { name: "Password reset link created" });
 }
 
 /** dave, as an admin. */
@@ -487,6 +535,105 @@ describe("users page", () => {
           queryClient.getQueryData(getCurrentUserQueryKey()),
         ).toBeUndefined();
         expect(requests).toEqual([request]);
+      },
+    );
+  });
+
+  describe("password reset link", () => {
+    it("given a user, when the admin asks for a reset link, then a dialog says what the link does before creating it", async () => {
+      const user = userEvent.setup();
+      fakeAdminUsers();
+      const { requests } = fakeUserActions();
+      await openUsersPage();
+
+      await chooseAction(user, "alice", "Create password reset link");
+
+      const dialog = await screen.findByRole("dialog", {
+        name: "Create a password reset link for alice?",
+      });
+      expect(dialog).toHaveAccessibleDescription(
+        "alice chooses a new password with the link. It replaces the earlier reset links of alice, which stop working.",
+      );
+      expect(requests).toEqual([]);
+    });
+
+    it("given a reset link whose link is a path, when the admin creates it, then the dialog shows it once with the origin of the page in front, says that it expires after 24 hours and replaces the earlier links of the user, and copies it", async () => {
+      const user = userEvent.setup();
+      fakeAdminUsers();
+      const { requests } = fakeUserActions();
+      await openUsersPage();
+
+      const dialog = await createResetLink(user);
+
+      const link = `${window.location.origin}/reset-password#${resetToken}`;
+      expect(dialog).toHaveAccessibleDescription(
+        "Send this link to alice. It works once, expires after 24 hours and replaces the earlier reset links of alice. Verve shows it only once.",
+      );
+      expect(
+        within(dialog).getByRole("textbox", { name: "Password reset link" }),
+      ).toHaveValue(link);
+      await user.click(
+        within(dialog).getByRole("button", { name: "Copy link" }),
+      );
+      expect(await navigator.clipboard.readText()).toBe(link);
+      expect(
+        await within(dialog).findByText("Copied to the clipboard."),
+      ).toBeInTheDocument();
+      expect(requests).toEqual([{ action: "reset", id: alice.id }]);
+    });
+
+    it("given a server with VERVE_PUBLIC_URL, when the admin creates a reset link, then the dialog shows the link as the API gives it", async () => {
+      const user = userEvent.setup();
+      fakeAdminUsers();
+      fakeUserActions(allUsers, { publicUrl: "https://verve.example.com" });
+      await openUsersPage();
+
+      const dialog = await createResetLink(user);
+
+      expect(
+        within(dialog).getByRole("textbox", { name: "Password reset link" }),
+      ).toHaveValue(`https://verve.example.com/reset-password#${resetToken}`);
+    });
+
+    it.each([
+      {
+        name: "chooses Done",
+        close: (user: UserEvent, dialog: HTMLElement) =>
+          user.click(within(dialog).getByRole("button", { name: "Done" })),
+      },
+      {
+        name: "presses Escape",
+        close: (user: UserEvent) => user.keyboard("{Escape}"),
+      },
+    ])(
+      "given the dialog with a reset link, when the admin $name, then the link leaves memory: it is in no cache and no storage, and the action asks again before creating another link",
+      async ({ close }) => {
+        const user = userEvent.setup();
+        fakeAdminUsers();
+        fakeUserActions();
+        const { queryClient } = await openUsersPage();
+        const dialog = await createResetLink(user);
+        expect(queryCacheContents(queryClient)).not.toContain(resetToken);
+        expect(storageContents()).not.toContain(resetToken);
+
+        await close(user, dialog);
+
+        await dialogsClosed();
+        await waitFor(() => {
+          expect(mutationCacheContents(queryClient)).not.toContain(resetToken);
+        });
+        expect(queryCacheContents(queryClient)).not.toContain(resetToken);
+        expect(storageContents()).not.toContain(resetToken);
+        expect(JSON.stringify(window.history.state)).not.toContain(resetToken);
+        await chooseAction(user, "alice", "Create password reset link");
+        expect(
+          await screen.findByRole("dialog", {
+            name: "Create a password reset link for alice?",
+          }),
+        ).toBeInTheDocument();
+        expect(
+          screen.queryByDisplayValue(new RegExp(resetToken)),
+        ).not.toBeInTheDocument();
       },
     );
   });
