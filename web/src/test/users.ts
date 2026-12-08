@@ -1,11 +1,24 @@
 import { http, HttpResponse } from "msw";
 
-import type { AdminUser } from "@/api/generated";
+import type {
+  AdminUser,
+  CreateInvitationInputBody,
+  Invitation,
+} from "@/api/generated";
 import { problemResponse } from "@/test/problem";
 import { admin, member, server } from "@/test/server";
 
 /** The path of the users of the instance, for admins. */
 export const adminUsersPath = "/api/v1/admin/users";
+
+/** The path of the invitations, for admins. */
+export const invitationsPath = "/api/v1/admin/invitations";
+
+/** The synthetic token of the links that `fakeInvitations` answers. */
+export const invitationToken = "Xk3vT9qLm2Rw7Yp4Hn8Bc1Zs6Df0Gj5Ka3Ue9Wo2Qi7";
+
+/** How long an invitation stays valid, in milliseconds. */
+const invitationValidity = 72 * 60 * 60 * 1000;
 
 /**
  * dave, a member created at the command line late on November 12 in UTC,
@@ -119,4 +132,90 @@ export function fakeAdminUsers(
   );
 
   return { cursors };
+}
+
+interface FakeInvitationsOptions {
+  /**
+   * The VERVE_PUBLIC_URL of the server, which the link starts with. Without
+   * one, the link is a path.
+   */
+  publicUrl?: string;
+}
+
+/** The case-insensitive form of a username or an email. */
+function fold(text: string) {
+  return text.toLowerCase();
+}
+
+/**
+ * Fakes POST /api/v1/admin/invitations for an instance with `users`. A
+ * username of 0 or more than 64 characters, or with an @ or whitespace,
+ * answers 422 username_invalid, and an email without an @ 422
+ * email_invalid. A username or email that a user has, ignoring case, answers
+ * 409 username_taken or email_taken. Any other invitation answers 201 with
+ * its link, `<publicUrl>/invite#<invitationToken>`, as the server does.
+ * Returns the bodies of the invitations it receives.
+ */
+export function fakeInvitations(
+  users: AdminUser[] = allUsers,
+  { publicUrl = "" }: FakeInvitationsOptions = {},
+) {
+  const created: CreateInvitationInputBody[] = [];
+
+  server.use(
+    http.post<never, CreateInvitationInputBody>(
+      invitationsPath,
+      async ({ request }) => {
+        const body = await request.json();
+        created.push(body);
+        const { username, email, role } = body;
+        const length = Array.from(username).length;
+        if (length === 0 || length > 64 || /[@\s]/u.test(username)) {
+          return problemResponse({
+            title: "Unprocessable Entity",
+            status: 422,
+            code: "username_invalid",
+          });
+        }
+        if (email !== undefined && !email.includes("@")) {
+          return problemResponse({
+            title: "Unprocessable Entity",
+            status: 422,
+            code: "email_invalid",
+          });
+        }
+        if (users.some((user) => fold(user.username) === fold(username))) {
+          return problemResponse({
+            title: "Conflict",
+            status: 409,
+            code: "username_taken",
+          });
+        }
+        if (
+          email !== undefined &&
+          users.some(
+            (user) =>
+              user.email !== undefined && fold(user.email) === fold(email),
+          )
+        ) {
+          return problemResponse({
+            title: "Conflict",
+            status: 409,
+            code: "email_taken",
+          });
+        }
+        const invitation: Invitation = {
+          id: created.length,
+          username,
+          ...(email !== undefined && { email }),
+          role,
+          expiresAt: new Date(Date.now() + invitationValidity).toISOString(),
+          link: `${publicUrl}/invite#${invitationToken}`,
+        };
+        return HttpResponse.json(invitation, { status: 201 });
+      },
+    ),
+  );
+
+  return { created };
 }
