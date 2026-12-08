@@ -511,8 +511,43 @@
     "settings": "Settings"
   },
   "users": {
+    "actions": {
+      "cancel": "Cancel",
+      "delete": {
+        "action": "Delete account"
+      },
+      "demote": {
+        "action": "Make member",
+        "description": "{{username}} will no longer administer Verve. Their sessions are revoked, so they log in again.",
+        "selfDescription": "You will no longer administer Verve. Your sessions are revoked, so you log in again.",
+        "selfTitle": "Make yourself a member?",
+        "title": "Make {{username}} a member?"
+      },
+      "disable": {
+        "action": "Disable account",
+        "description": "{{username}} can no longer log in until the account is enabled again. Their sessions are revoked and their API tokens stop working.",
+        "selfDescription": "You can no longer log in until another admin enables your account. Your sessions are revoked and your API tokens stop working.",
+        "selfTitle": "Disable your account?",
+        "title": "Disable {{username}}?"
+      },
+      "enable": {
+        "action": "Enable account",
+        "description": "{{username}} can log in again, and their active API tokens work again.",
+        "title": "Enable {{username}}?"
+      },
+      "label": "Actions for {{username}}",
+      "promote": {
+        "action": "Make admin",
+        "description": "{{username}} will administer Verve, without access to the health data of others. Their sessions are revoked, so they log in again.",
+        "title": "Make {{username}} an admin?"
+      },
+      "reset": {
+        "action": "Create password reset link"
+      }
+    },
     "approximateStorage": "about {{size}}",
     "columns": {
+      "actions": "Actions",
       "activeTokens": "Active tokens",
       "created": "Created",
       "email": "Email",

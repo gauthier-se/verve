@@ -15,7 +15,8 @@ export const Route = createFileRoute("/_authenticated/admin/users")({
 
 /**
  * The users of the instance, newest first, in a table whose next pages load
- * on demand, and the dialog that invites one.
+ * on demand, with the actions on their accounts, and the dialog that invites
+ * one.
  */
 function Users() {
   const { t, i18n } = useTranslation();
@@ -49,6 +50,7 @@ function Users() {
         <UsersTable
           users={items}
           timeZone={user.timezone}
+          currentUserId={user.id}
           aria-labelledby={headingId}
         />
       )}

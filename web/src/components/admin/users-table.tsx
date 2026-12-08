@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next";
 
 import type { AdminUser } from "@/api/generated";
 import { roleLabel } from "@/components/account/labels";
+import { UserActions } from "@/components/admin/user-actions";
 import { isOrigin, originLabel, origins } from "@/components/imports/labels";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -28,6 +29,8 @@ interface UsersTableProps {
   users: AdminUser[];
   /** The timezone of the admin, in which the dates are shown. */
   timeZone: string | null;
+  /** The id of the admin of the session, whose own row says so to actions. */
+  currentUserId: number;
   "aria-labelledby": string;
 }
 
@@ -35,11 +38,13 @@ interface UsersTableProps {
  * The users of the instance, in the order given, with their metadata only:
  * username, email, role, status, creation date, last login, number of
  * samples, approximate storage, active tokens and the last import of each
- * origin. The table scrolls on its own when it is wider than the page.
+ * origin, then the menu of the actions on their account. The table scrolls on
+ * its own when it is wider than the page.
  */
 export function UsersTable({
   users,
   timeZone,
+  currentUserId,
   "aria-labelledby": labelledBy,
 }: UsersTableProps) {
   const { t, i18n } = useTranslation();
@@ -130,8 +135,18 @@ export function UsersTable({
           );
         },
       }),
+      columnHelper.display({
+        id: "actions",
+        header: () => t("users.columns.actions"),
+        cell: ({ row }) => (
+          <UserActions
+            user={row.original}
+            self={row.original.id === currentUserId}
+          />
+        ),
+      }),
     ]);
-  }, [t, lng, timeZone]);
+  }, [t, lng, timeZone, currentUserId]);
 
   const table = useTable({
     features,

@@ -517,8 +517,43 @@
     "settings": "Paramètres"
   },
   "users": {
+    "actions": {
+      "cancel": "Annuler",
+      "delete": {
+        "action": "Supprimer le compte"
+      },
+      "demote": {
+        "action": "Rendre membre",
+        "description": "{{username}} n'administrera plus Verve. Ses sessions sont révoquées : il faudra se reconnecter.",
+        "selfDescription": "Vous n'administrerez plus Verve. Vos sessions sont révoquées : vous devrez vous reconnecter.",
+        "selfTitle": "Devenir membre ?",
+        "title": "Rendre {{username}} membre ?"
+      },
+      "disable": {
+        "action": "Désactiver le compte",
+        "description": "{{username}} ne peut plus se connecter tant que le compte n'est pas réactivé. Ses sessions sont révoquées et ses jetons d'API cessent de fonctionner.",
+        "selfDescription": "Vous ne pouvez plus vous connecter tant qu'un autre administrateur ne réactive pas votre compte. Vos sessions sont révoquées et vos jetons d'API cessent de fonctionner.",
+        "selfTitle": "Désactiver votre compte ?",
+        "title": "Désactiver {{username}} ?"
+      },
+      "enable": {
+        "action": "Réactiver le compte",
+        "description": "{{username}} peut de nouveau se connecter, et ses jetons d'API actifs fonctionnent de nouveau.",
+        "title": "Réactiver {{username}} ?"
+      },
+      "label": "Actions pour {{username}}",
+      "promote": {
+        "action": "Rendre administrateur",
+        "description": "{{username}} administrera Verve, sans accès aux données de santé des autres. Ses sessions sont révoquées : il faudra se reconnecter.",
+        "title": "Rendre {{username}} administrateur ?"
+      },
+      "reset": {
+        "action": "Créer un lien de réinitialisation du mot de passe"
+      }
+    },
     "approximateStorage": "environ {{size}}",
     "columns": {
+      "actions": "Actions",
       "activeTokens": "Jetons actifs",
       "created": "Création",
       "email": "E-mail",
