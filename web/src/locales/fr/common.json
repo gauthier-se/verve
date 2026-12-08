@@ -97,6 +97,38 @@
     }
   },
   "auditLog": {
+    "aggregated_one": "{{count}} fois, la dernière le {{date}}",
+    "aggregated_many": "{{count}} fois, la dernière le {{date}}",
+    "aggregated_other": "{{count}} fois, la dernière le {{date}}",
+    "columns": {
+      "actor": "Auteur",
+      "clientIp": "IP du client",
+      "occurrences": "Occurrences",
+      "subject": "Concerné",
+      "time": "Date",
+      "type": "Type"
+    },
+    "deletedUser": "Utilisateur supprimé",
+    "description": "Tous les événements de sécurité et de gestion des données de l'instance, des plus récents aux plus anciens : qui a fait quoi, à qui, et d'où.",
+    "empty": "Aucun événement pour l'instant.",
+    "filters": {
+      "actor": "Auteur",
+      "allTypes": "Tous les types",
+      "allUsers": "Tous les utilisateurs",
+      "clear": "Effacer les filtres",
+      "firstDay": "Premier jour",
+      "firstDayAfterLast": "Le premier jour ne peut pas être après le dernier.",
+      "label": "Filtres",
+      "lastDay": "Dernier jour",
+      "lastDayBeforeFirst": "Le dernier jour ne peut pas être avant le premier.",
+      "loadingUsers": "Chargement des utilisateurs…",
+      "subject": "Concerné",
+      "type": "Type",
+      "userId": "Utilisateur {{id}}"
+    },
+    "more": "Afficher plus d'événements",
+    "noMatch": "Aucun événement ne correspond à ces filtres.",
+    "system": "Système",
     "title": "Journal d'audit"
   },
   "backups": {

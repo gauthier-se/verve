@@ -132,6 +132,19 @@ export const unknownTypeEvent = event(
   { actor: aliceInEvents },
 );
 
+/** A scheduled backup, recorded by the system, about no user. */
+export const scheduledBackup = event(
+  8,
+  "backup.created",
+  "2026-11-04T02:00:00Z",
+  {
+    payload: {
+      reason: "scheduled",
+      file: "verve-0.4.0-20261104T020000Z-scheduled.tar.zst",
+    },
+  },
+);
+
 /** The events of alice, newest first, as the server lists them. */
 export const aliceEvents = [
   aliceLogin,
@@ -181,4 +194,66 @@ export function fakeAccountAudit(
   );
 
   return { cursors };
+}
+
+/** The path of every audit event of the instance, for admins. */
+export const adminAuditPath = "/api/v1/admin/audit";
+
+/** The filters of GET /api/v1/admin/audit, which the fake applies. */
+function matchesFilters(event: AuditEvent, query: URLSearchParams) {
+  const type = query.get("type");
+  const actor = query.get("actor");
+  const subject = query.get("subject");
+  const from = query.get("from");
+  const to = query.get("to");
+  return (
+    (type === null || event.type === type) &&
+    (actor === null || String(event.actor?.id) === actor) &&
+    (subject === null || String(event.subject?.id) === subject) &&
+    (from === null || Date.parse(event.lastAt) >= Date.parse(from)) &&
+    (to === null || Date.parse(event.occurredAt) < Date.parse(to))
+  );
+}
+
+interface FakeAdminAuditOptions {
+  /** The number of events of a page. */
+  pageSize?: number;
+}
+
+/**
+ * Fakes GET /api/v1/admin/audit with `events`, newest first, as the server
+ * lists them. It keeps the events that match the filters of the request, as
+ * the server does, and pages through them by `pageSize`, with the index of
+ * the next one as its cursor, answering 422 to another cursor. Returns the
+ * query of each request it receives, as an object of its parameters.
+ */
+export function fakeAdminAudit(
+  events: AuditEvent[],
+  { pageSize = 50 }: FakeAdminAuditOptions = {},
+) {
+  const queries: Record<string, string>[] = [];
+
+  server.use(
+    http.get(adminAuditPath, ({ request }) => {
+      const query = new URL(request.url).searchParams;
+      queries.push(Object.fromEntries(query));
+      const cursor = query.get("cursor");
+      if (cursor !== null && !/^\d+$/.test(cursor)) {
+        return problemResponse({
+          title: "Unprocessable Entity",
+          status: 422,
+          code: "validation_failed",
+        });
+      }
+      const matching = events.filter((event) => matchesFilters(event, query));
+      const start = Number(cursor ?? 0);
+      const next = start + pageSize;
+      return HttpResponse.json({
+        items: matching.slice(start, next),
+        ...(next < matching.length && { nextCursor: String(next) }),
+      });
+    }),
+  );
+
+  return { queries };
 }

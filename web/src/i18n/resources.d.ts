@@ -185,6 +185,37 @@ export default interface Resources {
       }
     },
     "auditLog": {
+      "aggregated_one": "{{count}} time, last on {{date}}",
+      "aggregated_other": "{{count}} times, last on {{date}}",
+      "columns": {
+        "actor": "Actor",
+        "clientIp": "Client IP",
+        "occurrences": "Occurrences",
+        "subject": "Subject",
+        "time": "Time",
+        "type": "Type"
+      },
+      "deletedUser": "Deleted user",
+      "description": "Every security and data management event of the instance, newest first: who did what, to whom, and from where.",
+      "empty": "No event yet.",
+      "filters": {
+        "actor": "Actor",
+        "allTypes": "All types",
+        "allUsers": "All users",
+        "clear": "Clear filters",
+        "firstDay": "First day",
+        "firstDayAfterLast": "The first day cannot be after the last day.",
+        "label": "Filters",
+        "lastDay": "Last day",
+        "lastDayBeforeFirst": "The last day cannot be before the first day.",
+        "loadingUsers": "Loading users…",
+        "subject": "Subject",
+        "type": "Type",
+        "userId": "User {{id}}"
+      },
+      "more": "Show more events",
+      "noMatch": "No event matches these filters.",
+      "system": "System",
       "title": "Audit log"
     },
     "backups": {
