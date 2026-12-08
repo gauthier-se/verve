@@ -7,8 +7,8 @@ import type { TFunction } from "i18next";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { AdminUser, ImportSummary } from "@/api/generated";
-import { originLabel } from "@/components/imports/labels";
+import type { AdminUser } from "@/api/generated";
+import { isOrigin, originLabel, origins } from "@/components/imports/labels";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -22,11 +22,6 @@ import { formatBytes, formatDate, formatNumber } from "@/i18n/format";
 
 const features = tableFeatures({});
 const columnHelper = createColumnHelper<typeof features, AdminUser>();
-
-type Origin = ImportSummary["origin"];
-
-/** The origins of the imports, in the order in which a user lists them. */
-const origins: Origin[] = ["xml", "hae", "native", "cli"];
 
 interface UsersTableProps {
   users: AdminUser[];
@@ -201,10 +196,6 @@ function statusLabel(t: TFunction, status: AdminUser["status"]) {
     case "deleting":
       return t("users.statuses.deleting");
   }
-}
-
-function isOrigin(origin: string): origin is Origin {
-  return (origins as string[]).includes(origin);
 }
 
 /**

@@ -43,6 +43,13 @@ const fieldCodes = {
 
 type FieldName = keyof typeof fieldCodes;
 
+/** The field of the dialog that an error of the API is about, if any. */
+function fieldOf(error: unknown): FieldName | undefined {
+  return (Object.keys(fieldCodes) as FieldName[]).find((name) =>
+    fieldCodes[name].some((code) => hasProblemCode(error, code)),
+  );
+}
+
 /**
  * The button that opens the invitation of a user, and its dialog. The dialog
  * asks for a username, an optional email and a role, then shows the link of
@@ -97,22 +104,15 @@ function InviteUser({ onDone }: { onDone: () => void }) {
     return <CreatedInvitation invitation={create.data} onDone={onDone} />;
   }
 
+  const errorField = fieldOf(create.error);
   /**
    * The message of the API about the field `name`, while the field still
    * holds the value that the API answered about.
    */
-  const apiError = (name: FieldName, value: string) => {
-    const sent = create.variables?.body[name];
-    const concerned = fieldCodes[name].some((code) =>
-      hasProblemCode(create.error, code),
-    );
-    return concerned && sent === value.trim()
+  const apiError = (name: FieldName, value: string) =>
+    errorField === name && create.variables?.body[name] === value.trim()
       ? errorMessage(create.error, i18n)
       : undefined;
-  };
-  const isFieldError = Object.values(fieldCodes).some((codes) =>
-    codes.some((code) => hasProblemCode(create.error, code)),
-  );
 
   const roleChoices: { role: Role; label: string; description: string }[] = [
     {
@@ -140,7 +140,7 @@ function InviteUser({ onDone }: { onDone: () => void }) {
         <DialogTitle>{t("users.invite.title")}</DialogTitle>
         <DialogDescription>{t("users.invite.description")}</DialogDescription>
       </DialogHeader>
-      {create.isError && !isFieldError && (
+      {create.isError && errorField === undefined && (
         <p role="alert" className="text-sm text-destructive">
           {errorMessage(create.error, i18n)}
         </p>

@@ -20,6 +20,19 @@ export const counterNames = [
   "notFound",
 ] as const satisfies readonly (keyof ImportCounters)[];
 
+/** The origins of the imports, in the order in which they are listed. */
+export const origins: ImportSummary["origin"][] = [
+  "xml",
+  "hae",
+  "native",
+  "cli",
+];
+
+/** Whether `origin`, as a newer server may name one, is known here. */
+export function isOrigin(origin: string): origin is ImportSummary["origin"] {
+  return (origins as string[]).includes(origin);
+}
+
 /** The name of where the data of an import comes from. */
 export function originLabel(t: TFunction, origin: ImportSummary["origin"]) {
   switch (origin) {
