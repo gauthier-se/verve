@@ -499,6 +499,24 @@ describe("audit log page", () => {
       await lastQueryIs(queries, { actor: "7" });
       expect(queries).toHaveLength(1);
     });
+
+    it("given the users cannot be loaded, then the filters say so, and a user of the search params shows by id", async () => {
+      const { queries } = fakeAdminAudit(aliceEvents);
+      server.use(
+        http.get(adminUsersPath, () =>
+          rejection({ status: 403, code: "forbidden" }),
+        ),
+      );
+      server.use(...fakeAuth({ user: admin, signedIn: true }));
+      renderRoute("/admin/audit?actor=7");
+
+      const region = await screen.findByRole("search", { name: "Filters" });
+      expect(await within(region).findByRole("alert")).toHaveTextContent(
+        "You do not have permission to do this.",
+      );
+      expect(selectedText(filters().actor)).toBe("User 7");
+      await lastQueryIs(queries, { actor: "7" });
+    });
   });
 
   describe("period filter", () => {
@@ -585,6 +603,17 @@ describe("audit log page", () => {
       const { queries } = fakeAdminAudit(aliceEvents);
       await openAuditPage({
         path: "/admin/audit?from=2026-11-07&to=2026-11-01",
+      });
+
+      expect(filters().lastDay).toHaveValue("");
+      await lastQueryIs(queries, { from: "2026-11-06T23:00:00Z" });
+      expect(queries).toHaveLength(1);
+    });
+
+    it("given the last day of the year 9999 in the search params, whose next day has no date to send, then the app leaves the last day out", async () => {
+      const { queries } = fakeAdminAudit(aliceEvents);
+      await openAuditPage({
+        path: "/admin/audit?from=2026-11-07&to=9999-12-31",
       });
 
       expect(filters().lastDay).toHaveValue("");
