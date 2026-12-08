@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import type { AdminUser } from "@/api/generated";
 import {
   ChangeUser,
-  changeAction,
+  changeLabel,
   type ChangeKind,
 } from "@/components/admin/change-user";
 import { CreateResetLink } from "@/components/admin/create-reset-link";
@@ -27,7 +27,7 @@ type ActionDialog = ChangeKind | "reset" | "delete";
 interface UserActionsProps {
   user: AdminUser;
   /** Whether `user` is the admin of the session. */
-  self: boolean;
+  current: boolean;
 }
 
 /**
@@ -36,7 +36,7 @@ interface UserActionsProps {
  * account being deleted offers only the deletion, which queues its job
  * again. Closing a dialog gives the focus back to the button of the menu.
  */
-export function UserActions({ user, self }: UserActionsProps) {
+export function UserActions({ user, current }: UserActionsProps) {
   const { t } = useTranslation();
   const [dialog, setDialog] = useState<ActionDialog | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -58,7 +58,7 @@ export function UserActions({ user, self }: UserActionsProps) {
   const changeDialog = (kind: ChangeKind) => (
     <AlertDialog open={dialog === kind} onOpenChange={closeOnDismiss}>
       <AlertDialogContent onCloseAutoFocus={focusTrigger}>
-        <ChangeUser user={user} kind={kind} self={self} onDone={close} />
+        <ChangeUser user={user} kind={kind} current={current} onDone={close} />
       </AlertDialogContent>
     </AlertDialog>
   );
@@ -86,7 +86,7 @@ export function UserActions({ user, self }: UserActionsProps) {
                   setDialog("role");
                 }}
               >
-                {changeAction(t, "role", user)}
+                {changeLabel(t, "role", user)}
               </DropdownMenuItem>
               <DropdownMenuItem
                 className="min-h-11"
@@ -94,7 +94,7 @@ export function UserActions({ user, self }: UserActionsProps) {
                   setDialog("status");
                 }}
               >
-                {changeAction(t, "status", user)}
+                {changeLabel(t, "status", user)}
               </DropdownMenuItem>
               <DropdownMenuItem
                 className="min-h-11"
@@ -130,7 +130,7 @@ export function UserActions({ user, self }: UserActionsProps) {
       </Dialog>
       <AlertDialog open={dialog === "delete"} onOpenChange={closeOnDismiss}>
         <AlertDialogContent onCloseAutoFocus={focusTrigger}>
-          <DeleteUser user={user} self={self} onDone={close} />
+          <DeleteUser user={user} current={current} onDone={close} />
         </AlertDialogContent>
       </AlertDialog>
     </>

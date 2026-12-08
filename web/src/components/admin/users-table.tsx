@@ -141,7 +141,7 @@ export function UsersTable({
         cell: ({ row }) => (
           <UserActions
             user={row.original}
-            self={row.original.id === currentUserId}
+            current={row.original.id === currentUserId}
           />
         ),
       }),

@@ -20,7 +20,7 @@ import { leaveSession } from "@/lib/session";
 interface DeleteUserProps {
   user: AdminUser;
   /** Whether `user` is the admin of the session. */
-  self: boolean;
+  current: boolean;
   /** Closes the confirmation, once the deletion is accepted. */
   onDone: () => void;
 }
@@ -35,14 +35,14 @@ interface DeleteUserProps {
  * says that the account is being deleted, as the account page does. Until
  * then, the confirmation stays open, with the error of a deletion that failed.
  */
-export function DeleteUser({ user, self, onDone }: DeleteUserProps) {
+export function DeleteUser({ user, current, onDone }: DeleteUserProps) {
   const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
   const router = useRouter();
   const remove = useMutation({
     ...deleteUserMutation(),
     onSuccess: async (deleted) => {
-      if (self) {
+      if (current) {
         await leaveSession(router, { accountDeleted: true });
         return;
       }
@@ -77,12 +77,12 @@ export function DeleteUser({ user, self, onDone }: DeleteUserProps) {
     >
       <AlertDialogHeader>
         <AlertDialogTitle className="break-words">
-          {self
+          {current
             ? t("users.actions.delete.selfTitle")
             : t("users.actions.delete.title", values)}
         </AlertDialogTitle>
         <AlertDialogDescription>
-          {self
+          {current
             ? t("users.actions.delete.selfDescription")
             : t("users.actions.delete.description", values)}
         </AlertDialogDescription>

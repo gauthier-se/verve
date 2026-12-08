@@ -6,7 +6,7 @@ import { errorMessage, hasProblemCode } from "@/api/errors";
 import type { CreateInvitationInputBody, Invitation } from "@/api/generated";
 import { createInvitationMutation } from "@/api/generated/@tanstack/react-query.gen";
 import { roleLabel } from "@/components/account/labels";
-import { CopyField } from "@/components/copy-field";
+import { CreatedLink } from "@/components/admin/created-link";
 import { useAppForm } from "@/components/form/app-form";
 import { Choice } from "@/components/form/choice";
 import { Button } from "@/components/ui/button";
@@ -227,33 +227,21 @@ interface CreatedInvitationProps {
   onDone: () => void;
 }
 
-/**
- * The link of the invitation just created, shown once. A link given as a
- * path, when the server has no public URL, gets the origin of the page.
- */
+/** The link of the invitation just created, shown once. */
 function CreatedInvitation({ invitation, onDone }: CreatedInvitationProps) {
   const { t } = useTranslation();
-  const link = new URL(invitation.link, window.location.origin).href;
 
   return (
-    <div className="grid gap-4">
-      <DialogHeader>
-        <DialogTitle>{t("users.invited.title")}</DialogTitle>
-        <DialogDescription>
-          {t("users.invited.description", { username: invitation.username })}
-        </DialogDescription>
-      </DialogHeader>
-      <CopyField
-        label={t("users.invited.link")}
-        value={link}
-        copyLabel={t("users.invited.copy")}
-        autoFocus
-      />
-      <DialogFooter>
-        <Button size="lg" className="min-h-11" onClick={onDone}>
-          {t("users.invited.done")}
-        </Button>
-      </DialogFooter>
-    </div>
+    <CreatedLink
+      title={t("users.invited.title")}
+      description={t("users.invited.description", {
+        username: invitation.username,
+      })}
+      link={invitation.link}
+      label={t("users.invited.link")}
+      copyLabel={t("users.invited.copy")}
+      doneLabel={t("users.invited.done")}
+      onDone={onDone}
+    />
   );
 }

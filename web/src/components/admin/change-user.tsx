@@ -5,7 +5,12 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { errorMessage } from "@/api/errors";
-import { type AdminUser, setUserRole, setUserStatus } from "@/api/generated";
+import {
+  type AdminUser,
+  setUserRole,
+  setUserStatus,
+  type SetUserStatusInputBody,
+} from "@/api/generated";
 import { replaceListedUser } from "@/components/admin/listed-users";
 import {
   AlertDialogCancel,
@@ -23,7 +28,7 @@ export type ChangeKind = "role" | "status";
 /** The change of an account that its confirmation asks for. */
 type Change =
   | { kind: "role"; role: AdminUser["role"] }
-  | { kind: "status"; status: "active" | "disabled" };
+  | { kind: "status"; status: SetUserStatusInputBody["status"] };
 
 /**
  * The change of `kind` that the menu of `user` offers: the other role, or
@@ -35,8 +40,13 @@ function changeOf(kind: ChangeKind, user: AdminUser): Change {
     : { kind, status: user.status === "active" ? "disabled" : "active" };
 }
 
+/** Whether `change` disables the account, which locks its user out. */
+function disables(change: Change) {
+  return change.kind === "status" && change.status === "disabled";
+}
+
 /** The name of the change of `kind` that the menu of `user` offers. */
-export function changeAction(t: TFunction, kind: ChangeKind, user: AdminUser) {
+export function changeLabel(t: TFunction, kind: ChangeKind, user: AdminUser) {
   return changeTexts(t, changeOf(kind, user), user.username, false).action;
 }
 
@@ -44,7 +54,7 @@ interface ChangeUserProps {
   user: AdminUser;
   kind: ChangeKind;
   /** Whether `user` is the admin of the session. */
-  self: boolean;
+  current: boolean;
   /** Closes the confirmation, once the change succeeded. */
   onDone: () => void;
 }
@@ -59,7 +69,7 @@ interface ChangeUserProps {
  * Until then, the confirmation stays open, with the error of a change that
  * failed.
  */
-export function ChangeUser({ user, kind, self, onDone }: ChangeUserProps) {
+export function ChangeUser({ user, kind, current, onDone }: ChangeUserProps) {
   const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
   const router = useRouter();
@@ -82,7 +92,7 @@ export function ChangeUser({ user, kind, self, onDone }: ChangeUserProps) {
       return data;
     },
     onSuccess: async (changed) => {
-      if (self) {
+      if (current) {
         await leaveSession(router);
         return;
       }
@@ -90,7 +100,7 @@ export function ChangeUser({ user, kind, self, onDone }: ChangeUserProps) {
       onDone();
     },
   });
-  const texts = changeTexts(t, change, user.username, self);
+  const texts = changeTexts(t, change, user.username, current);
 
   return (
     <>
@@ -110,7 +120,7 @@ export function ChangeUser({ user, kind, self, onDone }: ChangeUserProps) {
           {t("users.actions.cancel")}
         </AlertDialogCancel>
         <Button
-          variant={change.kind === "status" ? "destructive" : "default"}
+          variant={disables(change) ? "destructive" : "default"}
           size="lg"
           className="min-h-11"
           disabled={mutation.isPending}
@@ -127,14 +137,14 @@ export function ChangeUser({ user, kind, self, onDone }: ChangeUserProps) {
 
 /**
  * The name of `change`, and the title and description of its confirmation,
- * for the account of `username`, or of the admin of the session when `self`.
- * An admin cannot promote or enable their own account.
+ * for the account of `username`, or of the admin of the session when
+ * `current`. An admin cannot promote or enable their own account.
  */
 function changeTexts(
   t: TFunction,
   change: Change,
   username: string,
-  self: boolean,
+  current: boolean,
 ) {
   const values = { username };
   if (change.kind === "role" && change.role === "admin") {
@@ -147,21 +157,21 @@ function changeTexts(
   if (change.kind === "role") {
     return {
       action: t("users.actions.demote.action"),
-      title: self
+      title: current
         ? t("users.actions.demote.selfTitle")
         : t("users.actions.demote.title", values),
-      description: self
+      description: current
         ? t("users.actions.demote.selfDescription")
         : t("users.actions.demote.description", values),
     };
   }
-  if (change.status === "disabled") {
+  if (disables(change)) {
     return {
       action: t("users.actions.disable.action"),
-      title: self
+      title: current
         ? t("users.actions.disable.selfTitle")
         : t("users.actions.disable.title", values),
-      description: self
+      description: current
         ? t("users.actions.disable.selfDescription")
         : t("users.actions.disable.description", values),
     };

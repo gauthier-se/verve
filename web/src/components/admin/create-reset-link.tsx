@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { errorMessage } from "@/api/errors";
 import type { AdminUser } from "@/api/generated";
 import { createPasswordResetLinkMutation } from "@/api/generated/@tanstack/react-query.gen";
-import { CopyField } from "@/components/copy-field";
+import { CreatedLink } from "@/components/admin/created-link";
 import { Button } from "@/components/ui/button";
 import {
   DialogClose,
@@ -93,32 +93,19 @@ interface CreatedResetLinkProps {
   onDone: () => void;
 }
 
-/**
- * The reset link just created, shown once. A link given as a path, when the
- * server has no public URL, gets the origin of the page.
- */
+/** The reset link just created, shown once. */
 function CreatedResetLink({ username, link, onDone }: CreatedResetLinkProps) {
   const { t } = useTranslation();
 
   return (
-    <div className="grid gap-4">
-      <DialogHeader>
-        <DialogTitle>{t("users.actions.resetCreated.title")}</DialogTitle>
-        <DialogDescription>
-          {t("users.actions.resetCreated.description", { username })}
-        </DialogDescription>
-      </DialogHeader>
-      <CopyField
-        label={t("users.actions.resetCreated.link")}
-        value={new URL(link, window.location.origin).href}
-        copyLabel={t("users.actions.resetCreated.copy")}
-        autoFocus
-      />
-      <DialogFooter>
-        <Button size="lg" className="min-h-11" onClick={onDone}>
-          {t("users.actions.resetCreated.done")}
-        </Button>
-      </DialogFooter>
-    </div>
+    <CreatedLink
+      title={t("users.actions.resetCreated.title")}
+      description={t("users.actions.resetCreated.description", { username })}
+      link={link}
+      label={t("users.actions.resetCreated.link")}
+      copyLabel={t("users.actions.resetCreated.copy")}
+      doneLabel={t("users.actions.resetCreated.done")}
+      onDone={onDone}
+    />
   );
 }
