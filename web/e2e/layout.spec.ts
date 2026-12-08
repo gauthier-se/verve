@@ -496,6 +496,89 @@ test("given a phone screen and users, when the users page loads, then the page f
   await expectTouchTarget(created.getByRole("button", { name: "Done" }));
 });
 
+test("given a phone screen and audit events, when the audit log loads with filters, then the page fits without horizontal scroll, the table scrolls on its own and the filters are touch targets", async ({
+  page,
+}) => {
+  await fakeAdminSession(page);
+  // A long username checks that a cell or an option of a filter cannot push
+  // the page wider.
+  const username = "a-user-with-a-username-longer-than-a-phone-screen";
+  const user = { id: 2, username, deleted: false };
+  await page.route(
+    (url) => url.pathname === "/api/v1/admin/users",
+    (route) =>
+      route.fulfill({
+        json: {
+          items: [
+            {
+              id: 2,
+              username,
+              email: "member@example.com",
+              role: "member",
+              status: "active",
+              createdAt: "2026-10-01T09:00:00Z",
+              activeTokens: 0,
+              samples: 0,
+              storageBytes: 0,
+              lastIngestions: {},
+            },
+          ],
+        },
+      }),
+  );
+  await page.route(
+    (url) => url.pathname === "/api/v1/admin/audit",
+    (route) =>
+      route.fulfill({
+        json: {
+          items: [
+            {
+              id: 2,
+              type: "auth.login_failed",
+              occurredAt: "2026-11-06T07:00:00Z",
+              lastAt: "2026-11-06T07:09:30Z",
+              count: 22,
+              subject: user,
+              clientIp: "2001:db8:85a3::8a2e:370:7334",
+              payload: { attempted: username },
+            },
+            {
+              id: 1,
+              type: "user.disabled",
+              occurredAt: "2026-11-05T17:00:00Z",
+              lastAt: "2026-11-05T17:00:00Z",
+              count: 1,
+              actor: { id: 1, username: "admin", deleted: false },
+              subject: user,
+              clientIp: "192.0.2.20",
+              payload: {},
+            },
+          ],
+        },
+      }),
+  );
+
+  await page.goto("/admin/audit?subject=2&from=2026-11-01&to=2026-11-07");
+  const table = page.getByRole("table", { name: "Audit log" });
+  await expect(table.getByText("Failed login")).toBeVisible();
+  const filters = page.getByRole("search", { name: "Filters" });
+  await expect(filters.getByRole("combobox", { name: "Subject" })).toHaveValue(
+    "2",
+  );
+
+  await expectNoHorizontalScroll(page);
+  await expectScrollsOnItsOwn(table);
+  for (const name of ["Type", "Actor", "Subject"]) {
+    await expectTouchTarget(filters.getByRole("combobox", { name }));
+  }
+  for (const label of ["First day", "Last day"]) {
+    await expectTouchTarget(filters.getByLabel(label, { exact: true }));
+  }
+  await expectTouchTarget(
+    filters.getByRole("button", { name: "Clear filters" }),
+  );
+});
+
 test.describe("wide screen", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
