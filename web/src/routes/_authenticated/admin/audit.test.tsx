@@ -649,6 +649,7 @@ describe("audit log page", () => {
         expect(await eventRows()).toHaveLength(6);
       });
       expect(router.state.location.search).toEqual({});
+      expect(router.state.location.href).toBe("/admin/audit");
       expect(queries.at(-1)).toEqual({});
       const { type, actor, subject, firstDay, lastDay } = filters();
       expect(selectedText(type)).toBe("All types");

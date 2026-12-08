@@ -187,3 +187,27 @@ export function describeAuditEventType(
     unknownSender: unknownSenderTypes.has(type),
   };
 }
+
+/** A category of audit events, with the types of it that the web app knows. */
+export interface AuditEventTypeGroup {
+  category: AuditCategory;
+  /** The name of the category. */
+  label: string;
+  types: { type: AuditEventType; label: string }[];
+}
+
+/**
+ * The event types that the web app knows, named with `t` and grouped by
+ * category, in the order of `auditCategories`, then of `auditEventTypes`.
+ */
+export function groupAuditEventTypes(t: TFunction): AuditEventTypeGroup[] {
+  const categories = categoryLabels(t);
+  const types = typeLabels(t);
+  return auditCategories.map((category) => ({
+    category,
+    label: categories[category],
+    types: auditEventTypes
+      .filter((type) => type.startsWith(`${category}.`))
+      .map((type) => ({ type, label: types[type] })),
+  }));
+}

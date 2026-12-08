@@ -185,20 +185,36 @@ export default interface Resources {
       }
     },
     "auditLog": {
-      "aggregated_one": "auditLog.aggregated",
-      "aggregated_other": "auditLog.aggregated",
+      "aggregated_one": "{{count}} time, last on {{date}}",
+      "aggregated_other": "{{count}} times, last on {{date}}",
       "columns": {
-        "actor": "auditLog.columns.actor",
-        "clientIp": "auditLog.columns.clientIp",
-        "occurrences": "auditLog.columns.occurrences",
-        "subject": "auditLog.columns.subject",
-        "time": "auditLog.columns.time",
-        "type": "auditLog.columns.type"
+        "actor": "Actor",
+        "clientIp": "Client IP",
+        "occurrences": "Occurrences",
+        "subject": "Subject",
+        "time": "Time",
+        "type": "Type"
       },
-      "deletedUser": "auditLog.deletedUser",
-      "description": "auditLog.description",
-      "more": "auditLog.more",
-      "system": "auditLog.system",
+      "deletedUser": "Deleted user",
+      "description": "Every security and data management event of the instance, newest first: who did what, to whom, and from where.",
+      "empty": "auditLog.empty",
+      "filters": {
+        "actor": "auditLog.filters.actor",
+        "allTypes": "auditLog.filters.allTypes",
+        "allUsers": "auditLog.filters.allUsers",
+        "clear": "auditLog.filters.clear",
+        "firstDay": "auditLog.filters.firstDay",
+        "firstDayAfterLast": "auditLog.filters.firstDayAfterLast",
+        "label": "auditLog.filters.label",
+        "lastDay": "auditLog.filters.lastDay",
+        "lastDayBeforeFirst": "auditLog.filters.lastDayBeforeFirst",
+        "loadingUsers": "auditLog.filters.loadingUsers",
+        "subject": "auditLog.filters.subject",
+        "type": "auditLog.filters.type"
+      },
+      "more": "Show more events",
+      "noMatch": "auditLog.noMatch",
+      "system": "System",
       "title": "Audit log"
     },
     "backups": {

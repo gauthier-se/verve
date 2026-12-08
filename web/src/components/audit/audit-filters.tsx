@@ -1,0 +1,328 @@
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { useEffect, useId, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import type { AdminUser } from "@/api/generated";
+import { listAdminUsersInfiniteOptions } from "@/api/generated/@tanstack/react-query.gen";
+import {
+  type AuditSearch,
+  hasFilters,
+  withFilter,
+} from "@/components/audit/audit-search";
+import { groupAuditEventTypes } from "@/components/audit/event-types";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
+
+interface AuditFiltersProps {
+  /** The filters of the search params of the page. */
+  search: AuditSearch;
+  /** Called with the filters once the admin changes one, or clears them. */
+  onChange: (search: AuditSearch) => void;
+}
+
+/**
+ * The filters of the audit log: a type, an actor, a subject and a period of
+ * days, then a button that clears them while any is set.
+ */
+export function AuditFilters({ search, onChange }: AuditFiltersProps) {
+  const { t } = useTranslation();
+  const { users, complete } = useAllUsers();
+
+  return (
+    <div
+      role="search"
+      aria-label={t("auditLog.filters.label")}
+      className="flex flex-col gap-4"
+    >
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <TypeFilter
+          value={search.type}
+          onChange={(type) => {
+            onChange(withFilter(search, "type", type));
+          }}
+        />
+        <UserFilter
+          label={t("auditLog.filters.actor")}
+          value={search.actor}
+          users={users}
+          complete={complete}
+          onChange={(actor) => {
+            onChange(withFilter(search, "actor", actor));
+          }}
+        />
+        <UserFilter
+          label={t("auditLog.filters.subject")}
+          value={search.subject}
+          users={users}
+          complete={complete}
+          onChange={(subject) => {
+            onChange(withFilter(search, "subject", subject));
+          }}
+        />
+        <PeriodFilter
+          from={search.from}
+          to={search.to}
+          onChange={(from, to) => {
+            onChange(withFilter(withFilter(search, "from", from), "to", to));
+          }}
+        />
+      </div>
+      {hasFilters(search) && (
+        <Button
+          variant="outline"
+          size="lg"
+          className="min-h-11 self-start"
+          onClick={() => {
+            onChange({});
+          }}
+        >
+          {t("auditLog.filters.clear")}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Every user of the instance, by username, loading their pages one after the
+ * other: a household has few users. `complete` tells once the last page has
+ * loaded.
+ */
+function useAllUsers() {
+  const {
+    data,
+    isSuccess,
+    hasNextPage,
+    isFetchingNextPage,
+    isFetchNextPageError,
+    fetchNextPage,
+  } = useInfiniteQuery({
+    ...listAdminUsersInfiniteOptions(),
+    // The first page, without a cursor.
+    initialPageParam: {},
+    getNextPageParam: (page) => page.nextCursor,
+  });
+
+  useEffect(() => {
+    if (hasNextPage && !isFetchingNextPage && !isFetchNextPageError) {
+      void fetchNextPage();
+    }
+  }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage]);
+
+  const users = useMemo(
+    () =>
+      (data?.pages.flatMap((page) => page.items) ?? []).sort((a, b) =>
+        a.username.localeCompare(b.username),
+      ),
+    [data],
+  );
+  return { users, complete: isSuccess && !hasNextPage };
+}
+
+interface TypeFilterProps {
+  value: string | undefined;
+  onChange: (type: string | undefined) => void;
+}
+
+/**
+ * The type of the events, among the known types grouped by category, or a
+ * type of a newer server, as is, that the search params hold.
+ */
+function TypeFilter({ value, onChange }: TypeFilterProps) {
+  const { t } = useTranslation();
+  const id = useId();
+  const groups = groupAuditEventTypes(t);
+  const known = groups.some((group) =>
+    group.types.some(({ type }) => type === value),
+  );
+
+  return (
+    <div className="flex min-w-0 flex-col gap-2">
+      <Label htmlFor={id}>{t("auditLog.filters.type")}</Label>
+      <NativeSelect
+        id={id}
+        value={value ?? ""}
+        onChange={(event) => {
+          onChange(event.target.value || undefined);
+        }}
+      >
+        <option value="">{t("auditLog.filters.allTypes")}</option>
+        {groups.map((group) => (
+          <optgroup key={group.category} label={group.label}>
+            {group.types.map(({ type, label }) => (
+              <option key={type} value={type}>
+                {label}
+              </option>
+            ))}
+          </optgroup>
+        ))}
+        {value !== undefined && !known && (
+          <option value={value}>{value}</option>
+        )}
+      </NativeSelect>
+    </div>
+  );
+}
+
+interface UserFilterProps {
+  label: string;
+  value: number | undefined;
+  /** The users of the instance, in the order to list them. */
+  users: AdminUser[];
+  /** Whether `users` holds every user of the instance. */
+  complete: boolean;
+  onChange: (id: number | undefined) => void;
+}
+
+/**
+ * A user of the instance, by username. A user that the search params name
+ * but the instance no longer has shows as deleted.
+ */
+function UserFilter({
+  label,
+  value,
+  users,
+  complete,
+  onChange,
+}: UserFilterProps) {
+  const { t } = useTranslation();
+  const id = useId();
+  const listed = users.some((user) => user.id === value);
+
+  return (
+    <div className="flex min-w-0 flex-col gap-2">
+      <Label htmlFor={id}>{label}</Label>
+      <NativeSelect
+        id={id}
+        value={value === undefined ? "" : String(value)}
+        onChange={(event) => {
+          const { value: selected } = event.target;
+          onChange(selected === "" ? undefined : Number(selected));
+        }}
+      >
+        <option value="">{t("auditLog.filters.allUsers")}</option>
+        {users.map((user) => (
+          <option key={user.id} value={String(user.id)}>
+            {user.username}
+          </option>
+        ))}
+        {value !== undefined && !listed && (
+          <option value={String(value)}>
+            {complete
+              ? t("auditLog.deletedUser")
+              : t("auditLog.filters.loadingUsers")}
+          </option>
+        )}
+      </NativeSelect>
+    </div>
+  );
+}
+
+interface PeriodFilterProps {
+  from: string | undefined;
+  to: string | undefined;
+  /** Called with the first and the last day once either changes. */
+  onChange: (from: string | undefined, to: string | undefined) => void;
+}
+
+/**
+ * A day typed into one of the fields of the period that the period does not
+ * take, since it would end before it starts, with the period it was typed
+ * against: it shows until the period changes.
+ */
+interface RejectedDay {
+  field: "from" | "to";
+  value: string;
+  from: string | undefined;
+  to: string | undefined;
+}
+
+/**
+ * The first and the last day of the period. The pickers offer no last day
+ * before the first, and a day typed out of that range shows why it is not
+ * taken instead of changing the period.
+ */
+function PeriodFilter({ from, to, onChange }: PeriodFilterProps) {
+  const { t } = useTranslation();
+  const fromId = useId();
+  const toId = useId();
+  const errorId = useId();
+  const [stored, setRejected] = useState<RejectedDay>();
+  const rejected =
+    stored !== undefined && stored.from === from && stored.to === to
+      ? stored
+      : undefined;
+
+  const change = (field: "from" | "to", value: string) => {
+    const day = value === "" ? undefined : value;
+    const next = field === "from" ? { from: day, to } : { from, to: day };
+    if (
+      next.from !== undefined &&
+      next.to !== undefined &&
+      next.to < next.from
+    ) {
+      setRejected({ field, value, from, to });
+      return;
+    }
+    setRejected(undefined);
+    onChange(next.from, next.to);
+  };
+
+  const field = (
+    name: "from" | "to",
+    id: string,
+    label: string,
+    value: string | undefined,
+    bounds: { min?: string; max?: string },
+  ) => {
+    const invalid = rejected?.field === name;
+    return (
+      <div className="flex min-w-0 flex-col gap-2">
+        <Label htmlFor={id}>{label}</Label>
+        <Input
+          id={id}
+          type="date"
+          value={invalid ? rejected.value : (value ?? "")}
+          {...bounds}
+          aria-invalid={invalid}
+          aria-describedby={invalid ? errorId : undefined}
+          onChange={(event) => {
+            change(name, event.target.value);
+          }}
+          className="h-11"
+        />
+      </div>
+    );
+  };
+
+  return (
+    <>
+      {field(
+        "from",
+        fromId,
+        t("auditLog.filters.firstDay"),
+        from,
+        to === undefined ? {} : { max: to },
+      )}
+      {field(
+        "to",
+        toId,
+        t("auditLog.filters.lastDay"),
+        to,
+        from === undefined ? {} : { min: from },
+      )}
+      {rejected !== undefined && (
+        <p
+          id={errorId}
+          className="text-sm text-destructive sm:col-span-2 lg:col-span-3"
+        >
+          {rejected.field === "from"
+            ? t("auditLog.filters.firstDayAfterLast")
+            : t("auditLog.filters.lastDayBeforeFirst")}
+        </p>
+      )}
+    </>
+  );
+}
