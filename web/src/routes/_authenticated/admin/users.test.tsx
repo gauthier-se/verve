@@ -4,6 +4,7 @@ import { http } from "msw";
 import { describe, expect, it } from "vitest";
 
 import type { CurrentUser } from "@/api/generated";
+import { initI18n } from "@/i18n";
 import { rejection } from "@/test/problem";
 import { renderRoute } from "@/test/render";
 import { admin, fakeAuth, server } from "@/test/server";
@@ -14,25 +15,32 @@ import {
   allUsers,
   dave,
   fakeAdminUsers,
+  fakeInvitations,
+  invitationToken,
 } from "@/test/users";
 
-/** Opens the users page for `account`, once it shows its heading. */
-async function openUsersPage(account: CurrentUser = admin) {
+/**
+ * Opens the users page for `account`, once it shows its heading, `heading`.
+ */
+async function openUsersPage(account: CurrentUser = admin, heading = "Users") {
   server.use(...fakeAuth({ user: account, signedIn: true }));
   const rendered = renderRoute("/admin/users");
-  await screen.findByRole("heading", { level: 1, name: "Users" });
+  await screen.findByRole("heading", { level: 1, name: heading });
   return rendered;
 }
 
-/** The rows of the table of users, without its header, once it shows. */
-async function userRows() {
-  const table = await screen.findByRole("table", { name: "Users" });
+/**
+ * The rows of the table of users named `name`, without its header, once it
+ * shows.
+ */
+async function userRows(name = "Users") {
+  const table = await screen.findByRole("table", { name });
   return within(table).getAllByRole("row").slice(1);
 }
 
-/** The row of the user named `username`. */
-async function findUserRow(username: string) {
-  const row = (await userRows()).find(
+/** The row of the user named `username` in the table named `name`. */
+async function findUserRow(username: string, name = "Users") {
+  const row = (await userRows(name)).find(
     (candidate) => within(candidate).queryByText(username) !== null,
   );
   if (row === undefined) {
@@ -221,5 +229,290 @@ describe("users page", () => {
         screen.queryByRole("button", { name: "Show more users" }),
       ).not.toBeInTheDocument();
     });
+  });
+
+  describe("translation", () => {
+    const languages = [
+      {
+        lng: "en",
+        title: "Users",
+        columns: [
+          "Username",
+          "Email",
+          "Role",
+          "Status",
+          "Created",
+          "Last login",
+          "Samples",
+          "Storage used",
+          "Active tokens",
+          "Last imports",
+        ],
+        rows: {
+          alice: [
+            "alice",
+            "alice@example.com",
+            "Member",
+            "Disabled",
+            "Oct 1, 2026",
+            "Nov 10, 2026, 9:30 AM",
+            "1,234,567",
+            "about 219.8 MB",
+            "2",
+            [
+              "Apple Health export: Nov 1, 2026, 7:00 PM",
+              "Health Auto Export: Nov 11, 2026, 8:00 AM",
+            ],
+          ],
+          dave: [
+            "dave",
+            "dave@example.com",
+            "Member",
+            "Active",
+            "Nov 13, 2026",
+            "Never",
+            "0",
+            "about 0 bytes",
+            "0",
+            "Never",
+          ],
+          carol: [
+            "carol",
+            "carol@example.com",
+            "Member",
+            "Being deleted",
+            "Nov 5, 2026",
+            "Nov 6, 2026, 11:00 AM",
+            "5,120",
+            "about 911.4 kB",
+            "0",
+            [
+              "Native format: Nov 6, 2026, 11:05 AM",
+              "Command line: Nov 6, 2026, 10:00 AM",
+            ],
+          ],
+          admin: [
+            "admin",
+            "None",
+            "Admin",
+            "Active",
+            "Sep 1, 2026",
+            "Nov 11, 2026, 12:00 PM",
+            "34,567,890",
+            "about 6.2 GB",
+            "1",
+            ["Native format: Nov 11, 2026, 7:00 AM"],
+          ],
+        },
+        more: "Show more users",
+        invite: {
+          open: "Invite user",
+          title: "Invite a user",
+          username: "Username",
+          usernameRequired: "Enter a username.",
+          email: "Email (optional)",
+          emailTaken: "Another account already has this email address.",
+          role: "Role",
+          member: /^Member/,
+          admin: /^Admin/,
+          cancel: "Cancel",
+          submit: "Create invitation",
+        },
+        invited: {
+          title: "Invitation created",
+          description:
+            "Send this link to erin. It works once and expires after 72 hours. Verve shows it only once.",
+          link: "Invitation link",
+          copy: "Copy link",
+          done: "Done",
+        },
+      },
+      {
+        lng: "fr",
+        title: "Utilisateurs",
+        columns: [
+          "Nom d'utilisateur",
+          "E-mail",
+          "Rôle",
+          "Statut",
+          "Création",
+          "Dernière connexion",
+          "Échantillons",
+          "Stockage utilisé",
+          "Jetons actifs",
+          "Dernières importations",
+        ],
+        rows: {
+          alice: [
+            "alice",
+            "alice@example.com",
+            "Membre",
+            "Désactivé",
+            "1 oct. 2026",
+            "10 nov. 2026, 09:30",
+            "1 234 567",
+            "environ 219,8 Mo",
+            "2",
+            [
+              "Export Apple Santé : 1 nov. 2026, 19:00",
+              "Health Auto Export : 11 nov. 2026, 08:00",
+            ],
+          ],
+          dave: [
+            "dave",
+            "dave@example.com",
+            "Membre",
+            "Actif",
+            "13 nov. 2026",
+            "Jamais",
+            "0",
+            "environ 0 octet",
+            "0",
+            "Jamais",
+          ],
+          carol: [
+            "carol",
+            "carol@example.com",
+            "Membre",
+            "Suppression en cours",
+            "5 nov. 2026",
+            "6 nov. 2026, 11:00",
+            "5 120",
+            "environ 911,4 ko",
+            "0",
+            [
+              "Format natif : 6 nov. 2026, 11:05",
+              "Ligne de commande : 6 nov. 2026, 10:00",
+            ],
+          ],
+          admin: [
+            "admin",
+            "Aucun",
+            "Administrateur",
+            "Actif",
+            "1 sept. 2026",
+            "11 nov. 2026, 12:00",
+            "34 567 890",
+            "environ 6,2 Go",
+            "1",
+            ["Format natif : 11 nov. 2026, 07:00"],
+          ],
+        },
+        more: "Afficher plus d'utilisateurs",
+        invite: {
+          open: "Inviter un utilisateur",
+          title: "Inviter un utilisateur",
+          username: "Nom d'utilisateur",
+          usernameRequired: "Saisissez un nom d'utilisateur.",
+          email: "E-mail (facultatif)",
+          emailTaken: "Un autre compte a déjà cette adresse e-mail.",
+          role: "Rôle",
+          member: /^Membre/,
+          admin: /^Administrateur/,
+          cancel: "Annuler",
+          submit: "Créer l'invitation",
+        },
+        invited: {
+          title: "Invitation créée",
+          description:
+            "Envoyez ce lien à erin. Il ne fonctionne qu'une fois et expire au bout de 72 heures. Verve ne l'affiche qu'une fois.",
+          link: "Lien d'invitation",
+          copy: "Copier le lien",
+          done: "Terminé",
+        },
+      },
+    ];
+
+    it.each(languages)(
+      "given the app in $lng, then the page, its table and its more button are translated",
+      async ({ lng, title, columns, rows, more }) => {
+        const i18n = await initI18n();
+        await i18n.changeLanguage(lng);
+        fakeAdminUsers(allUsers, { pageSize: 3 });
+        await openUsersPage(admin, title);
+
+        const table = await screen.findByRole("table", { name: title });
+        expect(
+          within(table)
+            .getAllByRole("columnheader")
+            .map((header) => header.textContent),
+        ).toEqual(columns);
+        for (const username of ["dave", "carol", "alice"] as const) {
+          expect(cellTexts(await findUserRow(username, title))).toEqual(
+            rows[username],
+          );
+        }
+        await userEvent
+          .setup()
+          .click(screen.getByRole("button", { name: more }));
+        expect(cellTexts(await findUserRow("admin", title))).toEqual(
+          rows.admin,
+        );
+      },
+    );
+
+    it.each(languages)(
+      "given the app in $lng, then the invite dialog, its errors and its link are translated",
+      async ({ lng, title, invite, invited }) => {
+        const user = userEvent.setup();
+        const i18n = await initI18n();
+        await i18n.changeLanguage(lng);
+        fakeAdminUsers();
+        fakeInvitations();
+        await openUsersPage(admin, title);
+
+        await user.click(screen.getByRole("button", { name: invite.open }));
+        const dialog = await screen.findByRole("dialog", {
+          name: invite.title,
+        });
+        const username = within(dialog).getByRole("textbox", {
+          name: invite.username,
+        });
+        const email = within(dialog).getByRole("textbox", {
+          name: invite.email,
+        });
+        const roles = within(dialog).getByRole("radiogroup", {
+          name: invite.role,
+        });
+        expect(
+          within(roles).getByRole("radio", { name: invite.member }),
+        ).toBeChecked();
+        expect(
+          within(roles).getByRole("radio", { name: invite.admin }),
+        ).toBeInTheDocument();
+        expect(
+          within(dialog).getByRole("button", { name: invite.cancel }),
+        ).toBeInTheDocument();
+        const submit = within(dialog).getByRole("button", {
+          name: invite.submit,
+        });
+
+        await user.click(submit);
+        expect(username).toHaveAccessibleDescription(invite.usernameRequired);
+
+        await user.type(username, "erin");
+        await user.type(email, "alice@example.com");
+        await user.click(submit);
+        await waitFor(() => {
+          expect(email).toHaveAccessibleDescription(invite.emailTaken);
+        });
+
+        await user.clear(email);
+        await user.click(submit);
+        const created = await screen.findByRole("dialog", {
+          name: invited.title,
+        });
+        expect(created).toHaveAccessibleDescription(invited.description);
+        expect(
+          within(created).getByRole("textbox", { name: invited.link }),
+        ).toHaveValue(`${window.location.origin}/invite#${invitationToken}`);
+        expect(
+          within(created).getByRole("button", { name: invited.copy }),
+        ).toBeInTheDocument();
+        expect(
+          within(created).getByRole("button", { name: invited.done }),
+        ).toBeInTheDocument();
+      },
+    );
   });
 });
