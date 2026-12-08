@@ -97,6 +97,20 @@
     }
   },
   "auditLog": {
+    "aggregated_one": "{{count}} time, last on {{date}}",
+    "aggregated_other": "{{count}} times, last on {{date}}",
+    "columns": {
+      "actor": "Actor",
+      "clientIp": "Client IP",
+      "occurrences": "Occurrences",
+      "subject": "Subject",
+      "time": "Time",
+      "type": "Type"
+    },
+    "deletedUser": "Deleted user",
+    "description": "Every security and data management event of the instance, newest first: who did what, to whom, and from where.",
+    "more": "Show more events",
+    "system": "System",
     "title": "Audit log"
   },
   "backups": {

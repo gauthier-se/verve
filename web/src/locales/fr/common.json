@@ -97,6 +97,21 @@
     }
   },
   "auditLog": {
+    "aggregated_one": "{{count}} fois, la dernière le {{date}}",
+    "aggregated_many": "{{count}} fois, la dernière le {{date}}",
+    "aggregated_other": "{{count}} fois, la dernière le {{date}}",
+    "columns": {
+      "actor": "Auteur",
+      "clientIp": "IP du client",
+      "occurrences": "Occurrences",
+      "subject": "Concerné",
+      "time": "Date",
+      "type": "Type"
+    },
+    "deletedUser": "Utilisateur supprimé",
+    "description": "Tous les événements de sécurité et de gestion des données de l'instance, des plus récents aux plus anciens : qui a fait quoi, à qui, et d'où.",
+    "more": "Afficher plus d'événements",
+    "system": "Système",
     "title": "Journal d'audit"
   },
   "backups": {

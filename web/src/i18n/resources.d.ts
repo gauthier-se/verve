@@ -185,6 +185,20 @@ export default interface Resources {
       }
     },
     "auditLog": {
+      "aggregated_one": "auditLog.aggregated",
+      "aggregated_other": "auditLog.aggregated",
+      "columns": {
+        "actor": "auditLog.columns.actor",
+        "clientIp": "auditLog.columns.clientIp",
+        "occurrences": "auditLog.columns.occurrences",
+        "subject": "auditLog.columns.subject",
+        "time": "auditLog.columns.time",
+        "type": "auditLog.columns.type"
+      },
+      "deletedUser": "auditLog.deletedUser",
+      "description": "auditLog.description",
+      "more": "auditLog.more",
+      "system": "auditLog.system",
       "title": "Audit log"
     },
     "backups": {
