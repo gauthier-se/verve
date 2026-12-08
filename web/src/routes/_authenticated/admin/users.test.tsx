@@ -15,6 +15,7 @@ import {
   adminUsersPath,
   alice,
   allUsers,
+  carol,
   dave,
   fakeAdminUsers,
   fakeInvitations,
@@ -162,6 +163,26 @@ async function createResetLink(user: UserEvent) {
   });
   await user.click(within(dialog).getByRole("button", { name: "Create link" }));
   return screen.findByRole("dialog", { name: "Password reset link created" });
+}
+
+/**
+ * Opens the deletion of the account of `username`, whose dialog is named
+ * `title`, and returns the dialog and its confirmation field.
+ */
+async function openDeletion(
+  user: UserEvent,
+  username: string,
+  title = `Delete ${username}?`,
+) {
+  await chooseAction(user, username, "Delete account");
+  const dialog = await screen.findByRole("alertdialog", { name: title });
+  return {
+    dialog,
+    confirmation: within(dialog).getByRole("textbox", {
+      name: `Type ${username} to confirm`,
+    }),
+    submit: within(dialog).getByRole("button", { name: "Delete account" }),
+  };
 }
 
 /** dave, as an admin. */
@@ -634,6 +655,241 @@ describe("users page", () => {
         expect(
           screen.queryByDisplayValue(new RegExp(resetToken)),
         ).not.toBeInTheDocument();
+      },
+    );
+  });
+
+  describe("deletion", () => {
+    it("given the deletion, when the admin opens it, then a dialog says that all the data of the user will be removed and asks to type the username", async () => {
+      const user = userEvent.setup();
+      fakeAdminUsers();
+      await openUsersPage();
+
+      const { dialog, confirmation } = await openDeletion(user, "dave");
+
+      expect(dialog).toHaveAccessibleDescription(
+        "Every sample, workout, route, import, source, token and session of dave will be removed. This cannot be undone.",
+      );
+      expect(confirmation).toHaveValue("");
+    });
+
+    it.each(["Dave", "dav", "dave ", " dave", "DAVE"])(
+      "given the deletion, when the admin types %j, then its button stays disabled, since the text must match the username exactly, case included",
+      async (typed) => {
+        const user = userEvent.setup();
+        fakeAdminUsers();
+        const { requests } = fakeUserActions();
+        await openUsersPage();
+        const { confirmation, submit } = await openDeletion(user, "dave");
+        expect(submit).toBeDisabled();
+
+        await user.type(confirmation, typed);
+        await user.type(confirmation, "{Enter}");
+
+        expect(submit).toBeDisabled();
+        expect(requests).toEqual([]);
+      },
+    );
+
+    it("given the deletion, when the admin types the username and confirms, and the API answers 202, then the row shows the status being deleted and offers only the deletion", async () => {
+      const user = userEvent.setup();
+      fakeAdminUsers();
+      const { requests } = fakeUserActions();
+      await openUsersPage();
+      const { confirmation, submit } = await openDeletion(user, "dave");
+
+      await user.type(confirmation, "dave");
+      expect(submit).toBeEnabled();
+      await user.click(submit);
+
+      await dialogsClosed();
+      expect(cellTexts(await findUserRow("dave"))[3]).toBe("Being deleted");
+      expect(requests).toEqual([
+        { action: "delete", id: dave.id, body: { confirmation: "dave" } },
+      ]);
+      expect(itemNames(await openActions(user, "dave"))).toEqual([
+        "Delete account",
+      ]);
+    });
+
+    it("given a user being deleted, when the admin deletes the account again, then the app sends the deletion, which queues its job again", async () => {
+      const user = userEvent.setup();
+      fakeAdminUsers();
+      const { requests } = fakeUserActions();
+      await openUsersPage();
+      const { confirmation, submit } = await openDeletion(user, "carol");
+
+      await user.type(confirmation, "carol");
+      await user.click(submit);
+
+      await dialogsClosed();
+      expect(cellTexts(await findUserRow("carol"))[3]).toBe("Being deleted");
+      expect(requests).toEqual([
+        { action: "delete", id: carol.id, body: { confirmation: "carol" } },
+      ]);
+    });
+
+    it("given the account of the admin, when they delete it and the API answers 202, then the app clears its cache and goes to the login page, which says that the account is being deleted", async () => {
+      const user = userEvent.setup();
+      fakeAdminUsers();
+      const { requests } = fakeUserActions();
+      const { queryClient, router } = await openUsersPage();
+      const cachedKey = ["data of the account"];
+      queryClient.setQueryData(cachedKey, "health data");
+      const { dialog, confirmation, submit } = await openDeletion(
+        user,
+        "admin",
+        "Delete your account?",
+      );
+      expect(dialog).toHaveAccessibleDescription(
+        "Every sample, workout, route, import, source, token and session of your account will be removed. This cannot be undone.",
+      );
+
+      await user.type(confirmation, "admin");
+      await user.click(submit);
+
+      expect(
+        await screen.findByRole("heading", { level: 1, name: "Log in" }),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Your account is being deleted, with all its data.",
+      );
+      expect(router.state.location.pathname).toBe("/login");
+      expect(queryClient.getQueryData(cachedKey)).toBeUndefined();
+      expect(
+        queryClient.getQueryData(getCurrentUserQueryKey()),
+      ).toBeUndefined();
+      expect(requests).toEqual([
+        { action: "delete", id: admin.id, body: { confirmation: "admin" } },
+      ]);
+    });
+  });
+
+  describe("errors", () => {
+    /** The requests of the actions, and how the admin confirms each one. */
+    const flows = {
+      role: {
+        method: http.put,
+        path: `${adminUsersPath}/:id/role`,
+        username: "dave",
+        action: "Make admin",
+        dialog: { role: "alertdialog", name: "Make dave an admin?" },
+        confirm: "Make admin",
+      },
+      status: {
+        method: http.put,
+        path: `${adminUsersPath}/:id/status`,
+        username: "admin",
+        action: "Disable account",
+        dialog: { role: "alertdialog", name: "Disable your account?" },
+        confirm: "Disable account",
+      },
+      reset: {
+        method: http.post,
+        path: `${adminUsersPath}/:id/password-reset`,
+        username: "alice",
+        action: "Create password reset link",
+        dialog: {
+          role: "dialog",
+          name: "Create a password reset link for alice?",
+        },
+        confirm: "Create link",
+      },
+      deletion: {
+        method: http.delete,
+        path: `${adminUsersPath}/:id`,
+        username: "dave",
+        action: "Delete account",
+        dialog: { role: "alertdialog", name: "Delete dave?" },
+        confirm: "Delete account",
+        typed: "dave",
+      },
+    } as const;
+
+    it.each([
+      {
+        flow: "role" as const,
+        status: 404,
+        code: "not_found",
+        message: "This item no longer exists. Reload the page.",
+      },
+      {
+        flow: "role" as const,
+        status: 409,
+        code: "user_deleting",
+        message: "This account is already being deleted.",
+      },
+      {
+        flow: "status" as const,
+        status: 409,
+        code: "last_admin",
+        message:
+          "This is the last active admin of Verve. Make another account an admin first.",
+      },
+      {
+        flow: "reset" as const,
+        status: 409,
+        code: "user_deleting",
+        message: "This account is already being deleted.",
+      },
+      {
+        flow: "reset" as const,
+        status: 403,
+        code: "forbidden",
+        message: "You do not have permission to do this.",
+      },
+      {
+        flow: "deletion" as const,
+        status: 422,
+        code: "confirmation_mismatch",
+        message:
+          "The text does not match the username. Type it exactly, case included.",
+      },
+      {
+        flow: "deletion" as const,
+        status: 409,
+        code: "last_admin",
+        message:
+          "This is the last active admin of Verve. Make another account an admin first.",
+      },
+      {
+        flow: "deletion" as const,
+        status: 409,
+        code: "user_deleting",
+        message: "This account is already being deleted.",
+      },
+      {
+        flow: "deletion" as const,
+        status: 404,
+        code: "not_found",
+        message: "This item no longer exists. Reload the page.",
+      },
+    ])(
+      "given the $flow dialog, when the API answers $code, then the dialog stays open with its translated message",
+      async ({ flow, status, code, message }) => {
+        const user = userEvent.setup();
+        const { method, path, username, action, dialog, confirm, ...rest } =
+          flows[flow];
+        fakeAdminUsers();
+        server.use(method(path, () => rejection({ status, code })));
+        const { router } = await openUsersPage();
+
+        await chooseAction(user, username, action);
+        const opened = await screen.findByRole(dialog.role, {
+          name: dialog.name,
+        });
+        if ("typed" in rest) {
+          await user.type(within(opened).getByRole("textbox"), rest.typed);
+        }
+        await user.click(within(opened).getByRole("button", { name: confirm }));
+
+        expect(await within(opened).findByRole("alert")).toHaveTextContent(
+          message,
+        );
+        expect(screen.getByRole(dialog.role, { name: dialog.name })).toBe(
+          opened,
+        );
+        expect(router.state.location.pathname).toBe("/admin/users");
       },
     );
   });
