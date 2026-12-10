@@ -26,7 +26,8 @@ function FailedJobs() {
   const query = { status: "failed" } as const;
   const jobs = useInfiniteQuery({
     ...listAdminJobsInfiniteOptions({ query }),
-    // The first page, without a cursor.
+    // The first page, without a cursor. The status is required, so the page
+    // param of each page carries it.
     initialPageParam: { query },
     getNextPageParam: (page) => page.nextCursor,
   });

@@ -44,7 +44,10 @@ export const failedXmlImport = failedJob(
   { attempts: 3, lastError: "parse export: unexpected EOF" },
 );
 
-/** A recompute of the aggregates whose kind the binary did not know. */
+/**
+ * A recompute of the aggregates that an older binary failed, since it did not
+ * know the kind, as after a restore.
+ */
 export const failedRecompute = failedJob(
   3,
   "aggregate.recompute",

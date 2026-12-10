@@ -46,7 +46,7 @@ export function FailedJobsTable({
   const lng = i18n.language;
 
   const columns = useMemo(() => {
-    const time = (iso: string) => (
+    const renderTime = (iso: string) => (
       <time dateTime={iso} className="whitespace-nowrap">
         {formatDate(new Date(iso), lng, {
           dateStyle: "medium",
@@ -69,11 +69,11 @@ export function FailedJobsTable({
       }),
       columnHelper.accessor("createdAt", {
         header: () => t("failedJobs.columns.createdAt"),
-        cell: ({ getValue }) => time(getValue()),
+        cell: ({ getValue }) => renderTime(getValue()),
       }),
       columnHelper.accessor("finishedAt", {
         header: () => t("failedJobs.columns.finishedAt"),
-        cell: ({ getValue }) => time(getValue()),
+        cell: ({ getValue }) => renderTime(getValue()),
       }),
       columnHelper.accessor("lastError", {
         header: () => t("failedJobs.columns.lastError"),
