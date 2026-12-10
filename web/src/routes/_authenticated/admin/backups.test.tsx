@@ -296,7 +296,10 @@ describe("backups page", () => {
 
       await user.click(screen.getByRole("button", { name: backUpNow }));
 
-      expect(await screen.findByRole("status")).toHaveTextContent(running);
+      expect(await screen.findByText(running)).toHaveAttribute(
+        "role",
+        "status",
+      );
       expect(state.created).toHaveLength(1);
       expect(screen.getByRole("button", { name: backUpNow })).toBeDisabled();
     });
@@ -320,11 +323,16 @@ describe("backups page", () => {
       replace([newBackup, ...backups]);
       await nextPoll();
 
-      expect(await screen.findByRole("status")).toHaveTextContent(
-        "The backup is done.",
+      expect(await screen.findByText("The backup is done.")).toHaveAttribute(
+        "role",
+        "status",
       );
       expect(screen.getByRole("button", { name: backUpNow })).toBeEnabled();
-      expect(cellTexts((await backupRows())[0] as HTMLElement)).toEqual([
+      const [row] = await backupRows();
+      if (row === undefined) {
+        throw new Error("no row");
+      }
+      expect(cellTexts(row)).toEqual([
         "Nov 11, 2026, 4:00 PM",
         "Manual",
         "220 MB",

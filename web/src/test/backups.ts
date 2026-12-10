@@ -96,7 +96,7 @@ export function fakeAdminBackups(
 
   return {
     state,
-    replace(next: Backup[]) {
+    replace: (next: Backup[]) => {
       current = next;
     },
   };

@@ -140,9 +140,12 @@
       "size": "Taille"
     },
     "description": "Les sauvegardes de la base de données, des plus récentes aux plus anciennes. Verve en fait une selon un planning, avant chaque migration et à votre demande.",
+    "done": "La sauvegarde est terminée.",
     "download": "Télécharger",
     "downloadLabel": "Télécharger la sauvegarde du {{date}}",
     "empty": "Aucune sauvegarde pour l'instant.",
+    "failed": "La sauvegarde a échoué : {{error}}",
+    "failedWithoutError": "La sauvegarde a échoué.",
     "nextRun": "Prochaine sauvegarde planifiée :",
     "offSite": {
       "binary": "Copies hors site avec le binaire",
@@ -157,7 +160,9 @@
       "preRestore": "Avant une restauration",
       "scheduled": "Planifiée"
     },
+    "running": "La sauvegarde est en cours. Cette page se met à jour dès qu'elle apparaît dans la liste.",
     "scheduleOff": "Les sauvegardes planifiées sont désactivées.",
+    "seeFailedJobs": "Voir les tâches en échec",
     "title": "Sauvegardes"
   },
   "blockRules": {

@@ -139,9 +139,12 @@
       "size": "Size"
     },
     "description": "The backups of the database, newest first. Verve makes one on a schedule, before every migration and when you ask for it.",
+    "done": "The backup is done.",
     "download": "Download",
     "downloadLabel": "Download the backup of {{date}}",
     "empty": "No backup yet.",
+    "failed": "The backup failed: {{error}}",
+    "failedWithoutError": "The backup failed.",
     "nextRun": "Next scheduled backup:",
     "offSite": {
       "binary": "Off-site copies with the binary",
@@ -156,7 +159,9 @@
       "preRestore": "Before a restore",
       "scheduled": "Scheduled"
     },
+    "running": "The backup is running. This page updates once it is in the list.",
     "scheduleOff": "Scheduled backups are off.",
+    "seeFailedJobs": "See the failed jobs",
     "title": "Backups"
   },
   "blockRules": {
