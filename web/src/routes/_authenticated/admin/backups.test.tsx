@@ -4,6 +4,7 @@ import { http } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { CurrentUser } from "@/api/generated";
+import { initI18n } from "@/i18n";
 import {
   adminBackupsPath,
   backup,
@@ -503,5 +504,183 @@ describe("backups page", () => {
         screen.getByRole("link", { name: /^Download the backup of/ }),
       );
     });
+  });
+
+  describe("translation", () => {
+    const languages = [
+      {
+        lng: "en",
+        title: "Backups",
+        description:
+          "The backups of the database, newest first. Verve makes one on a schedule, before every migration and when you ask for it.",
+        responsibility:
+          "Copying the backups off-site is up to you: Verve keeps them in its data directory only, on the same disk as the database.",
+        secretKey:
+          "An archive holds the secret key of the instance, which decrypts its stored secrets: keep it as safe as a password.",
+        guides: [
+          "Off-site copies with Docker",
+          "Off-site copies with the binary",
+        ],
+        nextRun: "Next scheduled backup: Nov 12, 2026, 3:00 AM",
+        scheduleOff: "Scheduled backups are off.",
+        columns: ["Date", "Reason", "Size", "Download"],
+        rows: [
+          ["Nov 11, 2026, 3:03 PM", "Manual", "219.8 MB", "Download"],
+          ["Nov 11, 2026, 3:00 AM", "Scheduled", "218.4 MB", "Download"],
+          [
+            "Nov 10, 2026, 10:30 AM",
+            "Before a migration",
+            "1.3 MB",
+            "Download",
+          ],
+          ["Nov 9, 2026, 7:45 PM", "Before a restore", "512 bytes", "Download"],
+        ],
+        download: "Download the backup of Nov 11, 2026, 3:03 PM",
+        backUpNow: "Back up now",
+        running:
+          "The backup is running. This page updates once it is in the list.",
+        done: "The backup is done.",
+        failed: "The backup failed: write archive: no space left on device",
+        seeFailedJobs: "See the failed jobs",
+        empty: "No backup yet.",
+      },
+      {
+        lng: "fr",
+        title: "Sauvegardes",
+        description:
+          "Les sauvegardes de la base de données, des plus récentes aux plus anciennes. Verve en fait une selon un planning, avant chaque migration et à votre demande.",
+        responsibility:
+          "Copier les sauvegardes hors site est à votre charge : Verve les garde uniquement dans son répertoire de données, sur le même disque que la base.",
+        secretKey:
+          "Une archive contient la clé secrète de l'instance, qui déchiffre ses secrets enregistrés : gardez-la aussi précieusement qu'un mot de passe.",
+        guides: [
+          "Copies hors site avec Docker",
+          "Copies hors site avec le binaire",
+        ],
+        nextRun: "Prochaine sauvegarde planifiée : 12 nov. 2026, 03:00",
+        scheduleOff: "Les sauvegardes planifiées sont désactivées.",
+        columns: ["Date", "Motif", "Taille", "Téléchargement"],
+        rows: [
+          ["11 nov. 2026, 15:03", "Manuelle", "219,8 Mo", "Télécharger"],
+          ["11 nov. 2026, 03:00", "Planifiée", "218,4 Mo", "Télécharger"],
+          [
+            "10 nov. 2026, 10:30",
+            "Avant une migration",
+            "1,3 Mo",
+            "Télécharger",
+          ],
+          [
+            "9 nov. 2026, 19:45",
+            "Avant une restauration",
+            "512 octets",
+            "Télécharger",
+          ],
+        ],
+        download: "Télécharger la sauvegarde du 11 nov. 2026, 15:03",
+        backUpNow: "Sauvegarder maintenant",
+        running:
+          "La sauvegarde est en cours. Cette page se met à jour dès qu'elle apparaît dans la liste.",
+        done: "La sauvegarde est terminée.",
+        failed:
+          "La sauvegarde a échoué : write archive: no space left on device",
+        seeFailedJobs: "Voir les tâches en échec",
+        empty: "Aucune sauvegarde pour l'instant.",
+      },
+    ];
+
+    /** Opens the backups page in `lng`. */
+    async function openTranslatedPage(lng: string, heading: string) {
+      const i18n = await initI18n();
+      await i18n.changeLanguage(lng);
+      return openBackupsPage({ heading });
+    }
+
+    it.each(languages)(
+      "given the app in $lng, then the page, its reminder, its schedule, its table, the reasons, the dates and the sizes are translated",
+      async (language) => {
+        fakeAdminBackups(backups, { nextRun });
+        await openTranslatedPage(language.lng, language.title);
+
+        expect(screen.getByText(language.description)).toBeInTheDocument();
+        expect(screen.getByText(language.responsibility)).toBeInTheDocument();
+        expect(screen.getByText(language.secretKey)).toBeInTheDocument();
+        for (const guide of language.guides) {
+          expect(screen.getByRole("link", { name: guide })).toBeInTheDocument();
+        }
+        const table = await screen.findByRole("table", {
+          name: language.title,
+        });
+        expect(
+          within(table)
+            .getAllByRole("columnheader")
+            .map((header) => normalize(header.textContent)),
+        ).toEqual(language.columns);
+        expect((await backupRows(language.title)).map(cellTexts)).toEqual(
+          language.rows,
+        );
+        expect(
+          within(table).getByRole("link", { name: language.download }),
+        ).toBeInTheDocument();
+        const schedule = screen.getByRole("time", {
+          name: (_name, element) =>
+            element.getAttribute("datetime") === nextRun,
+        });
+        expect(normalize(schedule.parentElement?.textContent ?? "")).toBe(
+          language.nextRun,
+        );
+      },
+    );
+
+    it.each(languages)(
+      "given the app in $lng, no backup and no schedule, then the page says so in $lng",
+      async ({ lng, title, empty, scheduleOff, backUpNow }) => {
+        fakeAdminBackups([]);
+        await openTranslatedPage(lng, title);
+
+        expect(await screen.findByText(empty)).toBeInTheDocument();
+        expect(screen.getByText(scheduleOff)).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: backUpNow })).toBeEnabled();
+      },
+    );
+
+    it.each(languages)(
+      "given the app in $lng, when a backup runs then ends, then the page says so in $lng",
+      async ({ lng, title, backUpNow, running, done }) => {
+        const user = useFakePolling();
+        const { replace } = fakeAdminBackups(backups, { nextRun });
+        fakeAdminJobs([]);
+        await openTranslatedPage(lng, title);
+        await backupRows(title);
+
+        await user.click(screen.getByRole("button", { name: backUpNow }));
+        expect(await screen.findByText(running)).toBeInTheDocument();
+        replace([newBackup, ...backups]);
+        await nextPoll();
+
+        expect(await screen.findByText(done)).toBeInTheDocument();
+      },
+    );
+
+    it.each(languages)(
+      "given the app in $lng, when a backup fails, then the page says so in $lng with the error of the job as is",
+      async ({ lng, title, backUpNow, running, failed, seeFailedJobs }) => {
+        const user = useFakePolling();
+        fakeAdminBackups(backups, { nextRun, jobId: 42 });
+        fakeAdminJobs([]);
+        await openTranslatedPage(lng, title);
+        await backupRows(title);
+
+        await user.click(screen.getByRole("button", { name: backUpNow }));
+        await screen.findByText(running);
+        fakeAdminJobs([{ ...failedBackup, id: 42, kind: "backup.create" }]);
+        await nextPoll();
+
+        const alert = await screen.findByRole("alert");
+        expect(normalize(alert.textContent)).toContain(failed);
+        expect(
+          within(alert).getByRole("link", { name: seeFailedJobs }),
+        ).toBeInTheDocument();
+      },
+    );
   });
 });
