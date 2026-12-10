@@ -20,35 +20,45 @@ import { browserTimezone } from "@/lib/timezone";
 const runningPollMs = 5_000;
 
 /** A manual backup that the admin asked for. */
-interface Requested {
+interface RequestedBackup {
   /** The id of its job, which the failed jobs list when it fails. */
   jobId: number;
   /**
-   * The time of the request, in milliseconds, down to the second, since the
-   * name of an archive holds the second when its snapshot started.
+   * The names of the manual archives that the list held at the request. The
+   * backup is done once another one appears: comparing names rather than
+   * times keeps the clock of the browser out of it, and counts the archive of
+   * a job that was already running, whose id the request answers.
    */
-  since: number;
+  known: ReadonlySet<string>;
 }
 
 /** The outcome of the backup `requested`, from the lists of the server. */
 function outcome(
-  requested: Requested | undefined,
+  requested: RequestedBackup | undefined,
   backups: Backup[] | undefined,
   failedJobs: Job[] | undefined,
 ): { state: "idle" | "running" | "done" } | { state: "failed"; job: Job } {
   if (requested === undefined) {
     return { state: "idle" };
   }
-  const made = backups?.some(
-    (backup) =>
-      backup.reason === "manual" &&
-      Date.parse(backup.createdAt) >= requested.since,
-  );
-  if (made) {
-    return { state: "done" };
-  }
+  // The failure of its own job wins over an archive that another backup made.
   const job = failedJobs?.find((failed) => failed.id === requested.jobId);
-  return job === undefined ? { state: "running" } : { state: "failed", job };
+  if (job !== undefined) {
+    return { state: "failed", job };
+  }
+  const hasNewArchive = backups?.some(
+    (backup) => backup.reason === "manual" && !requested.known.has(backup.name),
+  );
+  return { state: hasNewArchive ? "done" : "running" };
+}
+
+/** The names of the manual archives of `backups`. */
+function manualNames(backups: Backup[]): Set<string> {
+  return new Set(
+    backups
+      .filter((backup) => backup.reason === "manual")
+      .map((backup) => backup.name),
+  );
 }
 
 export const Route = createFileRoute("/_authenticated/admin/backups")({
@@ -65,7 +75,7 @@ function Backups() {
   const { user } = Route.useRouteContext();
   const headingId = useId();
   const timeZone = user.timezone ?? browserTimezone();
-  const [requested, setRequested] = useState<Requested>();
+  const [requested, setRequested] = useState<RequestedBackup>();
   // Whether a backup runs, kept from the last render, which the queries poll on.
   const [running, setRunning] = useState(false);
   const backups = useQuery({
@@ -80,19 +90,20 @@ function Backups() {
     refetchInterval: running ? runningPollMs : false,
   });
   const backUp = useMutation(createAdminBackupMutation());
-  const data = backups.data;
-  const result = outcome(requested, data?.items, failedJobs.data?.items);
+  const list = backups.data;
+  const result = outcome(requested, list?.items, failedJobs.data?.items);
   if ((result.state === "running") !== running) {
     setRunning(result.state === "running");
   }
 
-  const startBackup = () => {
-    const since = Math.floor(Date.now() / 1000) * 1000;
+  // The list must be loaded, so that the page knows which archives are new.
+  const startBackup = (items: Backup[]) => {
+    const known = manualNames(items);
     backUp.mutate(
       {},
       {
         onSuccess: ({ jobId }) => {
-          setRequested({ jobId, since });
+          setRequested({ jobId, known });
         },
       },
     );
@@ -112,15 +123,15 @@ function Backups() {
           {errorMessage(backups.error, i18n)}
         </p>
       )}
-      {data && (
+      {list && (
         <p className="text-sm">
-          {data.nextRun === undefined ? (
+          {list.nextRun === undefined ? (
             t("backups.scheduleOff")
           ) : (
             <>
               {t("backups.nextRun")}{" "}
-              <time dateTime={data.nextRun} className="font-medium">
-                {formatDate(new Date(data.nextRun), i18n.language, {
+              <time dateTime={list.nextRun} className="font-medium">
+                {formatDate(new Date(list.nextRun), i18n.language, {
                   dateStyle: "medium",
                   timeStyle: "short",
                   timeZone,
@@ -134,8 +145,14 @@ function Backups() {
         <Button
           size="lg"
           className="min-h-11 self-start px-4"
-          disabled={backUp.isPending || result.state === "running"}
-          onClick={startBackup}
+          disabled={
+            list === undefined || backUp.isPending || result.state === "running"
+          }
+          onClick={() => {
+            if (list !== undefined) {
+              startBackup(list.items);
+            }
+          }}
         >
           {t("backups.backUpNow")}
         </Button>
@@ -170,12 +187,12 @@ function Backups() {
           </div>
         )}
       </div>
-      {data &&
-        (data.items.length === 0 ? (
+      {list &&
+        (list.items.length === 0 ? (
           <p className="text-muted-foreground">{t("backups.empty")}</p>
         ) : (
           <BackupsTable
-            backups={data.items}
+            backups={list.items}
             timeZone={timeZone}
             aria-labelledby={headingId}
           />
