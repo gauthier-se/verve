@@ -13,7 +13,7 @@ import {
   manualBackup,
   nextRun,
 } from "@/test/backups";
-import { failedBackup, fakeAdminJobs } from "@/test/jobs";
+import { failedBackup, failedWithoutError, fakeAdminJobs } from "@/test/jobs";
 import { rejection } from "@/test/problem";
 import { renderRoute } from "@/test/render";
 import { admin, fakeAuth, server } from "@/test/server";
@@ -345,7 +345,7 @@ describe("backups page", () => {
       expect(state.listed).toBe(done);
     });
 
-    it("given a running backup, when the list holds only manual archives made before the request, then the page keeps waiting", async () => {
+    it("given a running backup, when the list holds only the manual archives it held at the request and other new archives, then the page keeps waiting", async () => {
       const user = useFakePolling();
       const { state, replace } = fakeAdminBackups(backups, { nextRun });
       fakeAdminJobs([]);
@@ -354,7 +354,7 @@ describe("backups page", () => {
       await user.click(screen.getByRole("button", { name: backUpNow }));
       await screen.findByText(running);
 
-      replace([backup("manual", "2026-11-11T14:59:59Z", 1_000), ...backups]);
+      replace([backup("scheduled", "2026-11-11T15:00:00Z", 1_000), ...backups]);
       const listed = state.listed;
       await nextPoll();
       await waitFor(() => {
@@ -364,6 +364,26 @@ describe("backups page", () => {
       expect(await backupRows()).toHaveLength(5);
       expect(screen.getByText(running)).toBeInTheDocument();
       expect(screen.getByRole("button", { name: backUpNow })).toBeDisabled();
+    });
+
+    it("given a browser clock ahead of the server, when the new manual archive appears, then the page says that the backup is done", async () => {
+      const user = useFakePolling();
+      const { replace } = fakeAdminBackups(backups, { nextRun });
+      fakeAdminJobs([]);
+      await openBackupsPage();
+      await backupRows();
+      // The server takes the snapshot at 15:00:00 by its own clock.
+      vi.setSystemTime(new Date("2026-11-11T15:00:30Z"));
+
+      await user.click(screen.getByRole("button", { name: backUpNow }));
+      await screen.findByText(running);
+      replace([newBackup, ...backups]);
+      await nextPoll();
+
+      expect(
+        await screen.findByText("The backup is done."),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: backUpNow })).toBeEnabled();
     });
 
     it("given the request fails, then the page says why and the button stays usable", async () => {
@@ -449,6 +469,47 @@ describe("backups page", () => {
       await nextPoll();
       await nextPoll();
       expect(state.listed).toBe(listed);
+    });
+
+    it("given a running backup, when its job fails while another manual archive appears, then the page says that the backup failed", async () => {
+      const user = useFakePolling();
+      const { replace } = fakeAdminBackups(backups, { nextRun, jobId: 42 });
+      fakeAdminJobs([]);
+      await openBackupsPage();
+      await backupRows();
+      await user.click(screen.getByRole("button", { name: backUpNow }));
+      await screen.findByText(running);
+
+      replace([newBackup, ...backups]);
+      fakeAdminJobs([{ ...failedBackup, id: 42, kind: "backup.create" }]);
+      await nextPoll();
+      await waitFor(async () => {
+        expect(await backupRows()).toHaveLength(5);
+      });
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "The backup failed: write archive: no space left on device",
+      );
+      expect(screen.queryByText("The backup is done.")).not.toBeInTheDocument();
+    });
+
+    it("given a running backup, when its job fails without an error, then the page says that the backup failed", async () => {
+      const user = useFakePolling();
+      fakeAdminBackups(backups, { nextRun, jobId: 42 });
+      fakeAdminJobs([]);
+      await openBackupsPage();
+      await backupRows();
+      await user.click(screen.getByRole("button", { name: backUpNow }));
+      await screen.findByText(running);
+
+      fakeAdminJobs([{ ...failedWithoutError, id: 42, kind: "backup.create" }]);
+      await nextPoll();
+
+      const alert = await screen.findByRole("alert");
+      expect(within(alert).getByText("The backup failed.")).toBeInTheDocument();
+      expect(
+        within(alert).getByRole("link", { name: "See the failed jobs" }),
+      ).toBeInTheDocument();
     });
 
     it("given a running backup, when another job fails, then the page keeps waiting", async () => {
