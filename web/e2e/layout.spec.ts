@@ -579,6 +579,54 @@ test("given a phone screen and audit events, when the audit log loads with filte
   );
 });
 
+test("given a phone screen and failed jobs with a long error, when the failed jobs page loads, then the page fits without horizontal scroll, the table scrolls on its own and its more button is a touch target", async ({
+  page,
+}) => {
+  await fakeAdminSession(page);
+  // An error of 1,000 characters, the most that a job keeps, without a space
+  // to wrap at, checks that a cell cannot push the page wider.
+  const longError =
+    `open inbox file: ${"/var/lib/verve/inbox/".repeat(60)}`.slice(0, 1000);
+  await page.route(
+    (url) => url.pathname === "/api/v1/admin/jobs",
+    (route) =>
+      route.fulfill({
+        json: {
+          items: [
+            {
+              id: 2,
+              kind: "backup.run",
+              status: "failed",
+              attempts: 1,
+              createdAt: "2026-11-10T02:00:00Z",
+              finishedAt: "2026-11-10T02:00:04Z",
+              lastError: "write archive: no space left on device",
+            },
+            {
+              id: 1,
+              kind: "cleanup.inbox",
+              status: "failed",
+              attempts: 3,
+              createdAt: "2026-11-09T03:00:00Z",
+              finishedAt: "2026-11-09T03:20:00Z",
+              lastError: longError,
+            },
+          ],
+          nextCursor: "1",
+        },
+      }),
+  );
+
+  await page.goto("/admin/jobs");
+  const table = page.getByRole("table", { name: "Failed jobs" });
+  await expect(table.getByText("Scheduled backup")).toBeVisible();
+  await expect(table.getByText(longError)).toBeVisible();
+
+  await expectNoHorizontalScroll(page);
+  await expectScrollsOnItsOwn(table);
+  await expectTouchTarget(page.getByRole("button", { name: "Show more jobs" }));
+});
+
 test.describe("wide screen", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
