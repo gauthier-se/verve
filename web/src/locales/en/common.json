@@ -131,6 +131,37 @@
     "title": "Audit log"
   },
   "backups": {
+    "backUpNow": "Back up now",
+    "columns": {
+      "date": "Date",
+      "download": "Download",
+      "reason": "Reason",
+      "size": "Size"
+    },
+    "description": "The backups of the database, newest first. Verve makes one on a schedule, before every migration and when you ask for it.",
+    "done": "The backup is done.",
+    "download": "Download",
+    "downloadLabel": "Download the backup of {{date}}",
+    "empty": "No backup yet.",
+    "failed": "The backup failed: {{error}}",
+    "failedWithoutError": "The backup failed.",
+    "nextRun": "Next scheduled backup:",
+    "offSite": {
+      "binary": "Off-site copies with the binary",
+      "docker": "Off-site copies with Docker",
+      "responsibility": "Copying the backups off-site is up to you: Verve keeps them in its data directory only, on the same disk as the database.",
+      "secretKey": "An archive holds the secret key of the instance, which decrypts its stored secrets: keep it as safe as a password.",
+      "title": "Off-site copies"
+    },
+    "reasons": {
+      "manual": "Manual",
+      "preMigration": "Before a migration",
+      "preRestore": "Before a restore",
+      "scheduled": "Scheduled"
+    },
+    "running": "The backup is running. This page updates once it is in the list.",
+    "scheduleOff": "Scheduled backups are off.",
+    "seeFailedJobs": "See the failed jobs",
     "title": "Backups"
   },
   "blockRules": {
