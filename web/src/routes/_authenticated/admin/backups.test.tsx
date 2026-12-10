@@ -1,6 +1,7 @@
-import { screen, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { http } from "msw";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { CurrentUser } from "@/api/generated";
 import {
@@ -11,6 +12,7 @@ import {
   manualBackup,
   nextRun,
 } from "@/test/backups";
+import { failedBackup, fakeAdminJobs } from "@/test/jobs";
 import { rejection } from "@/test/problem";
 import { renderRoute } from "@/test/render";
 import { admin, fakeAuth, server } from "@/test/server";
@@ -50,7 +52,53 @@ function cellTexts(row: HTMLElement) {
     .map((cell) => normalize(cell.textContent));
 }
 
+/** Moves the focus with Tab until it reaches `target`. */
+async function tabTo(user: UserEvent, target: HTMLElement) {
+  for (let i = 0; i < 40 && document.activeElement !== target; i++) {
+    await user.tab();
+  }
+  expect(target).toHaveFocus();
+}
+
+/** The time of the tests of a manual backup, after the backups of the list. */
+const now = new Date("2026-11-11T15:00:00Z");
+
+/** The text that says that a backup is running, in English. */
+const running =
+  "The backup is running. This page updates once it is in the list.";
+
+/** The manual backup that the request of the tests makes. */
+const newBackup = backup("manual", "2026-11-11T15:00:00Z", 220_000_000);
+
+/**
+ * Fakes the timers, which advance on their own with real time, so that the
+ * page polls when the test advances them.
+ */
+function useFakePolling() {
+  vi.useFakeTimers({
+    toFake: [
+      "setTimeout",
+      "clearTimeout",
+      "setInterval",
+      "clearInterval",
+      "Date",
+    ],
+    shouldAdvanceTime: true,
+  });
+  vi.setSystemTime(now);
+  return userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+}
+
+/** Advances the fake timers past one poll of 5 seconds. */
+async function nextPoll() {
+  await act(() => vi.advanceTimersByTimeAsync(5_000));
+}
+
 describe("backups page", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   describe("list", () => {
     it("given backups, then the table lists the backups of GET /api/v1/admin/backups in the order of the API, newest first, with their date in the timezone of the admin, their translated reason and their size", async () => {
       fakeAdminBackups(backups, { nextRun });
@@ -235,6 +283,217 @@ describe("backups page", () => {
 
       expect(await backupRows()).toHaveLength(1);
       expect(screen.queryByText("No backup yet.")).not.toBeInTheDocument();
+    });
+  });
+
+  describe("back up now", () => {
+    it("given the page, when the admin backs up now, then the app sends POST /api/v1/admin/backups, says that the backup is running and disables the button", async () => {
+      const user = useFakePolling();
+      const { state } = fakeAdminBackups(backups, { nextRun });
+      fakeAdminJobs([]);
+      await openBackupsPage();
+      await backupRows();
+
+      await user.click(screen.getByRole("button", { name: backUpNow }));
+
+      expect(await screen.findByRole("status")).toHaveTextContent(running);
+      expect(state.created).toHaveLength(1);
+      expect(screen.getByRole("button", { name: backUpNow })).toBeDisabled();
+    });
+
+    it("given a running backup, then the page fetches the list every 5 seconds until it holds a manual archive created after the request, then shows it, says that it is done and enables the button", async () => {
+      const user = useFakePolling();
+      const { state, replace } = fakeAdminBackups(backups, { nextRun });
+      fakeAdminJobs([]);
+      await openBackupsPage();
+      await backupRows();
+      await user.click(screen.getByRole("button", { name: backUpNow }));
+      await screen.findByText(running);
+      const listed = state.listed;
+
+      await nextPoll();
+      await waitFor(() => {
+        expect(state.listed).toBe(listed + 1);
+      });
+      expect(screen.getByText(running)).toBeInTheDocument();
+
+      replace([newBackup, ...backups]);
+      await nextPoll();
+
+      expect(await screen.findByRole("status")).toHaveTextContent(
+        "The backup is done.",
+      );
+      expect(screen.getByRole("button", { name: backUpNow })).toBeEnabled();
+      expect(cellTexts((await backupRows())[0] as HTMLElement)).toEqual([
+        "Nov 11, 2026, 4:00 PM",
+        "Manual",
+        "220 MB",
+        "Download",
+      ]);
+      const done = state.listed;
+      await nextPoll();
+      await nextPoll();
+      expect(state.listed).toBe(done);
+    });
+
+    it("given a running backup, when the list holds only manual archives made before the request, then the page keeps waiting", async () => {
+      const user = useFakePolling();
+      const { state, replace } = fakeAdminBackups(backups, { nextRun });
+      fakeAdminJobs([]);
+      await openBackupsPage();
+      await backupRows();
+      await user.click(screen.getByRole("button", { name: backUpNow }));
+      await screen.findByText(running);
+
+      replace([backup("manual", "2026-11-11T14:59:59Z", 1_000), ...backups]);
+      const listed = state.listed;
+      await nextPoll();
+      await waitFor(() => {
+        expect(state.listed).toBe(listed + 1);
+      });
+
+      expect(await backupRows()).toHaveLength(5);
+      expect(screen.getByText(running)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: backUpNow })).toBeDisabled();
+    });
+
+    it("given the request fails, then the page says why and the button stays usable", async () => {
+      const user = userEvent.setup();
+      fakeAdminBackups(backups, { nextRun });
+      server.use(
+        http.post(adminBackupsPath, () =>
+          rejection({ status: 403, code: "forbidden" }),
+        ),
+      );
+      await openBackupsPage();
+      await backupRows();
+
+      await user.click(screen.getByRole("button", { name: backUpNow }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "You do not have permission to do this.",
+      );
+      expect(screen.queryByText(running)).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: backUpNow })).toBeEnabled();
+    });
+
+    it("given no backup, when the admin backs up now, then the backup appears in place of the empty state", async () => {
+      const user = useFakePolling();
+      const { replace } = fakeAdminBackups([]);
+      fakeAdminJobs([]);
+      await openBackupsPage();
+      await screen.findByText("No backup yet.");
+
+      await user.click(screen.getByRole("button", { name: backUpNow }));
+      await screen.findByText(running);
+      replace([newBackup]);
+      await nextPoll();
+
+      expect(await backupRows()).toHaveLength(1);
+      expect(screen.queryByText("No backup yet.")).not.toBeInTheDocument();
+    });
+  });
+
+  describe("failed backup", () => {
+    it("given the page, then it does not fetch the failed jobs until a backup runs", async () => {
+      fakeAdminBackups(backups, { nextRun });
+      const { queries } = fakeAdminJobs([]);
+      await openBackupsPage();
+      await backupRows();
+
+      expect(queries).toEqual([]);
+    });
+
+    it("given a running backup, when the job of its jobId appears among the failed jobs, then the page stops waiting, says that the backup failed with the error of the job and links to the failed jobs page", async () => {
+      const user = useFakePolling();
+      const { state } = fakeAdminBackups(backups, { nextRun, jobId: 42 });
+      const { queries } = fakeAdminJobs([]);
+      await openBackupsPage();
+      await backupRows();
+      await user.click(screen.getByRole("button", { name: backUpNow }));
+      await screen.findByText(running);
+      await waitFor(() => {
+        expect(queries).toContainEqual({ status: "failed" });
+      });
+
+      fakeAdminJobs([
+        {
+          ...failedBackup,
+          id: 42,
+          kind: "backup.create",
+          lastError:
+            "not enough free space: the backup needs about 4.5 MB, 1.2 MB available in /data/backups",
+        },
+      ]);
+      await nextPoll();
+
+      const alert = await screen.findByRole("alert");
+      expect(normalize(alert.textContent)).toContain(
+        "The backup failed: not enough free space: the backup needs about 4.5 MB, 1.2 MB available in /data/backups",
+      );
+      expect(
+        within(alert).getByRole("link", { name: "See the failed jobs" }),
+      ).toHaveAttribute("href", "/admin/jobs");
+      expect(screen.queryByText(running)).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: backUpNow })).toBeEnabled();
+      const listed = state.listed;
+      await nextPoll();
+      await nextPoll();
+      expect(state.listed).toBe(listed);
+    });
+
+    it("given a running backup, when another job fails, then the page keeps waiting", async () => {
+      const user = useFakePolling();
+      fakeAdminBackups(backups, { nextRun, jobId: 42 });
+      const { queries } = fakeAdminJobs([failedBackup]);
+      await openBackupsPage();
+      await backupRows();
+      await user.click(screen.getByRole("button", { name: backUpNow }));
+      await screen.findByText(running);
+
+      await nextPoll();
+      await waitFor(() => {
+        expect(queries.length).toBeGreaterThanOrEqual(2);
+      });
+
+      expect(screen.getByText(running)).toBeInTheDocument();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+  });
+
+  describe("keyboard", () => {
+    it("given the page, when the admin backs up now with the keyboard, then the app sends the request", async () => {
+      const user = useFakePolling();
+      const { state } = fakeAdminBackups(backups, { nextRun });
+      fakeAdminJobs([]);
+      await openBackupsPage();
+      await backupRows();
+
+      await tabTo(user, screen.getByRole("button", { name: backUpNow }));
+      await user.keyboard("{Enter}");
+
+      expect(await screen.findByText(running)).toBeInTheDocument();
+      expect(state.created).toHaveLength(1);
+    });
+
+    it("given backups, then the download links and the guides are reachable with the keyboard", async () => {
+      const user = userEvent.setup();
+      fakeAdminBackups([manualBackup], { nextRun });
+      await openBackupsPage();
+      await backupRows();
+
+      await tabTo(
+        user,
+        screen.getByRole("link", { name: "Off-site copies with Docker" }),
+      );
+      await tabTo(
+        user,
+        screen.getByRole("link", { name: "Off-site copies with the binary" }),
+      );
+      await tabTo(
+        user,
+        screen.getByRole("link", { name: /^Download the backup of/ }),
+      );
     });
   });
 });
