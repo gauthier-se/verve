@@ -188,6 +188,16 @@
     "username_taken": "Un autre compte a déjà ce nom d'utilisateur."
   },
   "failedJobs": {
+    "columns": {
+      "attempts": "Tentatives",
+      "createdAt": "Créée",
+      "finishedAt": "Terminée",
+      "kind": "Type",
+      "lastError": "Dernière erreur"
+    },
+    "description": "Les tâches en échec définitif, des plus récentes aux plus anciennes, avec leur dernière erreur. Une tâche en échec n'est pas relancée : la prochaine exécution de sa fonctionnalité prend le relais, comme la prochaine sauvegarde planifiée ou une nouvelle importation.",
+    "empty": "Aucune tâche en échec.",
+    "more": "Afficher plus de tâches",
     "title": "Tâches en échec"
   },
   "healthAutoExport": {
@@ -301,6 +311,40 @@
     "passwordRequired": "Saisissez un mot de passe.",
     "submit": "Créer le compte",
     "title": "Rejoindre Verve"
+  },
+  "jobKinds": {
+    "account": {
+      "delete": "Suppression de compte"
+    },
+    "aggregate": {
+      "recompute": "Recalcul des agrégats"
+    },
+    "audit": {
+      "purge": "Purge du journal d'audit"
+    },
+    "backup": {
+      "create": "Sauvegarde manuelle",
+      "run": "Sauvegarde planifiée"
+    },
+    "cleanup": {
+      "inbox": "Nettoyage des fichiers d'importation",
+      "sessions": "Nettoyage des sessions expirées",
+      "uploads": "Nettoyage des envois expirés"
+    },
+    "data": {
+      "delete": "Suppression de données"
+    },
+    "import": {
+      "hae": "Importation Health Auto Export",
+      "native": "Importation au format natif",
+      "xml": "Importation d'un export Apple Santé"
+    },
+    "jobs": {
+      "purge": "Purge des tâches"
+    },
+    "sources": {
+      "merge": "Fusion de sources"
+    }
   },
   "login": {
     "accountDeleted": "Votre compte est en cours de suppression, avec toutes ses données.",
