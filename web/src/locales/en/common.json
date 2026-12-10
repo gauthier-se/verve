@@ -186,6 +186,16 @@
     "username_taken": "Another account already has this username."
   },
   "failedJobs": {
+    "columns": {
+      "attempts": "Attempts",
+      "createdAt": "Created",
+      "finishedAt": "Ended",
+      "kind": "Kind",
+      "lastError": "Last error"
+    },
+    "description": "The jobs that failed for good, newest first, with their last error. A failed job is not retried: the next run of its feature follows it, such as the next scheduled backup or a new import.",
+    "empty": "No job failed.",
+    "more": "Show more jobs",
     "title": "Failed jobs"
   },
   "healthAutoExport": {
@@ -295,6 +305,40 @@
     "passwordRequired": "Enter a password.",
     "submit": "Create account",
     "title": "Join Verve"
+  },
+  "jobKinds": {
+    "account": {
+      "delete": "Account deletion"
+    },
+    "aggregate": {
+      "recompute": "Aggregate recompute"
+    },
+    "audit": {
+      "purge": "Audit log purge"
+    },
+    "backup": {
+      "create": "Manual backup",
+      "run": "Scheduled backup"
+    },
+    "cleanup": {
+      "inbox": "Import file cleanup",
+      "sessions": "Expired session cleanup",
+      "uploads": "Expired upload cleanup"
+    },
+    "data": {
+      "delete": "Data deletion"
+    },
+    "import": {
+      "hae": "Health Auto Export import",
+      "native": "Import in the native format",
+      "xml": "Import of an Apple Health export"
+    },
+    "jobs": {
+      "purge": "Job purge"
+    },
+    "sources": {
+      "merge": "Source merge"
+    }
   },
   "login": {
     "accountDeleted": "Your account is being deleted, with all its data.",
