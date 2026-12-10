@@ -132,6 +132,32 @@
     "title": "Journal d'audit"
   },
   "backups": {
+    "backUpNow": "Sauvegarder maintenant",
+    "columns": {
+      "date": "Date",
+      "download": "Téléchargement",
+      "reason": "Motif",
+      "size": "Taille"
+    },
+    "description": "Les sauvegardes de la base de données, des plus récentes aux plus anciennes. Verve en fait une selon un planning, avant chaque migration et à votre demande.",
+    "download": "Télécharger",
+    "downloadLabel": "Télécharger la sauvegarde du {{date}}",
+    "empty": "Aucune sauvegarde pour l'instant.",
+    "nextRun": "Prochaine sauvegarde planifiée :",
+    "offSite": {
+      "binary": "Copies hors site avec le binaire",
+      "docker": "Copies hors site avec Docker",
+      "responsibility": "Copier les sauvegardes hors site est à votre charge : Verve les garde uniquement dans son répertoire de données, sur le même disque que la base.",
+      "secretKey": "Une archive contient la clé secrète de l'instance, qui déchiffre ses secrets enregistrés : gardez-la aussi précieusement qu'un mot de passe.",
+      "title": "Copies hors site"
+    },
+    "reasons": {
+      "manual": "Manuelle",
+      "preMigration": "Avant une migration",
+      "preRestore": "Avant une restauration",
+      "scheduled": "Planifiée"
+    },
+    "scheduleOff": "Les sauvegardes planifiées sont désactivées.",
     "title": "Sauvegardes"
   },
   "blockRules": {
