@@ -627,6 +627,49 @@ test("given a phone screen and failed jobs with a long error, when the failed jo
   await expectTouchTarget(page.getByRole("button", { name: "Show more jobs" }));
 });
 
+test("given a phone screen and backups, when the backups page loads, then the page fits without horizontal scroll, the list scrolls on its own and its controls are touch targets", async ({
+  page,
+}) => {
+  await fakeAdminSession(page);
+  await page.route(
+    (url) => url.pathname === "/api/v1/admin/backups",
+    (route) =>
+      route.fulfill({
+        json: {
+          items: [
+            {
+              name: "verve-0.4.0-20261111T140305Z-manual.tar.zst",
+              createdAt: "2026-11-11T14:03:05Z",
+              reason: "manual",
+              size: 219_812_345,
+            },
+            {
+              name: "verve-0.4.0-20261110T093000Z-pre-migration.tar.zst",
+              createdAt: "2026-11-10T09:30:00Z",
+              reason: "pre-migration",
+              size: 1_250_000,
+            },
+          ],
+          nextRun: "2026-11-12T02:00:00Z",
+        },
+      }),
+  );
+
+  await page.goto("/admin/backups");
+  const table = page.getByRole("table", { name: "Backups" });
+  await expect(table.getByText("Before a migration")).toBeVisible();
+
+  await expectNoHorizontalScroll(page);
+  await expectScrollsOnItsOwn(table);
+  await expectTouchTarget(page.getByRole("button", { name: "Back up now" }));
+  await expectTouchTarget(
+    page.getByRole("link", { name: "Off-site copies with Docker" }),
+  );
+  await expectTouchTarget(
+    page.getByRole("link", { name: "Off-site copies with the binary" }),
+  );
+});
+
 test.describe("wide screen", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
