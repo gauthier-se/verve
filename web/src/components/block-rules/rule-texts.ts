@@ -50,7 +50,11 @@ export function typeName(key: string, metrics: MetricsByKey, i18n: i18n) {
 }
 
 /** Formats `iso` as a day in `timeZone`, the timezone of the browser if null. */
-function formatDay(iso: string | number, lng: string, timeZone: string | null) {
+export function formatDay(
+  iso: string | number,
+  lng: string,
+  timeZone: string | null,
+) {
   return formatDate(new Date(iso), lng, {
     dateStyle: "medium",
     timeZone: timeZone ?? undefined,
@@ -150,10 +154,7 @@ export function ruleName(
   const { record, source, type } = rule;
   if (record !== undefined) {
     return t("blockRules.name.record", {
-      name:
-        record.kind === "workout"
-          ? activityName(record.activity ?? "", i18n)
-          : typeName(record.type ?? "", metrics, i18n),
+      name: recordSubject(record, metrics, i18n),
       start: formatDayAndTime(record.start, i18n.language, timeZone),
     });
   }
@@ -169,6 +170,17 @@ export function ruleName(
   return source?.displayName ?? "";
 }
 
+/** The activity of a workout, or the type of a sample, by its name. */
+function recordSubject(
+  record: BlockedRecord,
+  metrics: MetricsByKey,
+  i18n: i18n,
+) {
+  return record.kind === "workout"
+    ? activityName(record.activity ?? "", i18n)
+    : typeName(record.type ?? "", metrics, i18n);
+}
+
 /** The kind of `record` with its type or its activity. */
 function recordTitle(
   t: TFunction,
@@ -176,14 +188,10 @@ function recordTitle(
   metrics: MetricsByKey,
   i18n: i18n,
 ) {
-  if (record.kind === "workout") {
-    return t("blockRules.target.workout", {
-      activity: activityName(record.activity ?? "", i18n),
-    });
-  }
-  return t("blockRules.target.sample", {
-    type: typeName(record.type ?? "", metrics, i18n),
-  });
+  const subject = recordSubject(record, metrics, i18n);
+  return record.kind === "workout"
+    ? t("blockRules.target.workout", { activity: subject })
+    : t("blockRules.target.sample", { type: subject });
 }
 
 /**

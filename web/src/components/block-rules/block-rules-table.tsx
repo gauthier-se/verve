@@ -1,13 +1,20 @@
-import type { RefObject } from "react";
+import {
+  createColumnHelper,
+  tableFeatures,
+  useTable,
+} from "@tanstack/react-table";
+import { type RefObject, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { BlockRule } from "@/api/generated";
 import {
+  formatDay,
   levelLabel,
   type MetricsByKey,
   originLabel,
   periodText,
   ruleName,
+  type RuleTarget,
   ruleTarget,
 } from "@/components/block-rules/rule-texts";
 import { RemoveBlockRule } from "@/components/block-rules/remove-block-rule";
@@ -19,7 +26,19 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatDate, formatNumber } from "@/i18n/format";
+import { formatNumber } from "@/i18n/format";
+
+/** A row of the table: a rule, with what it matches. */
+interface RuleRow {
+  rule: BlockRule;
+  /** What the rule matches, as a title and its details. */
+  target: RuleTarget;
+  /** What the rule matches, in one line, which names its remove action. */
+  name: string;
+}
+
+const features = tableFeatures({});
+const columnHelper = createColumnHelper<typeof features, RuleRow>();
 
 interface BlockRulesTableProps {
   /** The rules of the user, in the order of the rows. */
@@ -36,8 +55,8 @@ interface BlockRulesTableProps {
 /**
  * The block rules of the user, in the order given: the level of each, what
  * it matches, its time range, its origin, the number of records it blocked,
- * its creation date and its remove action. The table scrolls on its own when it is wider than
- * the page.
+ * its creation date and its remove action. The table scrolls on its own when
+ * it is wider than the page.
  */
 export function BlockRulesTable({
   rules,
@@ -48,68 +67,111 @@ export function BlockRulesTable({
 }: BlockRulesTableProps) {
   const { t, i18n } = useTranslation();
   const lng = i18n.language;
+  const rows = useMemo(
+    () =>
+      rules.map((rule): RuleRow => ({
+        rule,
+        target: ruleTarget(t, i18n, rule, metrics, timeZone),
+        name: ruleName(t, i18n, rule, metrics, timeZone),
+      })),
+    [t, i18n, rules, metrics, timeZone],
+  );
+
+  const columns = useMemo(
+    () =>
+      columnHelper.columns([
+        columnHelper.accessor(({ rule }) => rule.level, {
+          id: "level",
+          header: () => t("blockRules.columns.level"),
+          cell: ({ getValue }) => levelLabel(t, getValue()),
+        }),
+        columnHelper.accessor(({ target }) => target, {
+          id: "target",
+          header: () => t("blockRules.columns.target"),
+          cell: ({ getValue }) => {
+            const { title, details } = getValue();
+            return (
+              <div className="flex min-w-48 flex-col gap-1 whitespace-normal">
+                <span className="font-medium break-words">{title}</span>
+                {details.map((detail) => (
+                  <span
+                    key={detail}
+                    className="break-words text-muted-foreground"
+                  >
+                    {detail}
+                  </span>
+                ))}
+              </div>
+            );
+          },
+        }),
+        columnHelper.accessor(({ rule }) => rule, {
+          id: "period",
+          header: () => t("blockRules.columns.period"),
+          cell: ({ getValue }) => periodText(t, getValue(), lng, timeZone),
+        }),
+        columnHelper.accessor(({ rule }) => rule.origin, {
+          id: "origin",
+          header: () => t("blockRules.columns.origin"),
+          cell: ({ getValue }) => originLabel(t, getValue()),
+        }),
+        columnHelper.accessor(({ rule }) => rule.blocked, {
+          id: "blocked",
+          header: () => t("blockRules.columns.blocked"),
+          cell: ({ getValue }) => formatNumber(getValue(), lng),
+        }),
+        columnHelper.accessor(({ rule }) => rule.createdAt, {
+          id: "createdAt",
+          header: () => t("blockRules.columns.created"),
+          cell: ({ getValue }) => formatDay(getValue(), lng, timeZone),
+        }),
+        columnHelper.display({
+          id: "actions",
+          header: () => t("blockRules.columns.actions"),
+          cell: ({ row }) => (
+            <RemoveBlockRule
+              id={row.original.rule.id}
+              name={row.original.name}
+              focusAfterRemoval={focusAfterRemoval}
+            />
+          ),
+        }),
+      ]),
+    [t, lng, timeZone, focusAfterRemoval],
+  );
+
+  const table = useTable({
+    features,
+    columns,
+    data: rows,
+    getRowId: ({ rule }) => String(rule.id),
+  });
 
   return (
     <Table aria-labelledby={labelledBy}>
       <TableHeader>
-        <TableRow>
-          <TableHead>{t("blockRules.columns.level")}</TableHead>
-          <TableHead>{t("blockRules.columns.target")}</TableHead>
-          <TableHead>{t("blockRules.columns.period")}</TableHead>
-          <TableHead>{t("blockRules.columns.origin")}</TableHead>
-          <TableHead>{t("blockRules.columns.blocked")}</TableHead>
-          <TableHead>{t("blockRules.columns.created")}</TableHead>
-          <TableHead>{t("blockRules.columns.actions")}</TableHead>
-        </TableRow>
+        {table.getHeaderGroups().map((group) => (
+          <TableRow key={group.id}>
+            {group.headers.map((header) => (
+              <TableHead key={header.id}>
+                {header.isPlaceholder ? null : (
+                  <table.FlexRender header={header} />
+                )}
+              </TableHead>
+            ))}
+          </TableRow>
+        ))}
       </TableHeader>
       <TableBody>
-        {rules.map((rule) => {
-          const target = ruleTarget(t, i18n, rule, metrics, timeZone);
-          return (
-            <TableRow key={rule.id}>
-              <TableCell className="align-top">
-                {levelLabel(t, rule.level)}
+        {table.getRowModel().rows.map((row) => (
+          <TableRow key={row.id}>
+            {row.getAllCells().map((cell) => (
+              <TableCell key={cell.id} className="align-top">
+                <table.FlexRender cell={cell} />
               </TableCell>
-              <TableCell className="align-top">
-                <div className="flex min-w-48 flex-col gap-1 whitespace-normal">
-                  <span className="font-medium break-words">
-                    {target.title}
-                  </span>
-                  {target.details.map((detail) => (
-                    <span
-                      key={detail}
-                      className="break-words text-muted-foreground"
-                    >
-                      {detail}
-                    </span>
-                  ))}
-                </div>
-              </TableCell>
-              <TableCell className="align-top">
-                {periodText(t, rule, lng, timeZone)}
-              </TableCell>
-              <TableCell className="align-top">
-                {originLabel(t, rule.origin)}
-              </TableCell>
-              <TableCell className="align-top">
-                {formatNumber(rule.blocked, lng)}
-              </TableCell>
-              <TableCell className="align-top">
-                {formatDate(new Date(rule.createdAt), lng, {
-                  dateStyle: "medium",
-                  timeZone: timeZone ?? undefined,
-                })}
-              </TableCell>
-              <TableCell className="align-top">
-                <RemoveBlockRule
-                  id={rule.id}
-                  name={ruleName(t, i18n, rule, metrics, timeZone)}
-                  focusAfterRemoval={focusAfterRemoval}
-                />
-              </TableCell>
-            </TableRow>
-          );
-        })}
+            ))}
+          </TableRow>
+        ))}
       </TableBody>
     </Table>
   );
