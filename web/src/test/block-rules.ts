@@ -160,9 +160,11 @@ function sameRule(a: BlockRule, b: BlockRule) {
 }
 
 /**
- * Fakes GET, POST and DELETE /api/v1/block-rules with `rules`. GET lists
- * them in the order given, by pages of `pageSize` rules: a cursor is the
- * index of the first rule of its page. POST answers 201 with a manual rule
+ * Fakes GET, POST and DELETE /api/v1/block-rules with `rules`, whose ids
+ * fall from the newest. GET lists them in the order given, by pages of
+ * `pageSize` rules: a cursor is the id of the last rule of its page, and the
+ * next page holds the rules of smaller ids, as the keyset of the server
+ * does, so that a removal does not shift the next pages. POST answers 201 with a manual rule
  * of the body, of id one more than the largest, created at `createdAt`, with
  * its source among `allSources`, which GET then lists first. A rule equal to
  * one listed answers 409 block_rule_exists. DELETE removes a rule, which GET
@@ -190,11 +192,16 @@ export function fakeBlockRules(
           code: "validation_failed",
         });
       }
-      const start = Number(cursor ?? 0);
-      const next = start + pageSize;
+      const after = (id: number) => listed.filter((rule) => rule.id < id);
+      const items = (cursor === null ? listed : after(Number(cursor))).slice(
+        0,
+        pageSize,
+      );
+      const last = items.at(-1);
+      const more = last !== undefined && after(last.id).length > 0;
       return HttpResponse.json({
-        items: listed.slice(start, next),
-        ...(next < listed.length && { nextCursor: String(next) }),
+        items,
+        ...(more && { nextCursor: String(last.id) }),
       });
     }),
     http.post<never, BlockRuleBody>(blockRulesPath, async ({ request }) => {

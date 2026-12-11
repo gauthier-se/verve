@@ -1302,7 +1302,7 @@ describe("block rules page", () => {
       "given the app in $lng, then the page, its table, the levels, the targets, the periods, the origins, the numbers, the dates and the more button are translated",
       async ({ lng, title, description, columns, rows, more }) => {
         fakeMetrics();
-        fakeBlockRules([...rules, { ...healthAutoExportRule, id: 100 }], {
+        fakeBlockRules([...rules, { ...healthAutoExportRule, id: 0 }], {
           pageSize: rules.length,
         });
         await openTranslatedPage(lng, title);
