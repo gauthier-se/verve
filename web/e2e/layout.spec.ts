@@ -694,6 +694,95 @@ test("given a phone screen and backups, when the backups page loads, then the pa
   );
 });
 
+test("given a phone screen and sources, when the sources page loads, then the page fits without horizontal scroll, the table scrolls on its own, and the menu of a source and its dialogs fit with touch targets", async ({
+  page,
+}) => {
+  await fakeAdminSession(page);
+  // Long names check that a cell or the title of a dialog cannot push the
+  // page wider.
+  const displayName = "a-source-with-a-display-name-longer-than-a-phone-screen";
+  const source = {
+    id: 1,
+    displayName,
+    name: "a-source-received-with-a-name-longer-than-a-phone-screen",
+    deviceModel: "Watch",
+    kind: "watch",
+    kindSetByUser: false,
+    firstSeenAt: "2026-11-10T08:00:00Z",
+    lastSeenAt: "2026-11-11T07:00:00Z",
+    sampleCount: 4_812_345,
+    mergedInto: null,
+  };
+  await page.route("/api/v1/sources", (route) =>
+    route.fulfill({ json: { items: [source] } }),
+  );
+  await page.route("/api/v1/sources/1", async (route) => {
+    const body = route.request().postDataJSON() as Record<string, unknown>;
+    await route.fulfill({ json: { ...source, ...body, kindSetByUser: true } });
+  });
+
+  await page.goto("/settings/sources");
+  const table = page.getByRole("table", { name: "Sources" });
+  await expect(table.getByText(displayName)).toBeVisible();
+
+  await expectNoHorizontalScroll(page);
+  await expectScrollsOnItsOwn(table);
+  const actions = table.getByRole("button", {
+    name: `Actions for ${displayName}`,
+  });
+  await expectTouchTarget(actions);
+
+  for (const action of ["Rename", "Change kind"]) {
+    await actions.click();
+    const menu = page.getByRole("menu");
+    await expect(menu).toBeVisible();
+    await waitForAnimations(menu);
+    await expectNoHorizontalScroll(page);
+    for (const item of await menu.getByRole("menuitem").all()) {
+      await expectTouchTarget(item);
+    }
+    await menu.getByRole("menuitem", { name: action }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await waitForAnimations(dialog);
+    await expectNoHorizontalScroll(page);
+    for (const button of await dialog.getByRole("button").all()) {
+      if (await button.isVisible()) {
+        await expectTouchTarget(button);
+      }
+    }
+    if (action === "Rename") {
+      await expectTouchTarget(dialog.getByLabel("Name"));
+      await dialog.getByRole("button", { name: "Cancel" }).click();
+      await expect(dialog).toBeHidden();
+    } else {
+      const kind = dialog.getByLabel("Kind");
+      await expectTouchTarget(kind);
+      await kind.selectOption({ label: "Ring" });
+      await dialog.getByRole("button", { name: "Change kind" }).click();
+      await expect(dialog).toBeHidden();
+    }
+  }
+  await expect(table.getByRole("cell", { name: "Ring" })).toBeVisible();
+  await expectNoHorizontalScroll(page);
+});
+
+test("given a phone screen and no source, when the sources page loads, then it fits without horizontal scroll and its link to the imports is a touch target", async ({
+  page,
+}) => {
+  await fakeAdminSession(page);
+  await page.route("/api/v1/sources", (route) =>
+    route.fulfill({ json: { items: [] } }),
+  );
+
+  await page.goto("/settings/sources");
+  const empty = page.getByRole("region", { name: "No sources yet" });
+  await expect(empty).toBeVisible();
+
+  await expectNoHorizontalScroll(page);
+  await expectTouchTarget(empty.getByRole("link", { name: "Go to imports" }));
+});
+
 test.describe("wide screen", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
