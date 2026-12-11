@@ -869,6 +869,77 @@ test("given a phone screen and no source, when the sources page loads, then it f
   await expectTouchTarget(empty.getByRole("link", { name: "Go to imports" }));
 });
 
+test("given a phone screen and the priorities of a type, when its editor loads, then the page fits without horizontal scroll and the controls of each source and of the page are touch targets", async ({
+  page,
+}) => {
+  await fakeAdminSession(page);
+  const bodyMass = {
+    key: "body_mass",
+    identifier: "HKQuantityTypeIdentifierBodyMass",
+    curated: true,
+    aggregation: "discrete",
+    group: "body",
+    kind: "quantity",
+    unit: "kg",
+    values: [],
+    availability: {
+      count: 730,
+      firstAt: "2025-01-15T08:00:00Z",
+      lastAt: "2026-11-09T07:00:00Z",
+    },
+  };
+  await page.route("/api/v1/metrics", (route) =>
+    route.fulfill({ json: { items: [bodyMass] } }),
+  );
+  // A long name checks that a source cannot push the page wider.
+  const name = "a-scale-with-a-display-name-longer-than-a-phone-screen";
+  await page.route("/api/v1/metrics/body_mass/sources", (route) =>
+    route.fulfill({
+      json: {
+        order: [
+          { id: 4, displayName: name, kind: "scale" },
+          { id: 3, displayName: "Health", kind: "manual" },
+        ],
+        ignored: [{ id: 2, displayName: "Alex's iPhone", kind: "phone" }],
+        combine: false,
+      },
+    }),
+  );
+
+  await page.goto("/settings/priorities/body_mass");
+  const order = page.getByRole("list", { name: "Sources in order" });
+  await expect(order.getByRole("listitem")).toHaveCount(2);
+
+  await expectNoHorizontalScroll(page);
+  await expectTouchTarget(order.getByRole("button", { name: `Move ${name}` }));
+  await expectTouchTarget(
+    order.getByRole("button", { name: `Ignore ${name}` }),
+  );
+  await expectTouchTarget(
+    page
+      .getByRole("list", { name: "Ignored sources" })
+      .getByRole("button", { name: "Use Alex's iPhone again" }),
+  );
+  await expectTouchTarget(page.getByRole("button", { name: "Save" }));
+  await expectTouchTarget(page.getByRole("button", { name: "Undo changes" }));
+});
+
+test("given a phone screen and no data, when the source priorities page loads, then it fits without horizontal scroll and its link to the imports is a touch target", async ({
+  page,
+}) => {
+  await fakeAdminSession(page);
+  await page.route("/api/v1/metrics", (route) =>
+    route.fulfill({ json: { items: [] } }),
+  );
+
+  await page.goto("/settings/priorities");
+  const empty = page.getByRole("region", { name: "No data yet" });
+  await expect(empty).toBeVisible();
+
+  await expectNoHorizontalScroll(page);
+  await expectTouchTarget(empty.getByRole("link", { name: "Go to imports" }));
+});
+
 test.describe("wide screen", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
