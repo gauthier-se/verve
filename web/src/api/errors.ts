@@ -92,7 +92,7 @@ export function errorMessage(error: unknown, i18n: i18n): string {
     "retryAfter" in error &&
     typeof error.retryAfter === "number"
   ) {
-    return i18n.t("errors.rate_limited_wait", {
+    return i18n.t("rateLimitedWait", {
       wait: formatDuration(error.retryAfter, i18n.language),
     });
   }
