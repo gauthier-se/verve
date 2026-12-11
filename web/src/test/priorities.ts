@@ -1,7 +1,16 @@
 import { http, HttpResponse } from "msw";
 
-import type { Metric } from "@/api/generated";
+import type { Metric, MetricPriorities, MetricSource } from "@/api/generated";
+import { problemResponse } from "@/test/problem";
 import { server } from "@/test/server";
+import {
+  alexPhone,
+  autoExport,
+  healthApp,
+  myFitnessPal,
+  myWatch,
+  scale,
+} from "@/test/sources";
 
 /** The path of the metric types and the data availability of the user. */
 export const metricsPath = "/api/v1/metrics";
@@ -97,5 +106,59 @@ export const allMetrics = [
 export function fakeMetrics(metrics: Metric[] = allMetrics) {
   server.use(
     http.get(metricsPath, () => HttpResponse.json({ items: metrics })),
+  );
+}
+
+/** The path of the priorities of the sources of the type of `key`. */
+export function metricSourcesPath(key: string) {
+  return `${metricsPath}/${key}/sources`;
+}
+
+/** A source as the priorities of a type list it. */
+function metricSource({ id, displayName, kind }: MetricSource): MetricSource {
+  return { id, displayName, kind };
+}
+
+/**
+ * The priorities of the body mass: the scale first, then a nutrition app and
+ * the entries made by hand, and the phone ignored.
+ */
+export const bodyMassPriorities: MetricPriorities = {
+  order: [scale, myFitnessPal, healthApp].map(metricSource),
+  ignored: [alexPhone].map(metricSource),
+  combine: false,
+};
+
+/**
+ * The priorities of the step count, in the default order of the activity
+ * types, without an ignored source.
+ */
+export const stepCountPriorities: MetricPriorities = {
+  order: [autoExport, myWatch, alexPhone, healthApp].map(metricSource),
+  ignored: [],
+  combine: false,
+};
+
+/**
+ * Fakes GET /api/v1/metrics/{type}/sources with the priorities of each type
+ * of `priorities`, by its key: any other type answers 404 not_found.
+ */
+export function fakeMetricSources(
+  priorities: Record<string, MetricPriorities> = {
+    body_mass: bodyMassPriorities,
+    step_count: stepCountPriorities,
+  },
+) {
+  server.use(
+    http.get<{ type: string }>(`${metricsPath}/:type/sources`, ({ params }) => {
+      const found = priorities[params.type];
+      return found === undefined
+        ? problemResponse({
+            title: "Not Found",
+            status: 404,
+            code: "not_found",
+          })
+        : HttpResponse.json(found);
+    }),
   );
 }
