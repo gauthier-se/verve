@@ -1,8 +1,9 @@
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
-import { classifyApiError } from "@/api/errors";
+import { classifyApiError, errorMessage } from "@/api/errors";
 import { getMeta } from "@/api/generated";
+import { initI18n } from "@/i18n";
 import { problemResponse } from "@/test/problem";
 import { server } from "@/test/server";
 
@@ -111,6 +112,23 @@ describe("classifyApiError", () => {
     "given %o, which the client does not throw for a response, then it is other",
     (error) => {
       expect(classifyApiError(error)).toBe("other");
+    },
+  );
+});
+
+describe("errorMessage", () => {
+  it.each([
+    { lng: "en", message: "Something went wrong. Try again." },
+    { lng: "fr", message: "Une erreur s'est produite. Réessayez." },
+  ])(
+    "given a problem whose code is rate_limited_wait, which the API does not send, when errorMessage translates it in $lng, then it is the generic message",
+    async ({ lng, message }) => {
+      const i18n = await initI18n();
+      await i18n.changeLanguage(lng);
+
+      expect(
+        errorMessage({ status: 429, code: "rate_limited_wait" }, i18n),
+      ).toBe(message);
     },
   );
 });
