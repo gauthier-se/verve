@@ -2,6 +2,7 @@ import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { initI18n } from "@/i18n";
+import { fakeMetrics, fakeMetricSources } from "@/test/priorities";
 import { currentPages, linkedPages, openSection } from "@/test/sections";
 import { member } from "@/test/server";
 import { fakeTokens, iPhoneToken } from "@/test/tokens";
@@ -71,11 +72,16 @@ describe("settings layout", () => {
 
   it.each([
     ...settings.en.pages.map(({ name, path }) => ({ path, current: name })),
-    { path: "/settings/priorities/body_mass", current: "Source priorities" },
+    {
+      path: "/settings/priorities/body_mass",
+      current: "Source priorities",
+    },
   ])(
     "given $path, then the navigation marks $current as the current page",
     async ({ path, current }) => {
       fakeTokens();
+      fakeMetrics();
+      fakeMetricSources();
       const { nav } = await openSettings(path);
 
       expect(currentPages(nav)).toEqual([current]);
@@ -93,6 +99,7 @@ describe("settings layout", () => {
     async ({ lng, navigation, path, heading }) => {
       const i18n = await initI18n();
       await i18n.changeLanguage(lng);
+      fakeMetrics();
 
       const { router } = await openSettings(path, navigation);
 
@@ -126,7 +133,7 @@ describe("settings layout", () => {
   });
 
   it("given a path below the settings that no page has, then the not-found page shows inside the settings layout", async () => {
-    const { router } = await openSettings("/settings/priorities/body_mass");
+    const { router } = await openSettings("/settings/no-such-page");
 
     const main = screen.getByRole("main");
     expect(
@@ -139,7 +146,7 @@ describe("settings layout", () => {
       }),
     ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe(
-      "/settings/priorities/body_mass",
+      "/settings/no-such-page",
     );
   });
 });
