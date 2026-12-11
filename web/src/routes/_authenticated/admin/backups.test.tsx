@@ -491,8 +491,6 @@ describe("backups page", () => {
       await waitFor(async () => {
         expect(await backupRows()).toHaveLength(5);
       });
-      // The failed jobs can answer after the list, up to the next poll.
-      await nextPoll();
 
       expect(await screen.findByRole("alert")).toHaveTextContent(
         "The backup failed: write archive: no space left on device",

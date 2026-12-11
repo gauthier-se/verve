@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { errorMessage } from "@/api/errors";
@@ -32,11 +32,15 @@ interface RequestedBackup {
   known: ReadonlySet<string>;
 }
 
-/** The outcome of the backup `requested`, from the lists of the server. */
+/**
+ * The outcome of the backup `requested`, from the lists of the server.
+ * `failedJobsRead` tells whether the failed jobs answered the last poll.
+ */
 function outcome(
   requested: RequestedBackup | undefined,
   backups: Backup[] | undefined,
   failedJobs: Job[] | undefined,
+  failedJobsRead: boolean,
 ): { state: "idle" | "running" | "done" } | { state: "failed"; job: Job } {
   if (requested === undefined) {
     return { state: "idle" };
@@ -49,7 +53,9 @@ function outcome(
   const hasNewArchive = backups?.some(
     (backup) => backup.reason === "manual" && !requested.known.has(backup.name),
   );
-  return { state: hasNewArchive ? "done" : "running" };
+  // Until the failed jobs of the poll that brought the archive are read, the
+  // job may have failed: the page keeps waiting.
+  return { state: hasNewArchive && failedJobsRead ? "done" : "running" };
 }
 
 /** The names of the manual archives of `backups`. */
@@ -76,25 +82,43 @@ function Backups() {
   const headingId = useId();
   const timeZone = user.timezone ?? browserTimezone();
   const [requested, setRequested] = useState<RequestedBackup>();
-  // Whether a backup runs, kept from the last render, which the queries poll on.
+  // Whether a backup runs, kept from the last render, which the timer polls on.
   const [running, setRunning] = useState(false);
-  const backups = useQuery({
-    ...listAdminBackupsOptions(),
-    refetchInterval: running ? runningPollMs : false,
-  });
+  const backups = useQuery(listAdminBackupsOptions());
   const failedJobs = useQuery({
     ...listAdminJobsOptions({ query: { status: "failed" } }),
     // The failed jobs, newest first: a backup that just failed is on the
     // first page.
     enabled: running,
-    refetchInterval: running ? runningPollMs : false,
   });
   const backUp = useMutation(createAdminBackupMutation());
   const list = backups.data;
-  const result = outcome(requested, list?.items, failedJobs.data?.items);
+  const result = outcome(
+    requested,
+    list?.items,
+    failedJobs.data?.items,
+    failedJobs.isSuccess && !failedJobs.isFetching,
+  );
   if ((result.state === "running") !== running) {
     setRunning(result.state === "running");
   }
+
+  // One timer polls both lists, so that the failed jobs are always read in the
+  // same poll as the list, before an archive of the list can end the wait.
+  const { refetch: refetchBackups } = backups;
+  const { refetch: refetchFailedJobs } = failedJobs;
+  useEffect(() => {
+    if (!running) {
+      return;
+    }
+    const timer = setInterval(() => {
+      void refetchBackups();
+      void refetchFailedJobs();
+    }, runningPollMs);
+    return () => {
+      clearInterval(timer);
+    };
+  }, [running, refetchBackups, refetchFailedJobs]);
 
   // The list must be loaded, so that the page knows which archives are new.
   const startBackup = (items: Backup[]) => {
