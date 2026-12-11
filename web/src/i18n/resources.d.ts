@@ -615,7 +615,7 @@ export default interface Resources {
       },
       "empty": {
         "description": "The types of your data appear here with your first import, so that you can choose which source counts first for each of them.",
-        "imports": "View imports",
+        "imports": "Go to imports",
         "title": "No data yet"
       },
       "ignored": {
