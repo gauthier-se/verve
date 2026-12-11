@@ -34,10 +34,11 @@ interface ChangeSourceKindProps {
 
 /**
  * The change of the kind of `source` among every kind, its own selected,
- * which says that it recomputes the types of the source. Once the API
- * changed it, the row shows the source as the API answered it, and the
- * dialog closes. Until then, the dialog stays open, with the error of a
- * change that failed.
+ * which says that it recomputes the types of the source. It cannot send the
+ * kind that the source has, which would keep a detected kind as set by the
+ * user. Once the API changed it, the row shows the source as the API
+ * answered it, and the dialog closes. Until then, the dialog stays open, with
+ * the error of a change that failed.
  */
 export function ChangeSourceKind({ source, onDone }: ChangeSourceKindProps) {
   const { t, i18n } = useTranslation();
@@ -58,6 +59,10 @@ export function ChangeSourceKind({ source, onDone }: ChangeSourceKindProps) {
       className="grid gap-4"
       onSubmit={(event) => {
         event.preventDefault();
+        // Enter in the form submits it, whatever its button.
+        if (kind === source.kind) {
+          return;
+        }
         change.mutate({ path: { id: source.id }, body: { kind } });
       }}
     >
@@ -107,7 +112,7 @@ export function ChangeSourceKind({ source, onDone }: ChangeSourceKindProps) {
           type="submit"
           size="lg"
           className="min-h-11"
-          disabled={change.isPending}
+          disabled={kind === source.kind || change.isPending}
         >
           {t("sources.kind.submit")}
         </Button>
