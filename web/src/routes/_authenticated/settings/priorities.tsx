@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { errorMessage } from "@/api/errors";
 import { listMetricsOptions } from "@/api/generated/@tanstack/react-query.gen";
 import { typesWithData } from "@/components/priorities/metric-types";
-import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/empty-state";
 
 export const Route = createFileRoute("/_authenticated/settings/priorities")({
   component: SourcePriorities,
@@ -43,7 +43,12 @@ function SourcePriorities() {
       )}
       {metrics.data &&
         (types.length === 0 ? (
-          <EmptyState />
+          <EmptyState
+            title={t("sourcePriorities.empty.title")}
+            description={t("sourcePriorities.empty.description")}
+            linkTo="/imports"
+            linkLabel={t("sourcePriorities.empty.imports")}
+          />
         ) : (
           <ul aria-labelledby={headingId} className="flex flex-col gap-1">
             {types.map(({ metric, name }) => (
@@ -60,33 +65,5 @@ function SourcePriorities() {
           </ul>
         ))}
     </div>
-  );
-}
-
-/**
- * Where the data comes from, in place of the list while the user has no
- * data, with a link to the imports page.
- */
-function EmptyState() {
-  const { t } = useTranslation();
-  const headingId = useId();
-
-  return (
-    <section
-      aria-labelledby={headingId}
-      className="flex flex-col items-start gap-4 rounded-xl border border-dashed p-6"
-    >
-      <div className="flex flex-col gap-2">
-        <h2 id={headingId} className="font-heading text-lg font-medium">
-          {t("sourcePriorities.empty.title")}
-        </h2>
-        <p className="text-muted-foreground">
-          {t("sourcePriorities.empty.description")}
-        </p>
-      </div>
-      <Button asChild variant="outline" size="lg" className="min-h-11">
-        <Link to="/imports">{t("sourcePriorities.empty.imports")}</Link>
-      </Button>
-    </section>
   );
 }

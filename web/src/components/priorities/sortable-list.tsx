@@ -72,7 +72,7 @@ export function SortableList<T extends { id: number }>({
     return item === undefined ? String(id) : itemName(item);
   };
   /** The values of an announcement about the item of `id` at `at`. */
-  const step = (id: UniqueIdentifier, at: UniqueIdentifier) => ({
+  const announced = (id: UniqueIdentifier, at: UniqueIdentifier) => ({
     name: nameOf(id),
     position: indexOf(at) + 1,
     count,
@@ -81,7 +81,7 @@ export function SortableList<T extends { id: number }>({
   const announcements: Announcements = {
     onDragStart: ({ active }) => {
       moved.current = false;
-      return t("sortableList.pickedUp", step(active.id, active.id));
+      return t("sortableList.pickedUp", announced(active.id, active.id));
     },
     onDragOver: ({ active, over }) => {
       if (!moved.current && over?.id === active.id) {
@@ -90,12 +90,12 @@ export function SortableList<T extends { id: number }>({
       moved.current = true;
       return over === null
         ? t("sortableList.outside", { name: nameOf(active.id) })
-        : t("sortableList.moved", step(active.id, over.id));
+        : t("sortableList.moved", announced(active.id, over.id));
     },
     onDragEnd: ({ active, over }) =>
-      t("sortableList.dropped", step(active.id, over?.id ?? active.id)),
+      t("sortableList.dropped", announced(active.id, over?.id ?? active.id)),
     onDragCancel: ({ active }) =>
-      t("sortableList.cancelled", step(active.id, active.id)),
+      t("sortableList.cancelled", announced(active.id, active.id)),
   };
 
   const handleDragEnd = ({ active, over }: DragEndEvent) => {

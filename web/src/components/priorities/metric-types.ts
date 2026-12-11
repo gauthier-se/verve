@@ -1,7 +1,7 @@
 import type { i18n } from "i18next";
 
 import type { Metric } from "@/api/generated";
-import { typeLabel } from "@/components/imports/labels";
+import { translatedMetricName } from "@/i18n/metrics";
 
 /** A metric type with the name that the app shows for it. */
 export interface NamedMetric {
@@ -9,17 +9,15 @@ export interface NamedMetric {
   name: string;
 }
 
-/** A curated type is named by its translation, never by an identifier. */
-const noUncuratedIdentifiers: ReadonlyMap<string, string> = new Map();
-
 /**
  * The name of a metric type: its translated name, or the identifier of an
  * uncurated type, which has no translation.
  */
 export function metricName(metric: Metric, i18n: i18n): string {
-  return metric.curated
-    ? typeLabel(metric.key, i18n, noUncuratedIdentifiers)
-    : metric.identifier;
+  const translated = metric.curated
+    ? translatedMetricName(metric.key, i18n)
+    : undefined;
+  return translated ?? metric.identifier;
 }
 
 /**

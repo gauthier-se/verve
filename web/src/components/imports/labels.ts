@@ -2,8 +2,8 @@ import type { i18n, TFunction } from "i18next";
 
 import type { ImportCounters, ImportSummary } from "@/api/generated";
 import type { UploadFailure } from "@/components/imports/upload-provider";
-import type Resources from "@/i18n/resources";
 import { formatDate } from "@/i18n/format";
+import { translatedMetricName } from "@/i18n/metrics";
 
 /** The counters of an import report, in the order in which they are shown. */
 export const counterNames = [
@@ -137,8 +137,6 @@ export function formatImportDate(
   });
 }
 
-type MetricKey = keyof Resources["metrics"];
-
 /**
  * The name of the type key of an import report: the translated name of a
  * metric type, the identifier of an uncurated type, or the key itself, which
@@ -153,11 +151,5 @@ export function typeLabel(
   if (identifier !== undefined) {
     return identifier;
   }
-  return isTranslatedMetric(key, i18n)
-    ? i18n.t(`${key}.name`, { ns: "metrics" })
-    : key;
-}
-
-function isTranslatedMetric(key: string, i18n: i18n): key is MetricKey {
-  return i18n.exists(`${key}.name`, { ns: "metrics" });
+  return translatedMetricName(key, i18n) ?? key;
 }

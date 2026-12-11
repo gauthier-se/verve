@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -12,6 +12,7 @@ import {
 } from "@/components/sources/listed-sources";
 import { MergeSources } from "@/components/sources/merge-sources";
 import { SourcesTable } from "@/components/sources/sources-table";
+import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 
@@ -114,7 +115,12 @@ function Sources() {
       )}
       {sources.data &&
         (sources.data.items.length === 0 ? (
-          <EmptyState />
+          <EmptyState
+            title={t("sources.empty.title")}
+            description={t("sources.empty.description")}
+            linkTo="/imports"
+            linkLabel={t("sources.empty.imports")}
+          />
         ) : (
           <div className="flex flex-col gap-4">
             <div className="flex flex-col items-start gap-2">
@@ -168,33 +174,5 @@ function Sources() {
         </DialogContent>
       </Dialog>
     </div>
-  );
-}
-
-/**
- * Where the sources come from, in place of the table while the user has
- * none, with a link to the imports page.
- */
-function EmptyState() {
-  const { t } = useTranslation();
-  const headingId = useId();
-
-  return (
-    <section
-      aria-labelledby={headingId}
-      className="flex flex-col items-start gap-4 rounded-xl border border-dashed p-6"
-    >
-      <div className="flex flex-col gap-2">
-        <h2 id={headingId} className="font-heading text-lg font-medium">
-          {t("sources.empty.title")}
-        </h2>
-        <p className="text-muted-foreground">
-          {t("sources.empty.description")}
-        </p>
-      </div>
-      <Button asChild variant="outline" size="lg" className="min-h-11">
-        <Link to="/imports">{t("sources.empty.imports")}</Link>
-      </Button>
-    </section>
   );
 }

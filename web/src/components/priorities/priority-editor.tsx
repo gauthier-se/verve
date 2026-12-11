@@ -1,40 +1,35 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useId, useRef, useState } from "react";
+import { type ReactNode, type Ref, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { errorMessage } from "@/api/errors";
-import type { MetricPriorities, MetricSource } from "@/api/generated";
+import type { Metric, MetricPriorities, MetricSource } from "@/api/generated";
 import {
   getMetricSourcesQueryKey,
   setMetricSourcesMutation,
 } from "@/api/generated/@tanstack/react-query.gen";
 import { Choice } from "@/components/form/choice";
+import { isDiscrete } from "@/components/priorities/metric-types";
 import {
-  type Draft,
-  ignoreSource,
+  moveSource,
   requestBody,
-  restoreSource,
   samePriorities,
-} from "@/components/priorities/draft";
+  type Section,
+} from "@/components/priorities/priority-lists";
 import { SortableList } from "@/components/priorities/sortable-list";
 import { kindLabel } from "@/components/sources/labels";
 import { Button } from "@/components/ui/button";
 
 interface PriorityEditorProps {
-  /** The key of the type. */
-  type: string;
+  metric: Metric;
   /** The name of the type, as the page shows it. */
   typeName: string;
   /** The priorities of the type, as the API answered them. */
   priorities: MetricPriorities;
-  /** Whether the type is discrete, whose sources can be combined. */
-  discrete: boolean;
 }
 
 const itemClassName =
   "flex min-h-14 items-center gap-3 rounded-lg border bg-card px-3 py-2";
-
-const sectionHeadingClassName = "font-heading text-lg font-medium";
 
 /**
  * The priorities of the sources of a type, which the user changes: the
@@ -44,13 +39,13 @@ const sectionHeadingClassName = "font-heading text-lg font-medium";
  *
  * The page marks the changes as unsaved until the user saves them, with one
  * PUT of the whole list, or undoes them. A failed save keeps them, with its
- * error. Once saved, the page says that the type is being recomputed.
+ * error until the next change. Once saved, the page says that the type is
+ * being recomputed.
  */
 export function PriorityEditor({
-  type,
+  metric,
   typeName,
   priorities,
-  discrete,
 }: PriorityEditorProps) {
   const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
@@ -58,149 +53,121 @@ export function PriorityEditor({
   const ignoredHeadingId = useId();
   // Takes the focus from the buttons that saving and undoing disable.
   const orderHeadingRef = useRef<HTMLHeadingElement>(null);
-  // The changes of the user, null while they have none.
-  const [draft, setDraft] = useState<Draft | null>(null);
+  // The priorities as the user changed them, null while they changed nothing.
+  const [edits, setEdits] = useState<MetricPriorities | null>(null);
   const [saved, setSaved] = useState(false);
   // The source whose button takes the focus once it is shown.
   const focusSourceId = useRef<number | null>(null);
+  const path = { type: metric.key };
   const save = useMutation({
     ...setMetricSourcesMutation(),
     onSuccess: (answered) => {
-      queryClient.setQueryData(
-        getMetricSourcesQueryKey({ path: { type } }),
-        answered,
-      );
-      setDraft(null);
+      queryClient.setQueryData(getMetricSourcesQueryKey({ path }), answered);
+      setEdits(null);
       setSaved(true);
       orderHeadingRef.current?.focus();
     },
   });
 
-  const shown = draft ?? priorities;
-  const changed = draft !== null && !samePriorities(draft, priorities);
+  const shownPriorities = edits ?? priorities;
+  const changed = edits !== null && !samePriorities(edits, priorities);
 
   /** Applies `update` to the priorities shown. */
-  const change = (update: (current: Draft) => Draft) => {
+  const edit = (update: (shown: MetricPriorities) => MetricPriorities) => {
     setSaved(false);
     // The error of a save no longer describes the changes shown.
     save.reset();
-    setDraft((previous) => update(previous ?? priorities));
+    setEdits((previous) => update(previous ?? priorities));
   };
 
-  /** Focuses the button of `source` once it moved. */
-  const focusOnMount = (source: MetricSource) => (node: HTMLElement | null) => {
-    if (node !== null && focusSourceId.current === source.id) {
-      focusSourceId.current = null;
-      node.focus();
-    }
+  /** The content of an item of `source`, which moves it to `to`. */
+  const sourceItem = (source: MetricSource, to: Section) => {
+    const name = source.displayName;
+    const action =
+      to === "ignored"
+        ? {
+            text: t("sourcePriorities.order.ignore"),
+            label: t("sourcePriorities.order.ignoreSource", { name }),
+          }
+        : {
+            text: t("sourcePriorities.ignored.restore"),
+            label: t("sourcePriorities.ignored.restoreSource", { name }),
+          };
+    return (
+      <>
+        <SourceLabel source={source} />
+        <Button
+          ref={(node) => {
+            if (node !== null && focusSourceId.current === source.id) {
+              focusSourceId.current = null;
+              node.focus();
+            }
+          }}
+          variant="outline"
+          size="lg"
+          className="min-h-11"
+          aria-label={action.label}
+          onClick={() => {
+            focusSourceId.current = source.id;
+            edit((shown) => moveSource(shown, source.id, to));
+          }}
+        >
+          {action.text}
+        </Button>
+      </>
+    );
   };
 
   return (
     <div className="flex flex-col gap-8">
-      <section aria-labelledby={orderHeadingId} className="flex flex-col gap-3">
-        <div className="flex flex-col gap-1">
-          <h2
-            ref={orderHeadingRef}
-            id={orderHeadingId}
-            tabIndex={-1}
-            className={`${sectionHeadingClassName} outline-none`}
-          >
-            {t("sourcePriorities.order.title")}
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            {t("sourcePriorities.order.description")}
-          </p>
-        </div>
-        {shown.order.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {t("sourcePriorities.order.empty")}
-          </p>
-        ) : (
-          <SortableList
-            aria-labelledby={orderHeadingId}
-            className="flex flex-col gap-2"
-            itemClassName={itemClassName}
-            items={shown.order}
-            itemName={(source) => source.displayName}
-            onReorder={(order) => {
-              change((current) => ({ ...current, order }));
-            }}
-            renderItem={(source) => (
-              <>
-                <SourceLabel source={source} />
-                <Button
-                  ref={focusOnMount(source)}
-                  variant="outline"
-                  size="lg"
-                  className="min-h-11"
-                  aria-label={t("sourcePriorities.order.ignoreSource", {
-                    name: source.displayName,
-                  })}
-                  onClick={() => {
-                    focusSourceId.current = source.id;
-                    change((current) => ignoreSource(current, source.id));
-                  }}
-                >
-                  {t("sourcePriorities.order.ignore")}
-                </Button>
-              </>
-            )}
-          />
-        )}
-      </section>
-      <section
-        aria-labelledby={ignoredHeadingId}
-        className="flex flex-col gap-3"
+      <PrioritySection
+        headingId={orderHeadingId}
+        headingRef={orderHeadingRef}
+        title={t("sourcePriorities.order.title")}
+        description={t("sourcePriorities.order.description")}
+        empty={
+          shownPriorities.order.length === 0 &&
+          t("sourcePriorities.order.empty")
+        }
       >
-        <div className="flex flex-col gap-1">
-          <h2 id={ignoredHeadingId} className={sectionHeadingClassName}>
-            {t("sourcePriorities.ignored.title")}
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            {t("sourcePriorities.ignored.description")}
-          </p>
-        </div>
-        {shown.ignored.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {t("sourcePriorities.ignored.empty")}
-          </p>
-        ) : (
-          <ul
-            aria-labelledby={ignoredHeadingId}
-            className="flex flex-col gap-2"
-          >
-            {shown.ignored.map((source) => (
-              <li key={source.id} className={itemClassName}>
-                <SourceLabel source={source} />
-                <Button
-                  ref={focusOnMount(source)}
-                  variant="outline"
-                  size="lg"
-                  className="min-h-11"
-                  aria-label={t("sourcePriorities.ignored.restoreSource", {
-                    name: source.displayName,
-                  })}
-                  onClick={() => {
-                    focusSourceId.current = source.id;
-                    change((current) => restoreSource(current, source.id));
-                  }}
-                >
-                  {t("sourcePriorities.ignored.restore")}
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      {discrete && (
+        <SortableList
+          aria-labelledby={orderHeadingId}
+          className="flex flex-col gap-2"
+          itemClassName={itemClassName}
+          items={shownPriorities.order}
+          itemName={(source) => source.displayName}
+          onReorder={(order) => {
+            edit((shown) => ({ ...shown, order }));
+          }}
+          renderItem={(source) => sourceItem(source, "ignored")}
+        />
+      </PrioritySection>
+      <PrioritySection
+        headingId={ignoredHeadingId}
+        title={t("sourcePriorities.ignored.title")}
+        description={t("sourcePriorities.ignored.description")}
+        empty={
+          shownPriorities.ignored.length === 0 &&
+          t("sourcePriorities.ignored.empty")
+        }
+      >
+        <ul aria-labelledby={ignoredHeadingId} className="flex flex-col gap-2">
+          {shownPriorities.ignored.map((source) => (
+            <li key={source.id} className={itemClassName}>
+              {sourceItem(source, "order")}
+            </li>
+          ))}
+        </ul>
+      </PrioritySection>
+      {isDiscrete(metric) && (
         <Choice
           type="checkbox"
           name="combine"
           label={t("sourcePriorities.combine.label")}
           description={t("sourcePriorities.combine.description")}
-          checked={shown.combine}
+          checked={shownPriorities.combine}
           onChange={(combine) => {
-            change((current) => ({ ...current, combine }));
+            edit((shown) => ({ ...shown, combine }));
           }}
         />
       )}
@@ -220,9 +187,7 @@ export function PriorityEditor({
             className="min-h-11"
             disabled={!changed || save.isPending}
             onClick={() => {
-              if (draft !== null) {
-                save.mutate({ path: { type }, body: requestBody(draft) });
-              }
+              save.mutate({ path, body: requestBody(shownPriorities) });
             }}
           >
             {t("sourcePriorities.save")}
@@ -233,7 +198,7 @@ export function PriorityEditor({
             className="min-h-11"
             disabled={!changed || save.isPending}
             onClick={() => {
-              setDraft(null);
+              setEdits(null);
               save.reset();
               orderHeadingRef.current?.focus();
             }}
@@ -243,6 +208,51 @@ export function PriorityEditor({
         </div>
       </div>
     </div>
+  );
+}
+
+interface PrioritySectionProps {
+  headingId: string;
+  headingRef?: Ref<HTMLHeadingElement>;
+  title: string;
+  description: string;
+  /** The text shown in place of the list while it is empty, else false. */
+  empty: string | false;
+  /** The list of the section. */
+  children: ReactNode;
+}
+
+/**
+ * A section of the editor: its heading, which can take the focus, what it
+ * holds, and its list, or the text of an empty list.
+ */
+function PrioritySection({
+  headingId,
+  headingRef,
+  title,
+  description,
+  empty,
+  children,
+}: PrioritySectionProps) {
+  return (
+    <section aria-labelledby={headingId} className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1">
+        <h2
+          ref={headingRef}
+          id={headingId}
+          tabIndex={-1}
+          className="font-heading text-lg font-medium outline-none"
+        >
+          {title}
+        </h2>
+        <p className="text-sm text-muted-foreground">{description}</p>
+      </div>
+      {empty === false ? (
+        children
+      ) : (
+        <p className="text-sm text-muted-foreground">{empty}</p>
+      )}
+    </section>
   );
 }
 

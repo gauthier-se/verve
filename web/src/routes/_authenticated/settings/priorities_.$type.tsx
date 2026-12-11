@@ -8,7 +8,7 @@ import {
   listMetricsOptions,
 } from "@/api/generated/@tanstack/react-query.gen";
 import { NotFound } from "@/components/not-found";
-import { isDiscrete, metricName } from "@/components/priorities/metric-types";
+import { metricName } from "@/components/priorities/metric-types";
 import { PriorityEditor } from "@/components/priorities/priority-editor";
 
 export const Route = createFileRoute(
@@ -63,10 +63,9 @@ function SourcePriorityEditor() {
       {priorities.data && (
         <PriorityEditor
           key={type}
-          type={type}
+          metric={metric}
           typeName={name}
           priorities={priorities.data}
-          discrete={isDiscrete(metric)}
         />
       )}
     </div>

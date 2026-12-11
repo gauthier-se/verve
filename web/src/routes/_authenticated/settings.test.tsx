@@ -145,8 +145,6 @@ describe("settings layout", () => {
         name: "Page not found",
       }),
     ).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe(
-      "/settings/no-such-page",
-    );
+    expect(router.state.location.pathname).toBe("/settings/no-such-page");
   });
 });
