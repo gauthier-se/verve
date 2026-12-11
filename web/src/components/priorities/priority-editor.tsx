@@ -82,6 +82,8 @@ export function PriorityEditor({
   /** Applies `update` to the priorities shown. */
   const change = (update: (current: Draft) => Draft) => {
     setSaved(false);
+    // The error of a save no longer describes the changes shown.
+    save.reset();
     setDraft((previous) => update(previous ?? priorities));
   };
 
