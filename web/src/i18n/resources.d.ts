@@ -592,6 +592,39 @@ export default interface Resources {
       "title": "Source priorities"
     },
     "sources": {
+      "actions": {
+        "label": "Actions for {{name}}"
+      },
+      "columns": {
+        "actions": "Actions",
+        "firstSeen": "First seen",
+        "kind": "Kind",
+        "lastSeen": "Last seen",
+        "samples": "Samples",
+        "source": "Source"
+      },
+      "description": "Each app and device that recorded your data is a source. Its kind places it in the default source priorities.",
+      "empty": {
+        "description": "Sources appear with your first import: each app and device that recorded your data becomes a source.",
+        "imports": "Go to imports",
+        "title": "No sources yet"
+      },
+      "kinds": {
+        "aggregated": "Aggregated",
+        "app": "App",
+        "manual": "Manual entry",
+        "phone": "Phone",
+        "ring": "Ring",
+        "scale": "Scale",
+        "unknown": "Unknown",
+        "watch": "Watch"
+      },
+      "new": "New",
+      "origin": {
+        "model": "Device {{model}}",
+        "name": "Received as {{name}}",
+        "nameAndModel": "Received as {{name}}, device {{model}}"
+      },
       "title": "Sources"
     },
     "timezone": {
