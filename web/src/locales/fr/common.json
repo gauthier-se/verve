@@ -205,6 +205,7 @@
     "s": "{{s}} s"
   },
   "errors": {
+    "combine_not_discrete": "Les sources de ce type de données ne peuvent pas être combinées.",
     "confirmation_mismatch": "Le texte ne correspond pas au nom d'utilisateur. Saisissez-le exactement, en respectant les majuscules.",
     "csrf_failed": "La requête a été bloquée par mesure de sécurité. Rechargez la page et réessayez.",
     "email_invalid": "Saisissez une adresse e-mail avec un @.",
@@ -223,6 +224,8 @@
     "reset_link_invalid": "Ce lien de réinitialisation du mot de passe n'est plus valide : il a déjà servi, il a expiré, un lien plus récent l'a remplacé ou il est incomplet. Demandez un nouveau lien à un administrateur.",
     "setup_completed": "Verve est déjà configuré. Connectez-vous avec un compte existant.",
     "setup_token_invalid": "Ce jeton de configuration n'est pas valide. Chaque démarrage de Verve écrit un nouveau lien de configuration dans son journal : utilisez le plus récent.",
+    "source_listed_twice": "Une source apparaît deux fois. Rechargez la page et réessayez.",
+    "source_unknown": "Une de ces sources n'existe plus, par exemple après une fusion. Rechargez la page et réessayez.",
     "target_among_merged": "La source qui garde les données ne peut pas faire partie des sources fusionnées avec elle. Rechargez la page et réessayez.",
     "timezone_invalid": "Verve ne connaît pas ce fuseau horaire. Saisissez un nom comme Europe/Paris.",
     "unauthorized": "Connectez-vous pour continuer.",
@@ -549,7 +552,11 @@
       "ignoreSource": "Ignorer {{name}}",
       "title": "Sources par ordre de priorité"
     },
-    "title": "Priorités des sources"
+    "save": "Enregistrer",
+    "saved": "Enregistré. Le recalcul de {{name}} est en cours, ce qui peut prendre un moment.",
+    "title": "Priorités des sources",
+    "undo": "Annuler les modifications",
+    "unsaved": "Modifications non enregistrées."
   },
   "sources": {
     "actions": {

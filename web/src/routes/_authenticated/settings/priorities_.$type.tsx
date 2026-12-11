@@ -45,13 +45,12 @@ function SourcePriorityEditor() {
   if (metric === undefined) {
     return <NotFound />;
   }
+  const name = metricName(metric, i18n);
 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
-        <h1 className="font-heading text-2xl font-semibold">
-          {metricName(metric, i18n)}
-        </h1>
+        <h1 className="font-heading text-2xl font-semibold">{name}</h1>
         <p className="text-muted-foreground">
           {t("sourcePriorities.editor.description")}
         </p>
@@ -64,6 +63,8 @@ function SourcePriorityEditor() {
       {priorities.data && (
         <PriorityEditor
           key={type}
+          type={type}
+          typeName={name}
           priorities={priorities.data}
           discrete={isDiscrete(metric)}
         />
