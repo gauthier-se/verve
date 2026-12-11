@@ -519,7 +519,7 @@ describe("sources page", () => {
         message: "Something went wrong. Try again.",
       },
     ])(
-      "given the $flow answers $status $code, then the dialog stays open with the translated message and the row is unchanged",
+      "given the $flow answers $status $code, then the dialog stays open with the translated message, and the row is unchanged once it closes",
       async ({ flow, status, code, message }) => {
         const user = userEvent.setup();
         fakeSources();
@@ -536,6 +536,10 @@ describe("sources page", () => {
           message,
         );
         expect(dialog).toBeInTheDocument();
+        await user.click(
+          within(dialog).getByRole("button", { name: "Cancel" }),
+        );
+        await dialogsClosed();
         expect(cellTexts(await findSourceRow("Health Auto Export"))).toEqual([
           "Health Auto Export",
           "Aggregated",
