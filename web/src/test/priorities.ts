@@ -1,6 +1,11 @@
 import { http, HttpResponse } from "msw";
 
-import type { Metric, MetricPriorities, MetricSource } from "@/api/generated";
+import type {
+  Metric,
+  MetricPriorities,
+  MetricSource,
+  SetMetricSourcesInputBody,
+} from "@/api/generated";
 import { problemResponse } from "@/test/problem";
 import { server } from "@/test/server";
 import {
@@ -139,9 +144,18 @@ export const stepCountPriorities: MetricPriorities = {
   combine: false,
 };
 
+/** A change of the priorities of a type that the app sent. */
+export interface PrioritiesUpdate {
+  type: string;
+  body: SetMetricSourcesInputBody;
+}
+
 /**
- * Fakes GET /api/v1/metrics/{type}/sources with the priorities of each type
- * of `priorities`, by its key: any other type answers 404 not_found.
+ * Fakes GET and PUT /api/v1/metrics/{type}/sources with the priorities of
+ * each type of `priorities`, by its key: any other type answers 404
+ * not_found. PUT answers the sources it names, among those of the type, in
+ * the order given, and GET answers them from then on. Returns the changes it
+ * receives.
  */
 export function fakeMetricSources(
   priorities: Record<string, MetricPriorities> = {
@@ -149,16 +163,43 @@ export function fakeMetricSources(
     step_count: stepCountPriorities,
   },
 ) {
+  const stored = new Map(Object.entries(priorities));
+  const updates: PrioritiesUpdate[] = [];
+  const notFound = () =>
+    problemResponse({ title: "Not Found", status: 404, code: "not_found" });
+
   server.use(
     http.get<{ type: string }>(`${metricsPath}/:type/sources`, ({ params }) => {
-      const found = priorities[params.type];
-      return found === undefined
-        ? problemResponse({
-            title: "Not Found",
-            status: 404,
-            code: "not_found",
-          })
-        : HttpResponse.json(found);
+      const found = stored.get(params.type);
+      return found === undefined ? notFound() : HttpResponse.json(found);
     }),
+    http.put<{ type: string }, SetMetricSourcesInputBody>(
+      `${metricsPath}/:type/sources`,
+      async ({ params, request }) => {
+        const body = await request.json();
+        updates.push({ type: params.type, body });
+        const found = stored.get(params.type);
+        if (found === undefined) {
+          return notFound();
+        }
+        const sources = [...found.order, ...found.ignored];
+        const byId = (id: number) => {
+          const source = sources.find((candidate) => candidate.id === id);
+          if (source === undefined) {
+            throw new Error(`no source ${String(id)} for ${params.type}`);
+          }
+          return source;
+        };
+        const saved: MetricPriorities = {
+          order: body.order.map(byId),
+          ignored: body.ignored.map(byId),
+          combine: body.combine,
+        };
+        stored.set(params.type, saved);
+        return HttpResponse.json(saved);
+      },
+    ),
   );
+
+  return { updates };
 }

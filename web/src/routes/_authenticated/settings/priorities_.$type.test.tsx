@@ -1,12 +1,16 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
+import { http } from "msw";
 import { describe, expect, it } from "vitest";
 
+import { layOutLists } from "@/test/list-layout";
 import {
   bodyMassPriorities,
   fakeMetrics,
   fakeMetricSources,
+  metricSourcesPath,
 } from "@/test/priorities";
+import { problemResponse } from "@/test/problem";
 import { renderRoute } from "@/test/render";
 import { fakeAuth, member, server } from "@/test/server";
 
@@ -58,6 +62,43 @@ async function tabTo(user: UserEvent, target: HTMLElement) {
     await user.tab();
   }
   expect(target).toHaveFocus();
+}
+
+/** The live region of the page whose text is `text`, once it shows. */
+async function findStatus(text: string) {
+  return waitFor(() => {
+    const status = screen
+      .getAllByRole("status")
+      .find((region) => region.textContent === text);
+    expect(status).toBeDefined();
+    return status;
+  });
+}
+
+/** Tells whether a live region of the page has the text `text`. */
+function hasStatus(text: string) {
+  return screen
+    .queryAllByRole("status")
+    .some((region) => region.textContent === text);
+}
+
+/** The button that saves the changes. */
+function saveButton() {
+  return screen.getByRole("button", { name: "Save" });
+}
+
+/** The button that undoes the changes. */
+function undoButton() {
+  return screen.getByRole("button", { name: "Undo changes" });
+}
+
+/** Ignores the source in order shown as `displayName`, with the mouse. */
+async function ignore(user: UserEvent, displayName: string) {
+  await user.click(
+    within(await orderedList()).getByRole("button", {
+      name: `Ignore ${displayName}`,
+    }),
+  );
 }
 
 describe("source priority editor", () => {
@@ -241,6 +282,189 @@ describe("source priority editor", () => {
         expect(
           screen.queryByRole("checkbox", { name: /^Combine the sources/ }),
         ).not.toBeInTheDocument();
+      },
+    );
+  });
+
+  describe("saving", () => {
+    layOutLists();
+
+    it("given the saved priorities, then nothing is marked as unsaved, and saving and undoing are unavailable", async () => {
+      fakeMetrics();
+      fakeMetricSources();
+      await openEditor("body_mass", "Weight");
+
+      await orderedList();
+      expect(hasStatus("Unsaved changes.")).toBe(false);
+      expect(saveButton()).toBeDisabled();
+      expect(undoButton()).toBeDisabled();
+    });
+
+    it("given a source moved with the keyboard and another ignored, when the user saves, then the app sends the whole order, the ignored sources and the combine mode in one PUT, says that the type is being recomputed, and shows the priorities as the API answered them", async () => {
+      const user = userEvent.setup();
+      fakeMetrics();
+      const { updates } = fakeMetricSources();
+      await openEditor("body_mass", "Weight");
+
+      within(await orderedList())
+        .getByRole("button", { name: "Move Health" })
+        .focus();
+      await user.keyboard("[Space][ArrowUp][ArrowUp][Space]");
+      await ignore(user, "MyFitnessPal");
+      expect(itemTexts(await orderedList())).toEqual([
+        "Health Manual entry",
+        "Withings Scale",
+      ]);
+      await findStatus("Unsaved changes.");
+
+      await user.click(saveButton());
+
+      await findStatus(
+        "Saved. Weight is being recomputed, which can take a moment.",
+      );
+      expect(updates).toEqual([
+        {
+          type: "body_mass",
+          body: { order: [3, 4], ignored: [2, 8], combine: false },
+        },
+      ]);
+      expect(itemTexts(await orderedList())).toEqual([
+        "Health Manual entry",
+        "Withings Scale",
+      ]);
+      expect(itemTexts(await ignoredList())).toEqual([
+        "Alex's iPhone Phone",
+        "MyFitnessPal App",
+      ]);
+      expect(saveButton()).toBeDisabled();
+      expect(
+        screen.getByRole("heading", { level: 2, name: "Sources in order" }),
+      ).toHaveFocus();
+    });
+
+    it("given the sources of a discrete type combined, when the user saves, then the app sends the combine mode", async () => {
+      const user = userEvent.setup();
+      fakeMetrics();
+      const { updates } = fakeMetricSources();
+      await openEditor("body_mass", "Weight");
+
+      await user.click(
+        await screen.findByRole("checkbox", { name: /^Combine the sources/ }),
+      );
+      await findStatus("Unsaved changes.");
+      await user.click(saveButton());
+
+      await findStatus(
+        "Saved. Weight is being recomputed, which can take a moment.",
+      );
+      expect(updates).toEqual([
+        {
+          type: "body_mass",
+          body: { order: [4, 8, 3], ignored: [2], combine: true },
+        },
+      ]);
+      expect(
+        screen.getByRole("checkbox", { name: /^Combine the sources/ }),
+      ).toBeChecked();
+    });
+
+    it("given changes, when the user undoes them, then the editor shows the saved priorities again, no longer marks changes as unsaved, and sends nothing", async () => {
+      const user = userEvent.setup();
+      fakeMetrics();
+      const { updates } = fakeMetricSources();
+      await openEditor("body_mass", "Weight");
+
+      await ignore(user, "Withings");
+      await user.click(
+        screen.getByRole("checkbox", { name: /^Combine the sources/ }),
+      );
+      await user.click(undoButton());
+
+      expect(itemTexts(await orderedList())).toEqual([
+        "Withings Scale",
+        "MyFitnessPal App",
+        "Health Manual entry",
+      ]);
+      expect(itemTexts(await ignoredList())).toEqual(["Alex's iPhone Phone"]);
+      expect(
+        screen.getByRole("checkbox", { name: /^Combine the sources/ }),
+      ).not.toBeChecked();
+      expect(hasStatus("Unsaved changes.")).toBe(false);
+      expect(undoButton()).toBeDisabled();
+      expect(
+        screen.getByRole("heading", { level: 2, name: "Sources in order" }),
+      ).toHaveFocus();
+      expect(updates).toEqual([]);
+    });
+
+    it("given a change undone by hand, then nothing is marked as unsaved", async () => {
+      const user = userEvent.setup();
+      fakeMetrics();
+      fakeMetricSources();
+      await openEditor("body_mass", "Weight");
+
+      await ignore(user, "Health");
+      await findStatus("Unsaved changes.");
+      await user.click(
+        within(await ignoredList()).getByRole("button", {
+          name: "Use Health again",
+        }),
+      );
+
+      expect(hasStatus("Unsaved changes.")).toBe(false);
+      expect(saveButton()).toBeDisabled();
+    });
+
+    it.each([
+      {
+        code: "source_unknown",
+        status: 422,
+        message:
+          "One of these sources no longer exists, for example after a merge. Reload the page and try again.",
+      },
+      {
+        code: "source_listed_twice",
+        status: 422,
+        message: "A source is listed twice. Reload the page and try again.",
+      },
+      {
+        code: "combine_not_discrete",
+        status: 422,
+        message: "The sources of this type of data cannot be combined.",
+      },
+      {
+        code: "not_found",
+        status: 404,
+        message: "This item no longer exists. Reload the page.",
+      },
+      {
+        code: "internal_error",
+        status: 500,
+        message: "Something went wrong. Try again.",
+      },
+    ])(
+      "given a save that fails with $code, then the error is translated, and the changes stay on the page, still unsaved",
+      async ({ code, status, message }) => {
+        const user = userEvent.setup();
+        fakeMetrics();
+        fakeMetricSources();
+        server.use(
+          http.put(metricSourcesPath("body_mass"), () =>
+            problemResponse({ title: "Error", status, code }),
+          ),
+        );
+        await openEditor("body_mass", "Weight");
+
+        await ignore(user, "Withings");
+        await user.click(saveButton());
+
+        expect(await screen.findByRole("alert")).toHaveTextContent(message);
+        expect(itemTexts(await ignoredList())).toEqual([
+          "Alex's iPhone Phone",
+          "Withings Scale",
+        ]);
+        expect(hasStatus("Unsaved changes.")).toBe(true);
+        expect(saveButton()).toBeEnabled();
       },
     );
   });
