@@ -378,6 +378,27 @@ describe("block rules page", () => {
       ]);
     });
 
+    it("given more rules than a page, when the user removes every rule of the first page, then the page offers the next one instead of saying that there is none", async () => {
+      const user = userEvent.setup();
+      fakeMetrics();
+      fakeBlockRules([healthAutoExportRule, heartRateSince2026], {
+        pageSize: 1,
+      });
+      await openBlockRulesPage();
+
+      const { confirm } = await openRemoval(user, "Health Auto Export");
+      await user.click(confirm);
+      await dialogsClosed();
+
+      expect(
+        screen.queryByRole("region", { name: "No block rules yet" }),
+      ).not.toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Show more" }));
+      expect((await ruleRows()).map((row) => cellTexts(row)[1])).toEqual([
+        "Heart rate",
+      ]);
+    });
+
     it("given the last rule, when the user removes it, then the page explains what a rule does", async () => {
       const user = userEvent.setup();
       fakeMetrics();
