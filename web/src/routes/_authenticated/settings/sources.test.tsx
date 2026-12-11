@@ -966,7 +966,7 @@ describe("sources page", () => {
       expect(submit).toBeDisabled();
     });
 
-    it("given a preview without any record, then the dialog says that the source has no data, and confirming only sends the deletion, which creates the block rule, while Block from future imports is checked", async () => {
+    it("given a preview without any record, then the dialog says that the source has no data, and confirming only sends the deletion, which creates the block rule, while Block from future imports is checked, and the page says that the source is blocked", async () => {
       const user = userEvent.setup();
       const listed = fakeSources();
       fakeDeletionPreview({ samples: 0, workouts: 0 });
@@ -994,6 +994,9 @@ describe("sources page", () => {
 
       await dialogsClosed();
       expect(deletions).toEqual([{ sourceId: autoExport.id, block: true }]);
+      await findStatus(
+        "Verve blocks the data of Health Auto Export from future imports.",
+      );
     });
 
     it.each([
@@ -1569,6 +1572,8 @@ describe("sources page", () => {
             "A merge of sources is in progress. Wait until it ends, then try again.",
           started:
             "The deletion runs in the background: the sample counts fall as Verve removes the data.",
+          blocked:
+            "Verve blocks the data of Health Auto Export from future imports.",
         },
         empty: {
           title: "No sources yet",
@@ -1712,6 +1717,8 @@ describe("sources page", () => {
             "Une fusion de sources est en cours. Attendez qu'elle se termine, puis réessayez.",
           started:
             "La suppression se poursuit en arrière-plan : le nombre d'échantillons baisse à mesure que Verve supprime les données.",
+          blocked:
+            "Verve bloque les données de Health Auto Export pour les prochaines importations.",
         },
         empty: {
           title: "Aucune source pour l'instant",
@@ -1950,7 +1957,7 @@ describe("sources page", () => {
     );
 
     it.each(languages)(
-      "given the app in $lng, then the deletion, its counts with their plural, its period, a source without data, its option, its errors and its notice are translated",
+      "given the app in $lng, then the deletion, its counts with their plural, its period, a source without data, its option, its errors and its notices are translated",
       async ({ lng, title, actions, menu, deletion }) => {
         const user = userEvent.setup();
         const listed = fakeSources([...allSources, myFitnessPal]);
@@ -2016,12 +2023,6 @@ describe("sources page", () => {
         expect(texts(dialog)).toContain(deletion.counting);
         await cancel(dialog);
 
-        dialog = await open("Health Auto Export", deletion.noDataTitle);
-        await waitFor(() => {
-          expect(texts(dialog)).toContain(deletion.noData);
-        });
-        await cancel(dialog);
-
         dialog = await open("Withings", deletion.oneTitle);
         await waitFor(() => {
           expect(texts(dialog)).toContain(deletion.one);
@@ -2048,6 +2049,16 @@ describe("sources page", () => {
 
         await dialogsClosed();
         await findStatus(deletion.started);
+
+        dialog = await open("Health Auto Export", deletion.noDataTitle);
+        await waitFor(() => {
+          expect(texts(dialog)).toContain(deletion.noData);
+        });
+        await user.click(
+          within(dialog).getByRole("button", { name: deletion.submit }),
+        );
+        await dialogsClosed();
+        await findStatus(deletion.blocked);
       },
     );
 
