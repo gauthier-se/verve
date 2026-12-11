@@ -67,6 +67,8 @@ type Deps struct {
 	MaxUploadSize int64
 	// RawMaxDays is the longest range of a raw samples read, in days (VERVE_RAW_MAX_DAYS).
 	RawMaxDays int
+	// Warnings are the warnings of the configuration that the server started with.
+	Warnings []config.Warning
 }
 
 // NewHandler returns the root handler of the server: the health probes, the API, a JSON 404
@@ -112,6 +114,7 @@ func NewHandler(d Deps) http.Handler {
 		Uploads:        d.Uploads,
 		MaxUploadSize:  d.MaxUploadSize,
 		RawMaxDays:     d.RawMaxDays,
+		Warnings:       d.Warnings,
 	})
 
 	if d.SPA != nil {

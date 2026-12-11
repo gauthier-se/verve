@@ -268,6 +268,47 @@ func TestRun_LogsConfigurationWarningsOnce(t *testing.T) {
 	}
 }
 
+// Given VERVE_PUBLIC_URL unset at startup, then an admin reads the code of its warning from
+// GET /api/v1/admin/status.
+func TestRun_AnswersTheConfigurationWarningsToAdmins(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	cfg := testConfig(t.TempDir())
+
+	_, err := Migrate(ctx, cfg, discardLogger())
+	require.NoError(t, err)
+
+	id, err := withSharedDB(ctx, cfg, func(s store.Store) (string, error) {
+		user, err := s.Users().Create(ctx, store.NewUser{Username: "root", Role: store.RoleAdmin})
+		if err != nil {
+			return "", err
+		}
+
+		id, _, err := auth.NewSessions(clock.Real()).Create(ctx, s, auth.NewSession{UserID: user.ID, Method: store.LoginPassword})
+
+		return id, err
+	})
+	require.NoError(t, err)
+
+	addr, _, stop := startRun(t, cfg)
+	defer stop()
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+addr+"/api/v1/admin/status", nil)
+	require.NoError(t, err)
+	req.Header.Set("Cookie", "verve_session="+id)
+
+	res, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+
+	raw, err := io.ReadAll(res.Body)
+	require.NoError(t, err)
+	require.NoError(t, res.Body.Close())
+
+	require.Equal(t, http.StatusOK, res.StatusCode, string(raw))
+	require.JSONEq(t, `{"warnings":[{"code":"public_url_missing"}]}`, string(raw))
+}
+
 // Given a fresh database, when Run starts, then the server listens before the embedded
 // migrations are applied and logged, and it is ready once they are.
 func TestRun_ListensBeforeMigrating(t *testing.T) {

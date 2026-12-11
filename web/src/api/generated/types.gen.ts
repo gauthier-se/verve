@@ -54,6 +54,13 @@ export type AcceptInvitationInputBody = {
     token: string;
 };
 
+export type AdminStatus = {
+    /**
+     * The warnings of the configuration that the server started with, in a stable order. Empty when there is none.
+     */
+    warnings: Array<ConfigWarning>;
+};
+
 export type AdminUser = {
     /**
      * The number of API tokens of the user that are neither revoked nor expired.
@@ -312,6 +319,13 @@ export type ChangePasswordInputBody = {
      * The new password: 12 to 128 characters, and not a common password.
      */
     newPassword: string;
+};
+
+export type ConfigWarning = {
+    /**
+     * The stable code of the warning, which the web app translates. A newer server can send codes that an older client does not know.
+     */
+    code: string;
 };
 
 export type CreateBackupOutputBody = {
@@ -2007,6 +2021,39 @@ export type ListAdminJobsResponses = {
 };
 
 export type ListAdminJobsResponse = ListAdminJobsResponses[keyof ListAdminJobsResponses];
+
+export type GetAdminStatusData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/status';
+};
+
+export type GetAdminStatusErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Internal Server Error
+     */
+    500: Problem;
+};
+
+export type GetAdminStatusError = GetAdminStatusErrors[keyof GetAdminStatusErrors];
+
+export type GetAdminStatusResponses = {
+    /**
+     * OK
+     */
+    200: AdminStatus;
+};
+
+export type GetAdminStatusResponse = GetAdminStatusResponses[keyof GetAdminStatusResponses];
 
 export type ListAdminUsersData = {
     body?: never;

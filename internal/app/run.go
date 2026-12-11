@@ -34,7 +34,8 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger, stderr io.
 func run(ctx context.Context, cfg config.Config, logger *slog.Logger, stderr io.Writer, plan migrationPlan,
 	registry *jobs.Registry,
 ) error {
-	for _, warning := range cfg.Warnings() {
+	warnings := cfg.Warnings()
+	for _, warning := range warnings {
 		logger.Warn(warning.Message)
 	}
 
@@ -120,6 +121,7 @@ func run(ctx context.Context, cfg config.Config, logger *slog.Logger, stderr io.
 		Uploads:        ing.uploads,
 		MaxUploadSize:  int64(cfg.MaxUploadSize),
 		RawMaxDays:     cfg.RawMaxDays,
+		Warnings:       warnings,
 	})
 	srv := NewServer(ServerConfig{Addr: cfg.ListenAddr}, handler, logger)
 

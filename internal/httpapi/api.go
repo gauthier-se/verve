@@ -72,6 +72,8 @@ type APIDeps struct {
 	MaxUploadSize int64
 	// RawMaxDays is the longest range of a raw samples read, in days (VERVE_RAW_MAX_DAYS).
 	RawMaxDays int
+	// Warnings are the warnings of the configuration that the server started with.
+	Warnings []config.Warning
 }
 
 // useProblemErrors makes Huma build its errors as problems. huma.NewError is Huma's documented
@@ -116,6 +118,7 @@ func NewAPI(mux *http.ServeMux, deps APIDeps) huma.API {
 	registerAdminUsers(api, deps)
 	registerAccountDeletion(api, deps)
 	registerAdminBackups(api, deps)
+	registerAdminStatus(api, deps.Warnings)
 	registerTokens(api, deps)
 	registerMetrics(api, deps)
 	registerSeries(api, deps)
