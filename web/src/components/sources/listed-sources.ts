@@ -30,3 +30,11 @@ export function sortByDisplayName(sources: Source[], lng: string): Source[] {
     (a, b) => collator.compare(a.displayName, b.displayName) || a.id - b.id,
   );
 }
+
+/**
+ * Tells whether `source` is merged into another by a merge in progress,
+ * which leaves no action on it.
+ */
+export function isMerging(source: Source): boolean {
+  return source.mergedInto !== null;
+}

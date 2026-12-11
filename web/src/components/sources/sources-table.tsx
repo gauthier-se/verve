@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next";
 
 import type { Source } from "@/api/generated";
 import { kindLabel } from "@/components/sources/labels";
+import { isMerging } from "@/components/sources/listed-sources";
 import { SourceActions } from "@/components/sources/source-actions";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -43,8 +44,9 @@ interface SourcesTableProps {
  * The sources of the user, in the order given: a box that selects each one,
  * what it is received as, its kind, its number of samples, when it was first
  * and last seen, and the menu of its actions. A source first seen in the 7
- * days before the page opened is marked new. The table scrolls on its own
- * when it is wider than the page.
+ * days before the page opened is marked new. A source merged into another
+ * by a merge in progress says so in place of its actions, and cannot be
+ * selected. The table scrolls on its own when it is wider than the page.
  */
 export function SourcesTable({
   sources,
@@ -72,6 +74,9 @@ export function SourcesTable({
         ),
         cell: ({ row }) => {
           const source = row.original;
+          if (isMerging(source)) {
+            return null;
+          }
           return (
             <label className="-my-2 flex size-11 cursor-pointer items-center justify-center rounded-lg has-focus-visible:ring-3 has-focus-visible:ring-ring/50">
               <input
@@ -130,7 +135,14 @@ export function SourcesTable({
       columnHelper.display({
         id: "actions",
         header: () => t("sources.columns.actions"),
-        cell: ({ row }) => <SourceActions source={row.original} />,
+        cell: ({ row }) =>
+          isMerging(row.original) ? (
+            <span className="text-muted-foreground">
+              {t("sources.merging")}
+            </span>
+          ) : (
+            <SourceActions source={row.original} />
+          ),
       }),
     ]);
   }, [t, lng, timeZone, now, selected, onSelect]);

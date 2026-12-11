@@ -647,6 +647,7 @@ export default interface Resources {
         "target": "Source that keeps the data",
         "title": "Merge sources"
       },
+      "merging": "Merge in progress",
       "new": "New",
       "origin": {
         "model": "Device {{model}}",

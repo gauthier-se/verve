@@ -569,6 +569,7 @@
       "target": "Source qui garde les données",
       "title": "Fusionner les sources"
     },
+    "merging": "Fusion en cours",
     "new": "Nouvelle",
     "origin": {
       "model": "Appareil {{model}}",

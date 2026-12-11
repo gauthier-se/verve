@@ -6,7 +6,10 @@ import { useTranslation } from "react-i18next";
 import { errorMessage } from "@/api/errors";
 import type { Source } from "@/api/generated";
 import { listSourcesOptions } from "@/api/generated/@tanstack/react-query.gen";
-import { sortByDisplayName } from "@/components/sources/listed-sources";
+import {
+  isMerging,
+  sortByDisplayName,
+} from "@/components/sources/listed-sources";
 import { MergeSources } from "@/components/sources/merge-sources";
 import { SourcesTable } from "@/components/sources/sources-table";
 import { Button } from "@/components/ui/button";
@@ -16,12 +19,16 @@ export const Route = createFileRoute("/_authenticated/settings/sources")({
   component: Sources,
 });
 
+/** How often the list is fetched again while a merge is in progress. */
+const mergePollMs = 5_000;
+
 /** A change that runs in the background once the API accepted it. */
 type Notice = "merge";
 
 /**
  * The sources of the data of the user: a table of them, where two or more
  * can be selected and merged, or where they come from while there is none.
+ * The list is fetched again every 5 seconds while a merge is in progress.
  * A change that runs in the background is announced once the API accepted
  * it.
  */
@@ -33,7 +40,12 @@ function Sources() {
   const hintId = useId();
   // Takes the focus from the merge button, which a merge disables.
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const sources = useQuery(listSourcesOptions());
+  const sources = useQuery({
+    ...listSourcesOptions(),
+    // A member cannot read the jobs: the list tells when a merge ends.
+    refetchInterval: (query) =>
+      query.state.data?.items.some(isMerging) ? mergePollMs : false,
+  });
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<number>>(
     () => new Set(),
   );
@@ -47,7 +59,9 @@ function Sources() {
     () => sortByDisplayName(sources.data?.items ?? [], lng),
     [sources.data, lng],
   );
-  const selected = sorted.filter(({ id }) => selectedIds.has(id));
+  const selected = sorted.filter(
+    (source) => selectedIds.has(source.id) && !isMerging(source),
+  );
 
   const select = useCallback((id: number, checked: boolean) => {
     setSelectedIds((previous) => {
