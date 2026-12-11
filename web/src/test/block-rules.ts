@@ -1,8 +1,9 @@
 import { http, HttpResponse } from "msw";
 
-import type { BlockRule } from "@/api/generated";
+import type { BlockRule, BlockRuleBody } from "@/api/generated";
 import { problemResponse } from "@/test/problem";
 import { server } from "@/test/server";
+import { allSources } from "@/test/sources";
 
 /** The path of the block rules of the current user. */
 export const blockRulesPath = "/api/v1/block-rules";
@@ -136,13 +137,38 @@ interface FakeBlockRulesOptions {
   pageSize?: number;
 }
 
+/** The time at which the fake creates a rule. */
+export const createdAt = "2026-11-11T12:00:00Z";
+
+/** The level of a rule created from `body`. */
+function levelOf({ sourceId, type }: BlockRuleBody): BlockRule["level"] {
+  if (sourceId !== undefined && type !== undefined) {
+    return "sourceAndType";
+  }
+  return sourceId === undefined ? "type" : "source";
+}
+
+/** Tells whether `a` and `b` have the same level, target and time range. */
+function sameRule(a: BlockRule, b: BlockRule) {
+  return (
+    a.level === b.level &&
+    a.source?.id === b.source?.id &&
+    a.type === b.type &&
+    a.from === b.from &&
+    a.to === b.to
+  );
+}
+
 /**
- * Fakes GET and DELETE /api/v1/block-rules with `rules`. GET lists them in
- * the order given, by pages of `pageSize` rules: a cursor is the index of the
- * first rule of its page. DELETE removes a rule, which GET no longer lists,
- * and answers 204, or 404 not_found for a rule that it does not list.
- * Returns the cursors that GET receives, undefined for the first page, and
- * the ids that DELETE receives.
+ * Fakes GET, POST and DELETE /api/v1/block-rules with `rules`. GET lists
+ * them in the order given, by pages of `pageSize` rules: a cursor is the
+ * index of the first rule of its page. POST answers 201 with a manual rule
+ * of the body, of id one more than the largest, created at `createdAt`, with
+ * its source among `allSources`, which GET then lists first. A rule equal to
+ * one listed answers 409 block_rule_exists. DELETE removes a rule, which GET
+ * no longer lists, and answers 204, or 404 not_found for a rule that it does
+ * not list. Returns the cursors that GET receives, undefined for the first
+ * page, the bodies that POST receives and the ids that DELETE receives.
  */
 export function fakeBlockRules(
   rules: BlockRule[] = allBlockRules,
@@ -150,6 +176,7 @@ export function fakeBlockRules(
 ) {
   let listed = rules;
   const cursors: (string | undefined)[] = [];
+  const creations: BlockRuleBody[] = [];
   const removedIds: number[] = [];
 
   server.use(
@@ -170,6 +197,33 @@ export function fakeBlockRules(
         ...(next < listed.length && { nextCursor: String(next) }),
       });
     }),
+    http.post<never, BlockRuleBody>(blockRulesPath, async ({ request }) => {
+      const body = await request.json();
+      creations.push(body);
+      const source = allSources.find(({ id }) => id === body.sourceId);
+      const rule: BlockRule = {
+        id: Math.max(0, ...listed.map(({ id }) => id)) + 1,
+        level: levelOf(body),
+        ...(source !== undefined && {
+          source: { id: source.id, displayName: source.displayName },
+        }),
+        ...(body.type !== undefined && { type: body.type }),
+        ...(body.from !== undefined && { from: body.from }),
+        ...(body.to !== undefined && { to: body.to }),
+        origin: "manual",
+        blocked: 0,
+        createdAt,
+      };
+      if (listed.some((other) => sameRule(other, rule))) {
+        return problemResponse({
+          title: "Conflict",
+          status: 409,
+          code: "block_rule_exists",
+        });
+      }
+      listed = [rule, ...listed];
+      return HttpResponse.json(rule, { status: 201 });
+    }),
     http.delete<{ id: string }>(`${blockRulesPath}/:id`, ({ params }) => {
       const id = Number(params.id);
       removedIds.push(id);
@@ -185,5 +239,5 @@ export function fakeBlockRules(
     }),
   );
 
-  return { cursors, removedIds };
+  return { cursors, creations, removedIds };
 }

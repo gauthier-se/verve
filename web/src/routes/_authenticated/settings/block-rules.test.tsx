@@ -3,6 +3,7 @@ import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { http } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { DeletionPreview } from "@/api/generated";
 import { problemResponse } from "@/test/problem";
 import {
   aberrantWeighIn,
@@ -15,6 +16,11 @@ import {
 import { fakeMetrics, metricsPath } from "@/test/priorities";
 import { renderRoute } from "@/test/render";
 import { fakeAuth, member, server } from "@/test/server";
+import {
+  deletionPreviewPath,
+  fakeDeletionPreview,
+  fakeSources,
+} from "@/test/sources";
 
 /** The current time of every test: the fixtures date from before. */
 const now = new Date("2026-11-11T12:00:00Z");
@@ -76,6 +82,39 @@ async function openRemoval(user: UserEvent, name: string) {
     cancel: within(dialog).getByRole("button", { name: "Cancel" }),
     confirm: within(dialog).getByRole("button", { name: "Remove rule" }),
   };
+}
+
+/**
+ * Opens the creation of a rule from the button `within` holds, the page by
+ * default, and returns the dialog with its fields once its sources show.
+ */
+async function openCreation(user: UserEvent, container?: HTMLElement) {
+  const scope = container === undefined ? screen : within(container);
+  await user.click(await scope.findByRole("button", { name: "Create a rule" }));
+  const dialog = await screen.findByRole("dialog", {
+    name: "Create a block rule",
+  });
+  const source = within(dialog).getByRole("combobox", { name: "Source" });
+  await within(source).findByRole("option", { name: "Withings" });
+  return {
+    dialog,
+    source,
+    type: within(dialog).getByRole("combobox", { name: "Type of data" }),
+    firstDay: within(dialog).getByLabelText("First day"),
+    lastDay: within(dialog).getByLabelText("Last day"),
+    deleteExisting: within(dialog).getByRole("checkbox", {
+      name: "Also delete the existing data",
+    }),
+    cancel: within(dialog).getByRole("button", { name: "Cancel" }),
+    submit: within(dialog).getByRole("button", { name: "Create rule" }),
+  };
+}
+
+/** The names of the options of `select`, in their order. */
+function optionNames(select: HTMLElement) {
+  return within(select)
+    .getAllByRole("option")
+    .map((option) => option.textContent);
 }
 
 /** Waits until no dialog is open. */
@@ -397,5 +436,392 @@ describe("block rules page", () => {
         expect(await ruleRows()).toHaveLength(allBlockRules.length);
       },
     );
+  });
+  describe("creation", () => {
+    /** What deleting the weight of the scale would remove. */
+    const weightPreview: DeletionPreview = {
+      samples: 1_284,
+      workouts: 0,
+      period: { start: "2018-12-31T23:30:00Z", end: "2021-12-31T22:30:00Z" },
+    };
+
+    it("given the creation dialog, then it asks a source among the sources by display name, a type among the types of data by name, and an optional first and last day", async () => {
+      const user = userEvent.setup();
+      fakeMetrics();
+      fakeSources();
+      fakeBlockRules();
+      fakeDeletionPreview(weightPreview);
+      await openBlockRulesPage();
+
+      const { dialog, source, type, firstDay, lastDay } =
+        await openCreation(user);
+
+      expect(dialog).toHaveAccessibleDescription(
+        "Every import drops the data that the rule matches, from the next one.",
+      );
+      expect(optionNames(source)).toEqual([
+        "Any source",
+        "Alex's iPhone",
+        "Health",
+        "Health Auto Export",
+        "My watch",
+        "Withings",
+      ]);
+      expect(source).toHaveValue("");
+      expect(optionNames(type)).toEqual([
+        "Any type of data",
+        "Heart rate",
+        "HKQuantityTypeIdentifierUVExposure",
+        "Sleep",
+        "Steps",
+        "Weight",
+      ]);
+      expect(type).toHaveValue("");
+      expect(firstDay).toHaveValue("");
+      expect(firstDay).not.toBeRequired();
+      expect(lastDay).toHaveValue("");
+      expect(lastDay).not.toBeRequired();
+    });
+
+    it("given neither a source nor a type, then the rule cannot be confirmed, and once a type is chosen it can", async () => {
+      const user = userEvent.setup();
+      fakeMetrics();
+      fakeSources();
+      const { creations } = fakeBlockRules();
+      fakeDeletionPreview(weightPreview);
+      await openBlockRulesPage();
+
+      const { dialog, type, submit } = await openCreation(user);
+
+      expect(submit).toBeDisabled();
+      expect(submit).toHaveAccessibleDescription(
+        "Choose a source, a type of data, or both.",
+      );
+      await user.click(submit);
+      expect(creations).toEqual([]);
+      expect(dialog).toBeInTheDocument();
+
+      await user.selectOptions(type, "Weight");
+      expect(submit).toBeEnabled();
+    });
+
+    it("given a source, a type and days, when the user confirms, then the app sends the rule from the start of the first day to the start of the day after the last in the timezone of the user, without deleting the existing data, and the list shows the new rule first", async () => {
+      const user = userEvent.setup();
+      fakeMetrics();
+      fakeSources();
+      const { creations } = fakeBlockRules();
+      fakeDeletionPreview(weightPreview);
+      await openBlockRulesPage();
+
+      const { source, type, firstDay, lastDay, deleteExisting, submit } =
+        await openCreation(user);
+      await user.selectOptions(source, "Withings");
+      await user.selectOptions(type, "Weight");
+      await user.type(firstDay, "2019-01-01");
+      await user.type(lastDay, "2021-12-31");
+      expect(deleteExisting).not.toBeChecked();
+      await user.click(submit);
+
+      await dialogsClosed();
+      expect(creations).toEqual([
+        {
+          sourceId: 4,
+          type: "body_mass",
+          from: "2018-12-31T23:00:00Z",
+          to: "2021-12-31T23:00:00Z",
+          deleteExisting: false,
+        },
+      ]);
+      const rows = await ruleRows();
+      expect(rows).toHaveLength(allBlockRules.length + 1);
+      expect(rows.map(cellTexts)[0]).toEqual([
+        "Source and type",
+        "Weight From Withings",
+        "Jan 1, 2019 to Dec 31, 2021",
+        "Manual",
+        "0",
+        "Nov 11, 2026",
+      ]);
+    });
+
+    it("given only a type, when the user asks to delete the existing data too and confirms, then the app sends the type without a source nor days, and deleteExisting", async () => {
+      const user = userEvent.setup();
+      fakeMetrics();
+      fakeSources();
+      const { creations } = fakeBlockRules();
+      fakeDeletionPreview(weightPreview);
+      await openBlockRulesPage();
+
+      const { type, deleteExisting, submit } = await openCreation(user);
+      await user.selectOptions(type, "Steps");
+      await user.click(deleteExisting);
+      await user.click(submit);
+
+      await dialogsClosed();
+      expect(creations).toEqual([{ type: "step_count", deleteExisting: true }]);
+      expect((await ruleRows()).map(cellTexts)[0]).toEqual([
+        "Type of data",
+        "Steps",
+        "All time",
+        "Manual",
+        "0",
+        "Nov 11, 2026",
+      ]);
+    });
+
+    it("given a user without rules, when the user creates one from the explanation, then the table shows it", async () => {
+      const user = userEvent.setup();
+      fakeMetrics();
+      fakeSources();
+      fakeBlockRules([]);
+      fakeDeletionPreview(weightPreview);
+      await openBlockRulesPage();
+
+      const empty = await screen.findByRole("region", {
+        name: "No block rules yet",
+      });
+      const { source, submit } = await openCreation(user, empty);
+      await user.selectOptions(source, "Health Auto Export");
+      await user.click(submit);
+
+      await dialogsClosed();
+      expect((await ruleRows()).map(cellTexts)).toEqual([
+        [
+          "Source",
+          "Health Auto Export",
+          "All time",
+          "Manual",
+          "0",
+          "Nov 11, 2026",
+        ],
+      ]);
+    });
+
+    it("given the creation dialog, when the user cancels it, then nothing is sent", async () => {
+      const user = userEvent.setup();
+      fakeMetrics();
+      fakeSources();
+      const { creations } = fakeBlockRules();
+      fakeDeletionPreview(weightPreview);
+      await openBlockRulesPage();
+
+      const { type, cancel } = await openCreation(user);
+      await user.selectOptions(type, "Weight");
+      await user.click(cancel);
+
+      await dialogsClosed();
+      expect(creations).toEqual([]);
+      expect(await ruleRows()).toHaveLength(allBlockRules.length);
+    });
+
+    it("given a last day before the first, then the dialog says why, and the rule cannot be confirmed", async () => {
+      const user = userEvent.setup();
+      fakeMetrics();
+      fakeSources();
+      const { creations } = fakeBlockRules();
+      fakeDeletionPreview(weightPreview);
+      await openBlockRulesPage();
+
+      const { type, firstDay, lastDay, submit } = await openCreation(user);
+      await user.selectOptions(type, "Weight");
+      await user.type(firstDay, "2021-12-31");
+      expect(lastDay).toHaveAttribute("min", "2021-12-31");
+      await user.type(lastDay, "2019-01-01");
+
+      expect(lastDay).toHaveAttribute("aria-invalid", "true");
+      expect(lastDay).toHaveAccessibleDescription(
+        "The last day cannot be before the first.",
+      );
+      expect(submit).toBeDisabled();
+      await user.click(submit);
+      expect(creations).toEqual([]);
+    });
+
+    describe("existing data", () => {
+      it("given a scope, then the dialog asks whether to delete its existing data with the counts and the period of its preview, in the timezone of the user", async () => {
+        const user = userEvent.setup();
+        fakeMetrics();
+        fakeSources();
+        fakeBlockRules();
+        const { previews } = fakeDeletionPreview(weightPreview);
+        await openBlockRulesPage();
+
+        const { source, type, firstDay, lastDay, deleteExisting } =
+          await openCreation(user);
+        expect(deleteExisting).toHaveAccessibleDescription(
+          "Choose a source or a type of data to count its existing data.",
+        );
+        await user.selectOptions(source, "Withings");
+        await user.selectOptions(type, "Weight");
+        await user.type(firstDay, "2019-01-01");
+        await user.type(lastDay, "2021-12-31");
+
+        await waitFor(() => {
+          expect(deleteExisting).toHaveAccessibleDescription(
+            "Deletes 1,284 samples recorded between 2019 and 2021. A deletion cannot be undone.",
+          );
+        });
+        expect(previews.at(-1)).toEqual({
+          sourceId: 4,
+          type: "body_mass",
+          from: "2018-12-31T23:00:00Z",
+          to: "2021-12-31T23:00:00Z",
+        });
+      });
+
+      it.each([
+        {
+          case: "samples and workouts over years",
+          preview: { ...weightPreview, workouts: 3 },
+          description:
+            "Deletes 1,284 samples and 3 workouts recorded between 2019 and 2021. A deletion cannot be undone.",
+        },
+        {
+          case: "workouts only",
+          preview: { ...weightPreview, samples: 0, workouts: 1 },
+          description:
+            "Deletes 1 workout recorded between 2019 and 2021. A deletion cannot be undone.",
+        },
+        {
+          case: "a sample of one year",
+          preview: {
+            samples: 1,
+            workouts: 0,
+            period: {
+              start: "2026-11-03T07:00:00Z",
+              end: "2026-11-03T07:00:00Z",
+            },
+          },
+          description:
+            "Deletes 1 sample recorded in 2026. A deletion cannot be undone.",
+        },
+        {
+          case: "no data",
+          preview: { samples: 0, workouts: 0 },
+          description: "No data matches this rule yet.",
+        },
+      ])(
+        "given a preview of $case, then the deletion of the existing data says so",
+        async ({ preview, description }) => {
+          const user = userEvent.setup();
+          fakeMetrics();
+          fakeSources();
+          fakeBlockRules();
+          const { previews } = fakeDeletionPreview(preview);
+          await openBlockRulesPage();
+
+          const { source, deleteExisting } = await openCreation(user);
+          await user.selectOptions(source, "My watch");
+
+          await waitFor(() => {
+            expect(deleteExisting).toHaveAccessibleDescription(description);
+          });
+          expect(previews.at(-1)).toEqual({ sourceId: 1 });
+        },
+      );
+
+      it("given the preview fails, then the dialog shows its translated message", async () => {
+        const user = userEvent.setup();
+        fakeMetrics();
+        fakeSources();
+        fakeBlockRules();
+        server.use(
+          http.post(deletionPreviewPath, () =>
+            problemResponse({
+              title: "Conflict",
+              status: 409,
+              code: "merge_in_progress",
+            }),
+          ),
+        );
+        await openBlockRulesPage();
+
+        const { dialog, source } = await openCreation(user);
+        await user.selectOptions(source, "My watch");
+
+        expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+          "A merge of sources is in progress. Wait until it ends, then try again.",
+        );
+      });
+    });
+
+    describe("errors", () => {
+      it.each([
+        {
+          status: 409,
+          code: "block_rule_exists",
+          message: "You already have a rule for this data and this period.",
+        },
+        {
+          status: 409,
+          code: "merge_in_progress",
+          message:
+            "A merge of sources is in progress. Wait until it ends, then try again.",
+        },
+        {
+          status: 422,
+          code: "validation_failed",
+          message:
+            "Verve could not accept this request. Reload the page and try again.",
+        },
+        {
+          status: 404,
+          code: "not_found",
+          message: "This item no longer exists. Reload the page.",
+        },
+      ])(
+        "given the creation answers $status $code, then the dialog stays open with the translated message, and the list is unchanged",
+        async ({ status, code, message }) => {
+          const user = userEvent.setup();
+          fakeMetrics();
+          fakeSources();
+          fakeBlockRules();
+          fakeDeletionPreview(weightPreview);
+          server.use(
+            http.post(blockRulesPath, () =>
+              problemResponse({ title: "Error", status, code }),
+            ),
+          );
+          await openBlockRulesPage();
+
+          const { dialog, type, submit, cancel } = await openCreation(user);
+          await user.selectOptions(type, "Weight");
+          await user.click(submit);
+
+          expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+            message,
+          );
+          expect(dialog).toBeInTheDocument();
+          await user.click(cancel);
+          await dialogsClosed();
+          expect(await ruleRows()).toHaveLength(allBlockRules.length);
+        },
+      );
+
+      it("given a rule equal to one the user has, when the user confirms it, then the dialog says that the rule exists", async () => {
+        const user = userEvent.setup();
+        fakeMetrics();
+        fakeSources();
+        const { creations } = fakeBlockRules();
+        fakeDeletionPreview(weightPreview);
+        await openBlockRulesPage();
+
+        const { dialog, type, firstDay, submit } = await openCreation(user);
+        await user.selectOptions(type, "Heart rate");
+        await user.type(firstDay, "2026-01-01");
+        await user.click(submit);
+
+        expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+          "You already have a rule for this data and this period.",
+        );
+        expect(creations).toEqual([
+          {
+            type: "heart_rate",
+            from: "2025-12-31T23:00:00Z",
+            deleteExisting: false,
+          },
+        ]);
+      });
+    });
   });
 });
