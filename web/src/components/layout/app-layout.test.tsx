@@ -3,11 +3,16 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
-import { getMetaQueryKey } from "@/api/generated/@tanstack/react-query.gen";
+import {
+  getAdminStatusQueryKey,
+  getMetaQueryKey,
+} from "@/api/generated/@tanstack/react-query.gen";
 import { initI18n } from "@/i18n";
+import { adminStatusPath, answerWarnings } from "@/test/admin-status";
 import { problemResponse } from "@/test/problem";
 import { admin, fakeAuth, member, meta, server } from "@/test/server";
 import { renderRoute } from "@/test/render";
+import { recordRequests } from "@/test/requests";
 
 describe("AppLayout", () => {
   it('given the app loads, when /api/v1/meta answers, then the footer shows "Verve <version>"', async () => {
@@ -202,4 +207,100 @@ describe("AppLayout", () => {
       screen.queryByRole("link", { name: "Administration" }),
     ).not.toBeInTheDocument();
   });
+
+  it.each([
+    {
+      lng: "en",
+      codes: ["public_url_missing"],
+      mark: "1 configuration warning",
+    },
+    {
+      lng: "en",
+      codes: ["public_url_missing", "smtp_unreachable"],
+      mark: "2 configuration warnings",
+    },
+    {
+      lng: "fr",
+      codes: ["public_url_missing"],
+      mark: "1 avertissement de configuration",
+    },
+    {
+      lng: "fr",
+      codes: ["public_url_missing", "smtp_unreachable"],
+      mark: "2 avertissements de configuration",
+    },
+  ])(
+    "given an admin in $lng and $codes.length warnings, then the Admin link carries a warning mark named $mark",
+    async ({ lng, codes, mark }) => {
+      const i18n = await initI18n();
+      await i18n.changeLanguage(lng);
+      server.use(
+        ...fakeAuth({ user: admin, signedIn: true }),
+        answerWarnings(...codes),
+      );
+      renderRoute("/");
+
+      const section = await screen.findByRole("navigation", {
+        name: "Administration",
+      });
+      const link = within(section).getByRole("link");
+      expect(
+        await within(link).findByRole("img", { name: mark }),
+      ).toBeInTheDocument();
+      expect(link).toHaveAccessibleName(`Administration ${mark}`);
+      expect(link).toHaveAttribute("href", "/admin");
+    },
+  );
+
+  it("given an admin and no warning, then the Admin link carries no mark", async () => {
+    server.use(...fakeAuth({ user: admin, signedIn: true }), answerWarnings());
+    const { queryClient } = renderRoute("/");
+
+    const section = await screen.findByRole("navigation", {
+      name: "Administration",
+    });
+    await waitFor(() => {
+      expect(queryClient.getQueryState(getAdminStatusQueryKey())?.status).toBe(
+        "success",
+      );
+    });
+    const link = within(section).getByRole("link");
+    expect(within(link).queryByRole("img")).not.toBeInTheDocument();
+    expect(link).toHaveAccessibleName("Administration");
+  });
+
+  it("given an admin and a warning, when they open an admin page, then the mark and the banner read one request", async () => {
+    const requests = recordRequests();
+    server.use(
+      ...fakeAuth({ user: admin, signedIn: true }),
+      answerWarnings("public_url_missing"),
+    );
+    renderRoute("/admin/users");
+
+    expect(
+      await screen.findByRole("region", { name: "Configuration warnings" }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole("img", { name: "1 configuration warning" }),
+    ).toBeInTheDocument();
+    expect(requests.filter((path) => path === adminStatusPath)).toHaveLength(1);
+  });
+
+  it.each(["/", "/imports", "/settings/account"])(
+    "given a member, when they open %s, then the app never calls the status of the instance",
+    async (path) => {
+      const requests = recordRequests();
+      server.use(...fakeAuth({ user: member, signedIn: true }));
+      renderRoute(path);
+
+      expect(
+        await screen.findByRole("navigation", { name: "Main" }),
+      ).toBeInTheDocument();
+      // The import banner queries the imports on every page of a session.
+      await waitFor(() => {
+        expect(requests).toContain("/api/v1/imports");
+      });
+      expect(requests).not.toContain(adminStatusPath);
+    },
+  );
 });

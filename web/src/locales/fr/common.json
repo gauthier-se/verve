@@ -168,6 +168,17 @@
   "blockRules": {
     "title": "Règles de blocage"
   },
+  "configWarnings": {
+    "label": "Avertissements de configuration",
+    "public_url_missing": {
+      "action": "Les cookies sécurisés, OIDC et les liens absolus en dépendent. Définissez VERVE_PUBLIC_URL sur l'adresse à laquelle les utilisateurs accèdent à Verve, par exemple https://verve.example.com, puis redémarrez Verve.",
+      "title": "VERVE_PUBLIC_URL n'est pas défini"
+    },
+    "unknown": {
+      "action": "Cette version de l'application ne connaît pas cet avertissement. Les journaux du serveur le décrivent.",
+      "title": "Avertissement de configuration : {{code}}"
+    }
+  },
   "connection": {
     "starting": {
       "description": "Le serveur se prépare, par exemple après une mise à jour. Verve s'ouvrira dès qu'il sera prêt.",
@@ -389,6 +400,9 @@
   },
   "nav": {
     "admin": "Administration",
+    "adminWarnings_one": "{{count}} avertissement de configuration",
+    "adminWarnings_many": "{{count}} avertissements de configuration",
+    "adminWarnings_other": "{{count}} avertissements de configuration",
     "home": "Accueil",
     "imports": "Importations",
     "main": "Principale"

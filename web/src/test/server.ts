@@ -7,6 +7,7 @@ import type {
   Meta,
   SetupInputBody,
 } from "@/api/generated";
+import { answerWarnings } from "@/test/admin-status";
 import { problemResponse } from "@/test/problem";
 
 /** The server metadata answered by default. */
@@ -18,14 +19,16 @@ export const meta: Meta = {
 };
 
 /**
- * The app shell queries GET /api/v1/meta on every page, and the import banner
- * GET /api/v1/imports on every page of a session, so the server answers them
- * by default, the second without any import. Tests register the other
- * handlers they need, or replace these, with `server.use()`.
+ * The app shell queries GET /api/v1/meta on every page, the import banner
+ * GET /api/v1/imports on every page of a session, and the navigation of an
+ * admin GET /api/v1/admin/status, so the server answers them by default, the
+ * second without any import and the third without any warning. Tests register
+ * the other handlers they need, or replace these, with `server.use()`.
  */
 export const server = setupServer(
   http.get("/api/v1/meta", () => HttpResponse.json(meta)),
   http.get("/api/v1/imports", () => HttpResponse.json({ items: [] })),
+  answerWarnings(),
 );
 
 /** A member account, with an email address and a timezone. */

@@ -56,6 +56,17 @@ async function fakeImports(page: Page, items: unknown[] = []) {
   );
 }
 
+/**
+ * Answers the status of the instance with the configuration warnings of
+ * `codes`, which the navigation of an admin reads on every protected page:
+ * the server would answer 401 to a session it did not open.
+ */
+async function fakeAdminStatus(page: Page, ...codes: string[]) {
+  await page.route("/api/v1/admin/status", (route) =>
+    route.fulfill({ json: { warnings: codes.map((code) => ({ code })) } }),
+  );
+}
+
 /** The bounding box of `target`, which must be visible. */
 async function visibleBounds(target: Locator) {
   const bounds = await target.boundingBox();
@@ -121,6 +132,8 @@ test("given a phone screen and a session, when a protected page loads, then the 
   // push the page wider.
   const username = "an-admin-with-a-username-longer-than-a-phone-screen";
   await fakeImports(page, [runningImport]);
+  // A warning puts its mark on the Admin link.
+  await fakeAdminStatus(page, "public_url_missing");
   await page.route("/api/v1/auth/me", (route) =>
     route.fulfill({
       json: { id: 1, username, role: "admin", timezone: "Europe/Paris" },
@@ -136,7 +149,11 @@ test("given a phone screen and a session, when a protected page loads, then the 
   await expectTouchTarget(header.getByRole("link", { name: "Verve" }));
   await expectTouchTarget(header.getByRole("link", { name: "Home" }));
   await expectTouchTarget(header.getByRole("link", { name: "Imports" }));
-  await expectTouchTarget(header.getByRole("link", { name: "Administration" }));
+  const adminLink = header.getByRole("link", { name: "Administration" });
+  await expect(
+    adminLink.getByRole("img", { name: "1 configuration warning" }),
+  ).toBeVisible();
+  await expectTouchTarget(adminLink);
   await expectTouchTarget(userMenu);
   const banner = page.getByRole("region", { name: "Import in progress" });
   await expect(banner).toBeVisible();
@@ -152,6 +169,7 @@ test("given a phone screen and a user without a timezone, when a protected page 
   page,
 }) => {
   await fakeImports(page);
+  await fakeAdminStatus(page);
   await page.route("/api/v1/auth/me", (route) =>
     route.fulfill({
       json: { id: 1, username: "admin", role: "admin", timezone: null },
@@ -173,6 +191,7 @@ test("given a phone screen and tokens, when the tokens page loads, then the page
   page,
 }) => {
   await fakeImports(page);
+  await fakeAdminStatus(page);
   await page.route("/api/v1/auth/me", (route) =>
     route.fulfill({
       json: {
@@ -258,11 +277,13 @@ const currentSession = {
 };
 
 /**
- * Fakes the session of an admin with a timezone, its imports and the list of
- * its sessions, with the current one only.
+ * Fakes the session of an admin with a timezone, its imports, the list of its
+ * sessions, with the current one only, and a configuration warning, which the
+ * admin pages show at their top.
  */
 async function fakeAdminSession(page: Page) {
   await fakeImports(page);
+  await fakeAdminStatus(page, "public_url_missing");
   await page.route("/api/v1/account/sessions", (route) =>
     route.fulfill({ json: { items: [currentSession] } }),
   );
@@ -456,6 +477,9 @@ test("given a phone screen and users, when the users page loads, then the page f
   await page.goto("/admin/users");
   const table = page.getByRole("table", { name: "Users" });
   await expect(table.getByText(email)).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Configuration warnings" }),
+  ).toBeVisible();
 
   await expectNoHorizontalScroll(page);
   await expectScrollsOnItsOwn(table);

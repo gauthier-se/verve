@@ -23,7 +23,7 @@ func newConfigCommand(loadConfig func() (config.Config, error)) *cobra.Command {
 		Args:  cobra.NoArgs,
 		RunE: withConfig(loadConfig, func(cmd *cobra.Command, cfg config.Config) error {
 			for _, warning := range cfg.Warnings() {
-				_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "Warning: %s\n", warning)
+				_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "Warning: %s\n", warning.Message)
 			}
 
 			return cfg.WriteYAML(cmd.OutOrStdout())
