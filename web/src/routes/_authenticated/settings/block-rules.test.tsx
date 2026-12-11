@@ -103,7 +103,7 @@ async function openCreation(user: UserEvent, container?: HTMLElement) {
     firstDay: within(dialog).getByLabelText("First day"),
     lastDay: within(dialog).getByLabelText("Last day"),
     deleteExisting: within(dialog).getByRole("checkbox", {
-      name: "Also delete the existing data",
+      name: /^Also delete the existing data/,
     }),
     cancel: within(dialog).getByRole("button", { name: "Cancel" }),
     submit: within(dialog).getByRole("button", { name: "Create rule" }),

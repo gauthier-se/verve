@@ -263,7 +263,29 @@ export default interface Resources {
         "target": "Target"
       },
       "create": {
-        "action": "Create a rule"
+        "action": "Create a rule",
+        "anySource": "Any source",
+        "anyType": "Any type of data",
+        "cancel": "Cancel",
+        "chooseScope": "Choose a source or a type of data to count its existing data.",
+        "countFailed": "Verve could not count the existing data.",
+        "counting": "Counting the existing data…",
+        "deleteExisting": "Also delete the existing data",
+        "deletes": "Deletes {{data}}. A deletion cannot be undone.",
+        "deletesBetweenYears": "Deletes {{data}} recorded between {{from}} and {{to}}. A deletion cannot be undone.",
+        "deletesInYear": "Deletes {{data}} recorded in {{year}}. A deletion cannot be undone.",
+        "description": "Every import drops the data that the rule matches, from the next one.",
+        "firstDay": "First day",
+        "lastDay": "Last day",
+        "lastDayBeforeFirst": "The last day cannot be before the first.",
+        "noData": "No data matches this rule yet.",
+        "periodToCount": "Correct the period to count its existing data.",
+        "samplesAndWorkouts": "{{samples}} and {{workouts}}",
+        "scopeRequired": "Choose a source, a type of data, or both.",
+        "source": "Source",
+        "submit": "Create rule",
+        "title": "Create a block rule",
+        "type": "Type of data"
       },
       "description": "Every import drops the data that these rules match. Removing a rule brings no data back.",
       "empty": {
@@ -344,6 +366,7 @@ export default interface Resources {
       "s": "{{s}}s"
     },
     "errors": {
+      "block_rule_exists": "You already have a rule for this data and this period.",
       "combine_not_discrete": "The sources of this type of data cannot be combined.",
       "confirmation_mismatch": "The text does not match the username. Type it exactly, case included.",
       "csrf_failed": "The request was blocked as a security measure. Reload the page and try again.",

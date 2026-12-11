@@ -176,7 +176,29 @@
       "target": "Cible"
     },
     "create": {
-      "action": "Créer une règle"
+      "action": "Créer une règle",
+      "anySource": "Toutes les sources",
+      "anyType": "Tous les types de données",
+      "cancel": "Annuler",
+      "chooseScope": "Choisissez une source ou un type de données pour compter ses données existantes.",
+      "countFailed": "Verve n'a pas pu compter les données existantes.",
+      "counting": "Comptage des données existantes…",
+      "deleteExisting": "Supprimer aussi les données existantes",
+      "deletes": "Supprime {{data}}. Une suppression est irréversible.",
+      "deletesBetweenYears": "Supprime {{data}} enregistrés entre {{from}} et {{to}}. Une suppression est irréversible.",
+      "deletesInYear": "Supprime {{data}} enregistrés en {{year}}. Une suppression est irréversible.",
+      "description": "Chaque importation écarte les données que la règle vise, dès la prochaine.",
+      "firstDay": "Premier jour",
+      "lastDay": "Dernier jour",
+      "lastDayBeforeFirst": "Le dernier jour ne peut pas précéder le premier.",
+      "noData": "Aucune donnée ne correspond encore à cette règle.",
+      "periodToCount": "Corrigez la période pour compter ses données existantes.",
+      "samplesAndWorkouts": "{{samples}} et {{workouts}}",
+      "scopeRequired": "Choisissez une source, un type de données, ou les deux.",
+      "source": "Source",
+      "submit": "Créer la règle",
+      "title": "Créer une règle de blocage",
+      "type": "Type de données"
     },
     "description": "Chaque importation écarte les données que ces règles visent. Retirer une règle ne fait revenir aucune donnée.",
     "empty": {
@@ -258,6 +280,7 @@
     "s": "{{s}} s"
   },
   "errors": {
+    "block_rule_exists": "Vous avez déjà une règle pour ces données et cette période.",
     "combine_not_discrete": "Les sources de ce type de données ne peuvent pas être combinées.",
     "confirmation_mismatch": "Le texte ne correspond pas au nom d'utilisateur. Saisissez-le exactement, en respectant les majuscules.",
     "csrf_failed": "La requête a été bloquée par mesure de sécurité. Rechargez la page et réessayez.",
