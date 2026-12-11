@@ -3,6 +3,7 @@ import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { http } from "msw";
 import { describe, expect, it } from "vitest";
 
+import { initI18n } from "@/i18n";
 import { layOutLists } from "@/test/list-layout";
 import {
   bodyMassPriorities,
@@ -465,6 +466,227 @@ describe("source priority editor", () => {
         ]);
         expect(hasStatus("Unsaved changes.")).toBe(true);
         expect(saveButton()).toBeEnabled();
+      },
+    );
+  });
+
+  describe("translations", () => {
+    const languages = [
+      {
+        lng: "en",
+        title: "Weight",
+        description: "Choose which source counts first for this type of data.",
+        order: {
+          title: "Sources in order",
+          description:
+            "Each hour uses the first source in this order that has data for it.",
+          items: ["Withings Scale", "MyFitnessPal App", "Health Manual entry"],
+          move: "Move Withings",
+          ignore: "Ignore Withings",
+          ignoreText: "Ignore",
+        },
+        ignored: {
+          title: "Ignored sources",
+          description: "An ignored source never counts.",
+          items: ["Alex's iPhone Phone"],
+          restore: "Use Alex's iPhone again",
+          restoreText: "Use again",
+          empty: "No source is ignored.",
+          emptyType: "Steps",
+        },
+        combine: {
+          label: /^Combine the sources/,
+          description:
+            "Every source that is not ignored counts, as when you weigh yourself on two scales in turn. The order then does not matter.",
+        },
+        unsaved: "Unsaved changes.",
+        save: "Save",
+        undo: "Undo changes",
+        saved: "Saved. Weight is being recomputed, which can take a moment.",
+        errors: [
+          {
+            code: "source_unknown",
+            message:
+              "One of these sources no longer exists, for example after a merge. Reload the page and try again.",
+          },
+          {
+            code: "source_listed_twice",
+            message: "A source is listed twice. Reload the page and try again.",
+          },
+          {
+            code: "combine_not_discrete",
+            message: "The sources of this type of data cannot be combined.",
+          },
+        ],
+      },
+      {
+        lng: "fr",
+        title: "Poids",
+        description:
+          "Choisissez la source qui compte en premier pour ce type de données.",
+        order: {
+          title: "Sources par ordre de priorité",
+          description:
+            "Chaque heure utilise la première source de cet ordre qui a des données pour elle.",
+          items: [
+            "Withings Balance",
+            "MyFitnessPal Application",
+            "Health Saisie manuelle",
+          ],
+          move: "Déplacer Withings",
+          ignore: "Ignorer Withings",
+          ignoreText: "Ignorer",
+        },
+        ignored: {
+          title: "Sources ignorées",
+          description: "Une source ignorée ne compte jamais.",
+          items: ["Alex's iPhone Téléphone"],
+          restore: "Réutiliser Alex's iPhone",
+          restoreText: "Réutiliser",
+          empty: "Aucune source n'est ignorée.",
+          emptyType: "Pas",
+        },
+        combine: {
+          label: /^Combiner les sources/,
+          description:
+            "Toutes les sources non ignorées comptent, comme lorsque vous vous pesez sur deux balances tour à tour. L'ordre n'a alors pas d'importance.",
+        },
+        unsaved: "Modifications non enregistrées.",
+        save: "Enregistrer",
+        undo: "Annuler les modifications",
+        saved:
+          "Enregistré. Le recalcul de Poids est en cours, ce qui peut prendre un moment.",
+        errors: [
+          {
+            code: "source_unknown",
+            message:
+              "Une de ces sources n'existe plus, par exemple après une fusion. Rechargez la page et réessayez.",
+          },
+          {
+            code: "source_listed_twice",
+            message:
+              "Une source apparaît deux fois. Rechargez la page et réessayez.",
+          },
+          {
+            code: "combine_not_discrete",
+            message:
+              "Les sources de ce type de données ne peuvent pas être combinées.",
+          },
+        ],
+      },
+    ];
+
+    /** Opens the editor of `key` in `lng`, whose heading is `title`. */
+    async function openTranslatedEditor(
+      lng: string,
+      key: string,
+      title: string,
+    ) {
+      const i18n = await initI18n();
+      await i18n.changeLanguage(lng);
+      return openEditor(key, title);
+    }
+
+    it.each(languages)(
+      "given the app in $lng, then the editor, its sections, the kinds, the buttons of each source and the combine mode are translated",
+      async ({ lng, title, description, order, ignored, combine }) => {
+        fakeMetrics();
+        fakeMetricSources();
+        await openTranslatedEditor(lng, "body_mass", title);
+
+        expect(screen.getByText(description)).toBeInTheDocument();
+        const orderList = await screen.findByRole("list", {
+          name: order.title,
+        });
+        expect(screen.getByText(order.description)).toBeInTheDocument();
+        expect(itemTexts(orderList)).toEqual(order.items);
+        expect(
+          within(orderList).getByRole("button", { name: order.move }),
+        ).toBeInTheDocument();
+        expect(
+          within(orderList).getByRole("button", { name: order.ignore }),
+        ).toHaveTextContent(order.ignoreText);
+        const ignoredSources = screen.getByRole("list", {
+          name: ignored.title,
+        });
+        expect(screen.getByText(ignored.description)).toBeInTheDocument();
+        expect(itemTexts(ignoredSources)).toEqual(ignored.items);
+        expect(
+          within(ignoredSources).getByRole("button", {
+            name: ignored.restore,
+          }),
+        ).toHaveTextContent(ignored.restoreText);
+        expect(
+          screen.getByRole("checkbox", { name: combine.label }),
+        ).toHaveAccessibleDescription(combine.description);
+      },
+    );
+
+    it.each(languages)(
+      "given the app in $lng and no ignored source, then the editor says so, translated",
+      async ({ lng, ignored }) => {
+        fakeMetrics();
+        fakeMetricSources();
+        await openTranslatedEditor(lng, "step_count", ignored.emptyType);
+
+        expect(await screen.findByText(ignored.empty)).toBeInTheDocument();
+      },
+    );
+
+    it.each(languages)(
+      "given the app in $lng, then the unsaved mark, the buttons and the notice of a save are translated",
+      async ({ lng, title, order, unsaved, save, undo, saved }) => {
+        const user = userEvent.setup();
+        fakeMetrics();
+        fakeMetricSources();
+        await openTranslatedEditor(lng, "body_mass", title);
+
+        const orderList = await screen.findByRole("list", {
+          name: order.title,
+        });
+        expect(screen.getByRole("button", { name: undo })).toBeDisabled();
+        await user.click(
+          within(orderList).getByRole("button", { name: order.ignore }),
+        );
+        await findStatus(unsaved);
+        await user.click(screen.getByRole("button", { name: save }));
+
+        await findStatus(saved);
+      },
+    );
+
+    it.each(
+      languages.flatMap(({ lng, title, order, save, errors }) =>
+        errors.map(({ code, message }) => ({
+          lng,
+          title,
+          order,
+          save,
+          code,
+          message,
+        })),
+      ),
+    )(
+      "given the app in $lng, when a save fails with $code, then its error is translated",
+      async ({ lng, title, order, save, code, message }) => {
+        const user = userEvent.setup();
+        fakeMetrics();
+        fakeMetricSources();
+        server.use(
+          http.put(metricSourcesPath("body_mass"), () =>
+            problemResponse({ title: "Error", status: 422, code }),
+          ),
+        );
+        await openTranslatedEditor(lng, "body_mass", title);
+
+        await user.click(
+          within(
+            await screen.findByRole("list", { name: order.title }),
+          ).getByRole("button", { name: order.ignore }),
+        );
+        await user.click(screen.getByRole("button", { name: save }));
+
+        expect(await screen.findByRole("alert")).toHaveTextContent(message);
       },
     );
   });

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { describe, expect, it } from "vitest";
 
 import { SortableList } from "@/components/priorities/sortable-list";
+import { initI18n } from "@/i18n";
 import { layOutLists } from "@/test/list-layout";
 
 interface Item {
@@ -115,5 +116,70 @@ describe("sortable list", () => {
       "Moving Withings was cancelled. It is back at position 1 of 3.",
     );
     expect(itemNames()).toEqual(["Withings", "MyFitnessPal", "Health"]);
+  });
+
+  describe("translations", () => {
+    it.each([
+      {
+        lng: "en",
+        handle: "Move Withings",
+        roleDescription: "sortable item",
+        instructions:
+          "Press Space to pick up the item, the arrow keys to move it, then Space to drop it, or Escape to cancel.",
+        pickedUp: "Picked up Withings, at position 1 of 3.",
+        moved: "Withings moved to position 2 of 3.",
+        dropped: "Withings dropped at position 2 of 3.",
+        cancelled:
+          "Moving Withings was cancelled. It is back at position 2 of 3.",
+      },
+      {
+        lng: "fr",
+        handle: "Déplacer Withings",
+        roleDescription: "élément déplaçable",
+        instructions:
+          "Appuyez sur Espace pour saisir l'élément, sur les flèches pour le déplacer, puis sur Espace pour le déposer, ou sur Échap pour annuler.",
+        pickedUp: "Vous avez saisi Withings, en position 1 sur 3.",
+        moved: "Withings passe en position 2 sur 3.",
+        dropped: "Vous avez déposé Withings en position 2 sur 3.",
+        cancelled:
+          "Déplacement de Withings annulé : retour en position 2 sur 3.",
+      },
+    ])(
+      "given the app in $lng, then the handles, the instructions and each step of a move are announced translated",
+      async ({
+        lng,
+        handle,
+        roleDescription,
+        instructions,
+        pickedUp,
+        moved,
+        dropped,
+        cancelled,
+      }) => {
+        const user = userEvent.setup();
+        const i18n = await initI18n();
+        await i18n.changeLanguage(lng);
+        render(<Harness />);
+
+        const withings = screen.getByRole("button", { name: handle });
+        expect(withings).toHaveAccessibleDescription(instructions);
+        expect(withings).toHaveAttribute(
+          "aria-roledescription",
+          roleDescription,
+        );
+
+        withings.focus();
+        await user.keyboard("[Space]");
+        expect(announcement()).toHaveTextContent(pickedUp);
+        await user.keyboard("[ArrowDown]");
+        expect(announcement()).toHaveTextContent(moved);
+        await user.keyboard("[Space]");
+        expect(announcement()).toHaveTextContent(dropped);
+
+        // The handle of the item dropped has the focus again.
+        await user.keyboard("[Space][ArrowDown][Escape]");
+        expect(announcement()).toHaveTextContent(cancelled);
+      },
+    );
   });
 });
