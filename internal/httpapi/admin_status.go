@@ -25,11 +25,11 @@ type adminStatusOutput struct {
 }
 
 // registerAdminStatus registers GET /api/v1/admin/status, the status of the instance for an admin:
-// the codes of warnings, the warnings of the configuration that the server started with.
+// the codes of the warnings of the configuration that the server started with.
 func registerAdminStatus(api huma.API, warnings []config.Warning) {
 	status := AdminStatus{Warnings: make([]ConfigWarning, 0, len(warnings))}
 	for _, warning := range warnings {
-		status.Warnings = append(status.Warnings, ConfigWarning{Code: warning.Code})
+		status.Warnings = append(status.Warnings, ConfigWarning{Code: string(warning.Code)})
 	}
 
 	huma.Register(api, huma.Operation{

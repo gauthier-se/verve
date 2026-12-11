@@ -8,14 +8,11 @@ import {
   getMetaQueryKey,
 } from "@/api/generated/@tanstack/react-query.gen";
 import { initI18n } from "@/i18n";
-import {
-  adminStatusPath,
-  answerWarnings,
-  recordRequests,
-} from "@/test/admin-status";
+import { adminStatusPath, answerWarnings } from "@/test/admin-status";
 import { problemResponse } from "@/test/problem";
 import { admin, fakeAuth, member, meta, server } from "@/test/server";
 import { renderRoute } from "@/test/render";
+import { recordRequests } from "@/test/requests";
 
 describe("AppLayout", () => {
   it('given the app loads, when /api/v1/meta answers, then the footer shows "Verve <version>"', async () => {

@@ -175,14 +175,19 @@ func CheckSecretKey(key string) error {
 	return nil
 }
 
-// WarningPublicURLMissing is the code of the warning that VERVE_PUBLIC_URL is not set.
-const WarningPublicURLMissing = "public_url_missing"
+// WarningCode is the stable code of a configuration warning, which the web app translates.
+type WarningCode string
+
+// The codes of the configuration warnings.
+const (
+	// WarningPublicURLMissing is the code of the warning that VERVE_PUBLIC_URL is not set.
+	WarningPublicURLMissing WarningCode = "public_url_missing"
+)
 
 // Warning is a problem of the configuration that does not prevent Verve from starting but deserves
-// the admin's attention. Code is stable, for the web app to translate. Message is in English, for
-// the logs and the CLI.
+// the admin's attention. Message is in English, for the logs and the CLI.
 type Warning struct {
-	Code    string
+	Code    WarningCode
 	Message string
 }
 

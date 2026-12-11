@@ -2,12 +2,12 @@ import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 
 import type {
-  AdminStatus,
   CurrentUser,
   LoginInputBody,
   Meta,
   SetupInputBody,
 } from "@/api/generated";
+import { answerWarnings } from "@/test/admin-status";
 import { problemResponse } from "@/test/problem";
 
 /** The server metadata answered by default. */
@@ -28,9 +28,7 @@ export const meta: Meta = {
 export const server = setupServer(
   http.get("/api/v1/meta", () => HttpResponse.json(meta)),
   http.get("/api/v1/imports", () => HttpResponse.json({ items: [] })),
-  http.get("/api/v1/admin/status", () =>
-    HttpResponse.json<AdminStatus>({ warnings: [] }),
-  ),
+  answerWarnings(),
 );
 
 /** A member account, with an email address and a timezone. */
