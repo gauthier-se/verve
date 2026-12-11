@@ -23,7 +23,7 @@ export const Route = createFileRoute("/_authenticated/settings/sources")({
 const mergePollMs = 5_000;
 
 /** A change that runs in the background once the API accepted it. */
-type Notice = "merge";
+type Notice = "merge" | "deletion";
 
 /**
  * The sources of the data of the user: a table of them, where two or more
@@ -75,6 +75,10 @@ function Sources() {
     });
   }, []);
 
+  const showDeletion = useCallback(() => {
+    setNotice("deletion");
+  }, []);
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
@@ -90,6 +94,7 @@ function Sources() {
       </div>
       <p role="status" className="empty:hidden">
         {notice === "merge" && t("sources.merge.started")}
+        {notice === "deletion" && t("sources.delete.started")}
       </p>
       {sources.isError && (
         <p role="alert" className="text-sm text-destructive">
@@ -125,6 +130,7 @@ function Sources() {
               timeZone={user.timezone}
               selected={selectedIds}
               onSelect={select}
+              onDeleted={showDeletion}
               aria-labelledby={headingId}
             />
           </div>

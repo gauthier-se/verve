@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import type { Source } from "@/api/generated";
 import { ChangeSourceKind } from "@/components/sources/change-source-kind";
+import { DeleteSourceData } from "@/components/sources/delete-source-data";
 import { RenameSource } from "@/components/sources/rename-source";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -15,18 +16,26 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 /** The dialog that an action of the menu opens. */
-type ActionDialog = "rename" | "kind";
+type ActionDialog = "rename" | "kind" | "delete";
 
 interface SourceActionsProps {
   source: Source;
+  /** The timezone of the user, in which the dialogs show dates. */
+  timeZone: string | null;
+  /** Called once the API queued the deletion of the data of the source. */
+  onDeleted: () => void;
 }
 
 /**
  * The menu of the actions on `source`, each behind a dialog: rename it,
- * change its kind. Closing a dialog gives the focus back to the button of
- * the menu.
+ * change its kind, delete its data. Closing a dialog gives the focus back to
+ * the button of the menu.
  */
-export function SourceActions({ source }: SourceActionsProps) {
+export function SourceActions({
+  source,
+  timeZone,
+  onDeleted,
+}: SourceActionsProps) {
   const { t } = useTranslation();
   const [dialog, setDialog] = useState<ActionDialog | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -86,12 +95,32 @@ export function SourceActions({ source }: SourceActionsProps) {
           >
             {t("sources.kind.action")}
           </DropdownMenuItem>
+          <DropdownMenuItem
+            variant="destructive"
+            className="min-h-11"
+            onSelect={() => {
+              setDialog("delete");
+            }}
+          >
+            {t("sources.delete.action")}
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       {actionDialog("rename", <RenameSource source={source} onDone={close} />)}
       {actionDialog(
         "kind",
         <ChangeSourceKind source={source} onDone={close} />,
+      )}
+      {actionDialog(
+        "delete",
+        <DeleteSourceData
+          source={source}
+          timeZone={timeZone}
+          onDone={() => {
+            close();
+            onDeleted();
+          }}
+        />,
       )}
     </>
   );

@@ -531,7 +531,25 @@
     "counts": {
       "samples_one": "{{samples}} échantillon",
       "samples_many": "{{samples}} échantillons",
-      "samples_other": "{{samples}} échantillons"
+      "samples_other": "{{samples}} échantillons",
+      "workouts_one": "{{workouts}} entraînement",
+      "workouts_many": "{{workouts}} entraînements",
+      "workouts_other": "{{workouts}} entraînements"
+    },
+    "delete": {
+      "action": "Supprimer les données",
+      "block": "Bloquer pour les prochaines importations",
+      "blockDescription": "Verve écarte les données de cette source de toutes les prochaines importations, y compris ses nouvelles données. Vous pouvez retirer la règle depuis la page des règles de blocage.",
+      "counting": "Décompte des données de {{name}}…",
+      "irreversible": "Verve supprime les données en arrière-plan. Une suppression est irréversible.",
+      "noData": "{{name}} n'a aucune donnée.",
+      "samplesAndWorkouts": "{{samples}} et {{workouts}}",
+      "started": "La suppression se poursuit en arrière-plan : le nombre d'échantillons baisse à mesure que Verve supprime les données.",
+      "submit": "Supprimer les données",
+      "summary": "Supprimer {{data}} de {{name}}.",
+      "summaryBetweenYears": "Supprimer {{data}} de {{name}} entre {{from}} et {{to}}.",
+      "summaryInYear": "Supprimer {{data}} de {{name}} en {{year}}.",
+      "title": "Supprimer les données de {{name}}"
     },
     "description": "Chaque application et chaque appareil qui a enregistré vos données est une source. Son type la place dans les priorités de sources par défaut.",
     "empty": {

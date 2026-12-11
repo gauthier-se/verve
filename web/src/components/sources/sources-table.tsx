@@ -37,6 +37,8 @@ interface SourcesTableProps {
   selected: ReadonlySet<number>;
   /** Selects or unselects the source of `id`. */
   onSelect: (id: number, selected: boolean) => void;
+  /** Called once the API queued the deletion of the data of a source. */
+  onDeleted: () => void;
   "aria-labelledby": string;
 }
 
@@ -53,6 +55,7 @@ export function SourcesTable({
   timeZone,
   selected,
   onSelect,
+  onDeleted,
   "aria-labelledby": labelledBy,
 }: SourcesTableProps) {
   const { t, i18n } = useTranslation();
@@ -141,11 +144,15 @@ export function SourcesTable({
               {t("sources.merging")}
             </span>
           ) : (
-            <SourceActions source={row.original} />
+            <SourceActions
+              source={row.original}
+              timeZone={timeZone}
+              onDeleted={onDeleted}
+            />
           ),
       }),
     ]);
-  }, [t, lng, timeZone, now, selected, onSelect]);
+  }, [t, lng, timeZone, now, selected, onSelect, onDeleted]);
 
   const table = useTable({
     features,

@@ -610,7 +610,24 @@ export default interface Resources {
       },
       "counts": {
         "samples_one": "{{samples}} sample",
-        "samples_other": "{{samples}} samples"
+        "samples_other": "{{samples}} samples",
+        "workouts_one": "{{workouts}} workout",
+        "workouts_other": "{{workouts}} workouts"
+      },
+      "delete": {
+        "action": "Delete data",
+        "block": "Block from future imports",
+        "blockDescription": "Verve keeps the data of this source out of every future import, its new data included. You can remove the rule on the block rules page.",
+        "counting": "Counting the data of {{name}}…",
+        "irreversible": "Verve removes the data in the background. A deletion cannot be undone.",
+        "noData": "{{name}} has no data.",
+        "samplesAndWorkouts": "{{samples}} and {{workouts}}",
+        "started": "The deletion runs in the background: the sample counts fall as Verve removes the data.",
+        "submit": "Delete data",
+        "summary": "Delete {{data}} from {{name}}.",
+        "summaryBetweenYears": "Delete {{data}} from {{name}} between {{from}} and {{to}}.",
+        "summaryInYear": "Delete {{data}} from {{name}} in {{year}}.",
+        "title": "Delete the data of {{name}}"
       },
       "description": "Each app and device that recorded your data is a source. Its kind places it in the default source priorities.",
       "empty": {
