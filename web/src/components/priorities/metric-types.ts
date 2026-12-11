@@ -37,3 +37,11 @@ export function typesWithData(metrics: Metric[], i18n: i18n): NamedMetric[] {
         collator.compare(a.metric.key, b.metric.key),
     );
 }
+
+/**
+ * Tells whether `metric` is a discrete quantity type, the only kind whose
+ * sources can be combined.
+ */
+export function isDiscrete(metric: Metric): boolean {
+  return metric.kind === "quantity" && metric.aggregation === "discrete";
+}

@@ -592,11 +592,32 @@ export default interface Resources {
       }
     },
     "sourcePriorities": {
+      "combine": {
+        "description": "Every source that is not ignored counts, as when you weigh yourself on two scales in turn. The order then does not matter.",
+        "label": "Combine the sources"
+      },
       "description": "Choose which source counts first for each type of data, ignore a source, or combine your scales.",
+      "editor": {
+        "description": "Choose which source counts first for this type of data."
+      },
       "empty": {
         "description": "The types of your data appear here with your first import, so that you can choose which source counts first for each of them.",
         "imports": "View imports",
         "title": "No data yet"
+      },
+      "ignored": {
+        "description": "An ignored source never counts.",
+        "empty": "No source is ignored.",
+        "restore": "Use again",
+        "restoreSource": "Use {{name}} again",
+        "title": "Ignored sources"
+      },
+      "order": {
+        "description": "Each hour uses the first source in this order that has data for it.",
+        "empty": "No source in order.",
+        "ignore": "Ignore",
+        "ignoreSource": "Ignore {{name}}",
+        "title": "Sources in order"
       },
       "title": "Source priorities"
     },

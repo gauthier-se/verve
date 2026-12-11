@@ -211,7 +211,7 @@ describe("source priority editor", () => {
       await openEditor("body_mass", "Weight");
 
       expect(
-        await screen.findByRole("checkbox", { name: "Combine the sources" }),
+        await screen.findByRole("checkbox", { name: /^Combine the sources/ }),
       ).not.toBeChecked();
     });
 
@@ -223,7 +223,7 @@ describe("source priority editor", () => {
       await openEditor("body_mass", "Weight");
 
       expect(
-        await screen.findByRole("checkbox", { name: "Combine the sources" }),
+        await screen.findByRole("checkbox", { name: /^Combine the sources/ }),
       ).toBeChecked();
     });
 
@@ -239,7 +239,7 @@ describe("source priority editor", () => {
 
         await orderedList();
         expect(
-          screen.queryByRole("checkbox", { name: "Combine the sources" }),
+          screen.queryByRole("checkbox", { name: /^Combine the sources/ }),
         ).not.toBeInTheDocument();
       },
     );

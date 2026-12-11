@@ -512,11 +512,32 @@
     }
   },
   "sourcePriorities": {
+    "combine": {
+      "description": "Toutes les sources non ignorées comptent, comme lorsque vous vous pesez sur deux balances tour à tour. L'ordre n'a alors pas d'importance.",
+      "label": "Combiner les sources"
+    },
     "description": "Choisissez la source qui compte en premier pour chaque type de données, ignorez une source ou combinez vos balances.",
+    "editor": {
+      "description": "Choisissez la source qui compte en premier pour ce type de données."
+    },
     "empty": {
       "description": "Les types de vos données apparaissent ici avec votre première importation, pour que vous choisissiez la source qui compte en premier pour chacun d'eux.",
       "imports": "Voir les importations",
       "title": "Aucune donnée pour l'instant"
+    },
+    "ignored": {
+      "description": "Une source ignorée ne compte jamais.",
+      "empty": "Aucune source n'est ignorée.",
+      "restore": "Réutiliser",
+      "restoreSource": "Réutiliser {{name}}",
+      "title": "Sources ignorées"
+    },
+    "order": {
+      "description": "Chaque heure utilise la première source de cet ordre qui a des données pour elle.",
+      "empty": "Aucune source à ordonner.",
+      "ignore": "Ignorer",
+      "ignoreSource": "Ignorer {{name}}",
+      "title": "Sources par ordre de priorité"
     },
     "title": "Priorités des sources"
   },
