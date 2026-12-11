@@ -532,7 +532,7 @@
     },
     "kind": {
       "action": "Changer le type",
-      "description": "Le type place la source dans les priorités de sources par défaut. Une fois que vous le changez, Verve recalcule chaque type de données que la source a enregistré.",
+      "description": "Le type place la source dans les priorités de sources par défaut. Une fois que vous le changez, Verve recalcule toutes les catégories de données que la source a enregistrées.",
       "label": "Type",
       "submit": "Changer le type",
       "title": "Changer le type de {{name}}"

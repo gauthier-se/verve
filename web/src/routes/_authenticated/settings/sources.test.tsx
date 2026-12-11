@@ -873,7 +873,7 @@ describe("sources page", () => {
         kind: {
           title: "Changer le type de My watch",
           description:
-            "Le type place la source dans les priorités de sources par défaut. Une fois que vous le changez, Verve recalcule chaque type de données que la source a enregistré.",
+            "Le type place la source dans les priorités de sources par défaut. Une fois que vous le changez, Verve recalcule toutes les catégories de données que la source a enregistrées.",
           label: "Type",
           options: [
             "Montre",
