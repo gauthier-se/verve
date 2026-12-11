@@ -463,6 +463,23 @@ describe("sources page", () => {
       expect(cellTexts(await findSourceRow("Health"))[1]).toBe("App");
     });
 
+    it("given the change of a kind, while the selected kind is the kind of the source, then it cannot be sent, so that a detected kind is not set by the user unchanged", async () => {
+      const user = userEvent.setup();
+      fakeSources();
+      const { updates } = fakeSourceUpdates();
+      await openSourcesPage();
+
+      const { kind, submit } = await openKindChange(user, "My watch");
+      expect(submit).toBeDisabled();
+      await user.selectOptions(kind, "Phone");
+      expect(submit).toBeEnabled();
+      await user.selectOptions(kind, "Watch");
+      expect(submit).toBeDisabled();
+      await user.click(submit);
+
+      expect(updates).toEqual([]);
+    });
+
     it("given the change of a kind, when the user cancels, then nothing is sent and the row keeps its kind", async () => {
       const user = userEvent.setup();
       fakeSources();
@@ -1003,6 +1020,7 @@ describe("sources page", () => {
           within(dialog).getByRole("button", { name: kind.cancel }),
         ).toBeInTheDocument();
 
+        await user.selectOptions(select, "phone");
         await user.click(
           within(dialog).getByRole("button", { name: kind.submit }),
         );
