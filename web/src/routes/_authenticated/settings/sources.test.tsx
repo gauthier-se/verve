@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { http } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -7,6 +7,7 @@ import type { Source } from "@/api/generated";
 import { initI18n } from "@/i18n";
 import { problemResponse } from "@/test/problem";
 import { renderRoute } from "@/test/render";
+import { recordRequests } from "@/test/requests";
 import { fakeAuth, member, server } from "@/test/server";
 import {
   allSources,
@@ -655,6 +656,120 @@ describe("sources page", () => {
         }),
       ).toBeChecked();
       expect(mergeButton()).toBeEnabled();
+    });
+
+    it("given a merge sent, then the page fetches the sources again, and each source merged shows Merge in progress", async () => {
+      const user = userEvent.setup();
+      const listed = fakeSources([...allSources, oldWatch]);
+      fakeSourceMerges(listed);
+      await openSourcesPage();
+
+      const { targets, submit } = await openMerge(user, [
+        "My watch",
+        "Alex's old watch",
+        "Withings",
+      ]);
+      await user.click(
+        within(targets).getByRole("radio", { name: /^My watch/ }),
+      );
+      await user.click(submit);
+
+      await dialogsClosed();
+      await waitFor(async () => {
+        expect(cellTexts(await findSourceRow("Alex's old watch")).at(-1)).toBe(
+          "Merge in progress",
+        );
+      });
+      expect(cellTexts(await findSourceRow("Withings")).at(-1)).toBe(
+        "Merge in progress",
+      );
+      expect(
+        within(await findSourceRow("My watch")).getByRole("button", {
+          name: "Actions for My watch",
+        }),
+      ).toBeInTheDocument();
+    });
+
+    it("given a source whose mergedInto is set, then its row shows Merge in progress without actions and cannot be selected", async () => {
+      fakeSources([...allSources, { ...oldWatch, mergedInto: myWatch.id }]);
+      await openSourcesPage();
+
+      const row = await findSourceRow("Alex's old watch");
+      expect(cellTexts(row)).toEqual([
+        "Alex's old watch Device Watch",
+        "Watch",
+        "2,104,211",
+        "Sep 20, 2022",
+        "Mar 1, 2024",
+        "Merge in progress",
+      ]);
+      expect(within(row).queryByRole("button")).not.toBeInTheDocument();
+      expect(within(row).queryByRole("checkbox")).not.toBeInTheDocument();
+    });
+
+    it("given a merge in progress, then the page fetches the sources again every 5 seconds while one is, then stops", async () => {
+      // The page polls with timers that advance on their own with real time.
+      vi.useRealTimers();
+      vi.useFakeTimers({
+        toFake: [
+          "setTimeout",
+          "clearTimeout",
+          "setInterval",
+          "clearInterval",
+          "Date",
+        ],
+        shouldAdvanceTime: true,
+      });
+      vi.setSystemTime(now);
+      const listed = fakeSources([
+        ...allSources,
+        { ...oldWatch, mergedInto: myWatch.id },
+      ]);
+      const requests = recordRequests();
+      const fetches = () => requests.filter((path) => path === sourcesPath);
+      await openSourcesPage();
+      await findSourceRow("Alex's old watch");
+      expect(fetches()).toHaveLength(1);
+
+      await act(() => vi.advanceTimersByTimeAsync(5_000));
+      await waitFor(() => {
+        expect(fetches()).toHaveLength(2);
+      });
+
+      // The merge ends: the merged source is gone.
+      listed.replace(allSources);
+      await act(() => vi.advanceTimersByTimeAsync(5_000));
+      await waitFor(() => {
+        expect(fetches()).toHaveLength(3);
+      });
+      await waitFor(() => {
+        expect(screen.queryByText("Alex's old watch")).not.toBeInTheDocument();
+      });
+
+      await act(() => vi.advanceTimersByTimeAsync(30_000));
+      expect(fetches()).toHaveLength(3);
+    });
+
+    it("given no merge in progress, then the page does not fetch the sources again", async () => {
+      vi.useRealTimers();
+      vi.useFakeTimers({
+        toFake: [
+          "setTimeout",
+          "clearTimeout",
+          "setInterval",
+          "clearInterval",
+          "Date",
+        ],
+        shouldAdvanceTime: true,
+      });
+      vi.setSystemTime(now);
+      fakeSources([...allSources, oldWatch]);
+      const requests = recordRequests();
+      await openSourcesPage();
+      await findSourceRow("Alex's old watch");
+
+      await act(() => vi.advanceTimersByTimeAsync(30_000));
+      expect(requests.filter((path) => path === sourcesPath)).toHaveLength(1);
     });
 
     it.each([
