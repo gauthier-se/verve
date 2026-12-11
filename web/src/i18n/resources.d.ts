@@ -300,6 +300,7 @@ export default interface Resources {
       "invalid_credentials": "The username, email or password is incorrect.",
       "invitation_invalid": "This invitation link is no longer valid: it was already used, it expired, or it is incomplete. Ask an admin for a new link.",
       "last_admin": "This is the last active admin of Verve. Make another account an admin first.",
+      "merge_in_progress": "A merge of sources is in progress. Wait until it ends, then try again.",
       "not_found": "This item no longer exists. Reload the page.",
       "password_too_common": "This password is too common. Choose another one.",
       "password_too_long": "Use at most 128 characters for the password.",
@@ -308,11 +309,13 @@ export default interface Resources {
       "reset_link_invalid": "This password reset link is no longer valid: it was already used, it expired, a newer one replaced it, or it is incomplete. Ask an admin for a new link.",
       "setup_completed": "Verve is already set up. Log in with an existing account.",
       "setup_token_invalid": "This setup token is not valid. Each start of Verve writes a new setup link to its log: use the latest one.",
+      "target_among_merged": "The source that keeps the data cannot be one of the sources merged into it. Reload the page and try again.",
       "timezone_invalid": "Verve does not know this timezone. Enter a name such as Europe/Paris.",
       "unauthorized": "Log in to continue.",
       "user_deleting": "This account is already being deleted.",
       "username_invalid": "Use 1 to 64 characters for the username, without @, spaces or invisible characters.",
-      "username_taken": "Another account already has this username."
+      "username_taken": "Another account already has this username.",
+      "validation_failed": "Verve could not accept this request. Reload the page and try again."
     },
     "failedJobs": {
       "columns": {
@@ -602,7 +605,30 @@ export default interface Resources {
         "kind": "Kind",
         "lastSeen": "Last seen",
         "samples": "Samples",
+        "selection": "Selection",
         "source": "Source"
+      },
+      "counts": {
+        "samples_one": "{{samples}} sample",
+        "samples_other": "{{samples}} samples",
+        "workouts_one": "{{workouts}} workout",
+        "workouts_other": "{{workouts}} workouts"
+      },
+      "delete": {
+        "action": "Delete data",
+        "block": "Block from future imports",
+        "blockDescription": "Verve keeps the data of this source out of every future import, its new data included. You can remove the rule on the block rules page.",
+        "blocked": "Verve blocks the data of {{name}} from future imports.",
+        "counting": "Counting the data of {{name}}…",
+        "irreversible": "Verve removes the data in the background. A deletion cannot be undone.",
+        "noData": "{{name}} has no data.",
+        "samplesAndWorkouts": "{{samples}} and {{workouts}}",
+        "started": "The deletion runs in the background: the sample counts fall as Verve removes the data.",
+        "submit": "Delete data",
+        "summary": "Delete {{data}} from {{name}}.",
+        "summaryBetweenYears": "Delete {{data}} from {{name}} between {{from}} and {{to}}.",
+        "summaryInYear": "Delete {{data}} from {{name}} in {{year}}.",
+        "title": "Delete the data of {{name}}"
       },
       "description": "Each app and device that recorded your data is a source. Its kind places it in the default source priorities.",
       "empty": {
@@ -627,6 +653,19 @@ export default interface Resources {
         "unknown": "Unknown",
         "watch": "Watch"
       },
+      "merge": {
+        "action": "Merge sources",
+        "description": "Choose the source that keeps the data. Verve moves the data of the other sources into it in the background, and their future data lands in it too.",
+        "details": "{{kind}}, {{samples}}",
+        "hint": "Select two sources or more that are the same device, such as a watch under an old and a new name, to merge them.",
+        "started": "The merge runs in the background. The merged sources show Merge in progress until it ends.",
+        "submit": "Merge",
+        "summary_one": "{{sources}} will be merged into {{target}}, which keeps its name and kind.",
+        "summary_other": "{{sources}} will be merged into {{target}}, which keeps its name and kind.",
+        "target": "Source that keeps the data",
+        "title": "Merge sources"
+      },
+      "merging": "Merge in progress",
       "new": "New",
       "origin": {
         "model": "Device {{model}}",
@@ -642,6 +681,7 @@ export default interface Resources {
         "submit": "Rename",
         "title": "Rename {{name}}"
       },
+      "select": "Select {{name}}",
       "title": "Sources"
     },
     "timezone": {

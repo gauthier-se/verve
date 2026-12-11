@@ -214,6 +214,7 @@
     "invalid_credentials": "Le nom d'utilisateur, l'e-mail ou le mot de passe est incorrect.",
     "invitation_invalid": "Ce lien d'invitation n'est plus valide : il a déjà servi, il a expiré ou il est incomplet. Demandez un nouveau lien à un administrateur.",
     "last_admin": "C'est le dernier administrateur actif de Verve. Nommez d'abord un autre compte administrateur.",
+    "merge_in_progress": "Une fusion de sources est en cours. Attendez qu'elle se termine, puis réessayez.",
     "not_found": "Cet élément n'existe plus. Rechargez la page.",
     "password_too_common": "Ce mot de passe est trop courant. Choisissez-en un autre.",
     "password_too_long": "Utilisez au plus 128 caractères pour le mot de passe.",
@@ -222,11 +223,13 @@
     "reset_link_invalid": "Ce lien de réinitialisation du mot de passe n'est plus valide : il a déjà servi, il a expiré, un lien plus récent l'a remplacé ou il est incomplet. Demandez un nouveau lien à un administrateur.",
     "setup_completed": "Verve est déjà configuré. Connectez-vous avec un compte existant.",
     "setup_token_invalid": "Ce jeton de configuration n'est pas valide. Chaque démarrage de Verve écrit un nouveau lien de configuration dans son journal : utilisez le plus récent.",
+    "target_among_merged": "La source qui garde les données ne peut pas faire partie des sources fusionnées avec elle. Rechargez la page et réessayez.",
     "timezone_invalid": "Verve ne connaît pas ce fuseau horaire. Saisissez un nom comme Europe/Paris.",
     "unauthorized": "Connectez-vous pour continuer.",
     "user_deleting": "Ce compte est déjà en cours de suppression.",
     "username_invalid": "Utilisez 1 à 64 caractères pour le nom d'utilisateur, sans @, espaces ni caractères invisibles.",
-    "username_taken": "Un autre compte a déjà ce nom d'utilisateur."
+    "username_taken": "Un autre compte a déjà ce nom d'utilisateur.",
+    "validation_failed": "Verve n'a pas pu accepter cette requête. Rechargez la page et réessayez."
   },
   "failedJobs": {
     "columns": {
@@ -522,7 +525,32 @@
       "kind": "Type",
       "lastSeen": "Dernière apparition",
       "samples": "Échantillons",
+      "selection": "Sélection",
       "source": "Source"
+    },
+    "counts": {
+      "samples_one": "{{samples}} échantillon",
+      "samples_many": "{{samples}} échantillons",
+      "samples_other": "{{samples}} échantillons",
+      "workouts_one": "{{workouts}} entraînement",
+      "workouts_many": "{{workouts}} entraînements",
+      "workouts_other": "{{workouts}} entraînements"
+    },
+    "delete": {
+      "action": "Supprimer les données",
+      "block": "Bloquer pour les prochaines importations",
+      "blockDescription": "Verve écarte les données de cette source de toutes les prochaines importations, y compris ses nouvelles données. Vous pouvez retirer la règle depuis la page des règles de blocage.",
+      "blocked": "Verve bloque les données de {{name}} pour les prochaines importations.",
+      "counting": "Décompte des données de {{name}}…",
+      "irreversible": "Verve supprime les données en arrière-plan. Une suppression est irréversible.",
+      "noData": "{{name}} n'a aucune donnée.",
+      "samplesAndWorkouts": "{{samples}} et {{workouts}}",
+      "started": "La suppression se poursuit en arrière-plan : le nombre d'échantillons baisse à mesure que Verve supprime les données.",
+      "submit": "Supprimer les données",
+      "summary": "Supprimer {{data}} de {{name}}.",
+      "summaryBetweenYears": "Supprimer {{data}} de {{name}} entre {{from}} et {{to}}.",
+      "summaryInYear": "Supprimer {{data}} de {{name}} en {{year}}.",
+      "title": "Supprimer les données de {{name}}"
     },
     "description": "Chaque application et chaque appareil qui a enregistré vos données est une source. Son type la place dans les priorités de sources par défaut.",
     "empty": {
@@ -547,6 +575,20 @@
       "unknown": "Inconnu",
       "watch": "Montre"
     },
+    "merge": {
+      "action": "Fusionner les sources",
+      "description": "Choisissez la source qui garde les données. Verve y déplace les données des autres sources en arrière-plan, et leurs prochaines données y arrivent aussi.",
+      "details": "{{kind}}, {{samples}}",
+      "hint": "Sélectionnez au moins deux sources qui sont le même appareil, comme une montre sous un ancien et un nouveau nom, pour les fusionner.",
+      "started": "La fusion se poursuit en arrière-plan. Les sources fusionnées affichent Fusion en cours jusqu'à ce qu'elle se termine.",
+      "submit": "Fusionner",
+      "summary_one": "La source {{sources}} sera fusionnée dans {{target}}, qui garde son nom et son type.",
+      "summary_many": "Les sources {{sources}} seront fusionnées dans {{target}}, qui garde son nom et son type.",
+      "summary_other": "Les sources {{sources}} seront fusionnées dans {{target}}, qui garde son nom et son type.",
+      "target": "Source qui garde les données",
+      "title": "Fusionner les sources"
+    },
+    "merging": "Fusion en cours",
     "new": "Nouvelle",
     "origin": {
       "model": "Appareil {{model}}",
@@ -562,6 +604,7 @@
       "submit": "Renommer",
       "title": "Renommer {{name}}"
     },
+    "select": "Sélectionner {{name}}",
     "title": "Sources"
   },
   "timezone": {

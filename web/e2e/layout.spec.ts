@@ -767,6 +767,92 @@ test("given a phone screen and sources, when the sources page loads, then the pa
   await expectNoHorizontalScroll(page);
 });
 
+test("given a phone screen and sources, when the user selects two of them to merge them and deletes the data of one, then the boxes are touch targets and the dialogs fit with touch targets", async ({
+  page,
+}) => {
+  await fakeAdminSession(page);
+  // Long names check that a target or a summary cannot push the page wider.
+  const source = {
+    id: 1,
+    displayName: "a-source-with-a-display-name-longer-than-a-phone-screen",
+    name: "a-source-with-a-display-name-longer-than-a-phone-screen",
+    deviceModel: "Watch",
+    kind: "watch",
+    kindSetByUser: false,
+    firstSeenAt: "2026-11-10T08:00:00Z",
+    lastSeenAt: "2026-11-11T07:00:00Z",
+    sampleCount: 4_812_345,
+    mergedInto: null,
+  };
+  const other = {
+    ...source,
+    id: 2,
+    displayName:
+      "another-source-with-a-display-name-longer-than-a-phone-screen",
+    name: "another-source-with-a-display-name-longer-than-a-phone-screen",
+  };
+  await page.route("/api/v1/sources", (route) =>
+    route.fulfill({ json: { items: [source, other] } }),
+  );
+  await page.route("/api/v1/data/delete/preview", (route) =>
+    route.fulfill({
+      json: {
+        samples: 1_284,
+        workouts: 3,
+        period: { start: "2019-03-04T07:00:00Z", end: "2021-06-01T07:00:00Z" },
+      },
+    }),
+  );
+
+  await page.goto("/settings/sources");
+  const table = page.getByRole("table", { name: "Sources" });
+  for (const { displayName } of [source, other]) {
+    const box = table.getByRole("checkbox", { name: `Select ${displayName}` });
+    await expectTouchTarget(box.locator(".."));
+    await box.check();
+  }
+  await expectNoHorizontalScroll(page);
+  await expectTouchTarget(page.getByRole("button", { name: "Merge sources" }));
+
+  await page.getByRole("button", { name: "Merge sources" }).click();
+  let dialog = page.getByRole("dialog", { name: "Merge sources" });
+  await expect(dialog).toBeVisible();
+  await waitForAnimations(dialog);
+  await dialog.getByRole("radio").first().check();
+  await expectNoHorizontalScroll(page);
+  for (const radio of await dialog.getByRole("radio").all()) {
+    await expectTouchTarget(radio.locator(".."));
+  }
+  for (const button of await dialog.getByRole("button").all()) {
+    if (await button.isVisible()) {
+      await expectTouchTarget(button);
+    }
+  }
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+
+  await table
+    .getByRole("button", { name: `Actions for ${source.displayName}` })
+    .click();
+  await page.getByRole("menuitem", { name: "Delete data" }).click();
+  dialog = page.getByRole("dialog");
+  await expect(
+    dialog.getByText(/^Delete 1,284 samples and 3 workouts/),
+  ).toBeVisible();
+  await waitForAnimations(dialog);
+  await expectNoHorizontalScroll(page);
+  await expectTouchTarget(
+    dialog
+      .getByRole("checkbox", { name: /^Block from future imports/ })
+      .locator(".."),
+  );
+  for (const button of await dialog.getByRole("button").all()) {
+    if (await button.isVisible()) {
+      await expectTouchTarget(button);
+    }
+  }
+});
+
 test("given a phone screen and no source, when the sources page loads, then it fits without horizontal scroll and its link to the imports is a touch target", async ({
   page,
 }) => {
