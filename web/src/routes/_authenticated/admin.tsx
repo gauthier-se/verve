@@ -28,15 +28,15 @@ function Admin() {
     <>
       <ConfigWarnings />
       <SectionLayout
-      label={t("admin.navigation")}
-      pages={[
-        { to: "/admin/users", label: t("users.title") },
-        { to: "/admin/audit", label: t("auditLog.title") },
-        { to: "/admin/jobs", label: t("failedJobs.title") },
-        { to: "/admin/backups", label: t("backups.title") },
-      ]}
-    >
-      <Outlet />
+        label={t("admin.navigation")}
+        pages={[
+          { to: "/admin/users", label: t("users.title") },
+          { to: "/admin/audit", label: t("auditLog.title") },
+          { to: "/admin/jobs", label: t("failedJobs.title") },
+          { to: "/admin/backups", label: t("backups.title") },
+        ]}
+      >
+        <Outlet />
       </SectionLayout>
     </>
   );
