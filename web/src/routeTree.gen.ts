@@ -33,6 +33,7 @@ import { Route as AuthenticatedSettingsSecurityRouteImport } from './routes/_aut
 import { Route as AuthenticatedSettingsSessionsRouteImport } from './routes/_authenticated/settings/sessions'
 import { Route as AuthenticatedSettingsSourcesRouteImport } from './routes/_authenticated/settings/sources'
 import { Route as AuthenticatedSettingsTokensRouteImport } from './routes/_authenticated/settings/tokens'
+import { Route as AuthenticatedSettingsPrioritiesTypeRouteImport } from './routes/_authenticated/settings/priorities_.$type'
 
 const AuthenticatedRoute = AuthenticatedRouteImport.update({
   id: '/_authenticated',
@@ -163,6 +164,12 @@ const AuthenticatedSettingsTokensRoute =
     path: '/tokens',
     getParentRoute: () => AuthenticatedSettingsRoute,
   } as any)
+const AuthenticatedSettingsPrioritiesTypeRoute =
+  AuthenticatedSettingsPrioritiesTypeRouteImport.update({
+    id: '/priorities_/$type',
+    path: '/priorities/$type',
+    getParentRoute: () => AuthenticatedSettingsRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
@@ -188,6 +195,7 @@ export interface FileRoutesByFullPath {
   '/settings/tokens': typeof AuthenticatedSettingsTokensRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
   '/settings/': typeof AuthenticatedSettingsIndexRoute
+  '/settings/priorities/$type': typeof AuthenticatedSettingsPrioritiesTypeRoute
 }
 export interface FileRoutesByTo {
   '/invite': typeof InviteRoute
@@ -211,6 +219,7 @@ export interface FileRoutesByTo {
   '/settings/tokens': typeof AuthenticatedSettingsTokensRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
   '/settings': typeof AuthenticatedSettingsIndexRoute
+  '/settings/priorities/$type': typeof AuthenticatedSettingsPrioritiesTypeRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -238,6 +247,7 @@ export interface FileRoutesById {
   '/_authenticated/settings/tokens': typeof AuthenticatedSettingsTokensRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
   '/_authenticated/settings/': typeof AuthenticatedSettingsIndexRoute
+  '/_authenticated/settings/priorities_/$type': typeof AuthenticatedSettingsPrioritiesTypeRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -265,6 +275,7 @@ export interface FileRouteTypes {
     | '/settings/tokens'
     | '/admin/'
     | '/settings/'
+    | '/settings/priorities/$type'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/invite'
@@ -288,6 +299,7 @@ export interface FileRouteTypes {
     | '/settings/tokens'
     | '/admin'
     | '/settings'
+    | '/settings/priorities/$type'
   id:
     | '__root__'
     | '/_authenticated'
@@ -314,6 +326,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings/tokens'
     | '/_authenticated/admin/'
     | '/_authenticated/settings/'
+    | '/_authenticated/settings/priorities_/$type'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -494,6 +507,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSettingsTokensRouteImport
       parentRoute: typeof AuthenticatedSettingsRoute
     }
+    '/_authenticated/settings/priorities_/$type': {
+      id: '/_authenticated/settings/priorities_/$type'
+      path: '/priorities/$type'
+      fullPath: '/settings/priorities/$type'
+      preLoaderRoute: typeof AuthenticatedSettingsPrioritiesTypeRouteImport
+      parentRoute: typeof AuthenticatedSettingsRoute
+    }
   }
 }
 
@@ -526,6 +546,7 @@ interface AuthenticatedSettingsRouteChildren {
   AuthenticatedSettingsSourcesRoute: typeof AuthenticatedSettingsSourcesRoute
   AuthenticatedSettingsTokensRoute: typeof AuthenticatedSettingsTokensRoute
   AuthenticatedSettingsIndexRoute: typeof AuthenticatedSettingsIndexRoute
+  AuthenticatedSettingsPrioritiesTypeRoute: typeof AuthenticatedSettingsPrioritiesTypeRoute
 }
 
 const AuthenticatedSettingsRouteChildren: AuthenticatedSettingsRouteChildren = {
@@ -539,6 +560,8 @@ const AuthenticatedSettingsRouteChildren: AuthenticatedSettingsRouteChildren = {
   AuthenticatedSettingsSourcesRoute: AuthenticatedSettingsSourcesRoute,
   AuthenticatedSettingsTokensRoute: AuthenticatedSettingsTokensRoute,
   AuthenticatedSettingsIndexRoute: AuthenticatedSettingsIndexRoute,
+  AuthenticatedSettingsPrioritiesTypeRoute:
+    AuthenticatedSettingsPrioritiesTypeRoute,
 }
 
 const AuthenticatedSettingsRouteWithChildren =

@@ -512,6 +512,12 @@
     }
   },
   "sourcePriorities": {
+    "description": "Choisissez la source qui compte en premier pour chaque type de données, ignorez une source ou combinez vos balances.",
+    "empty": {
+      "description": "Les types de vos données apparaissent ici avec votre première importation, pour que vous choisissiez la source qui compte en premier pour chacun d'eux.",
+      "imports": "Voir les importations",
+      "title": "Aucune donnée pour l'instant"
+    },
     "title": "Priorités des sources"
   },
   "sources": {

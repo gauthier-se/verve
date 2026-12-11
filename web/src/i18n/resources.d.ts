@@ -592,6 +592,12 @@ export default interface Resources {
       }
     },
     "sourcePriorities": {
+      "description": "Choose which source counts first for each type of data, ignore a source, or combine your scales.",
+      "empty": {
+        "description": "The types of your data appear here with your first import, so that you can choose which source counts first for each of them.",
+        "imports": "View imports",
+        "title": "No data yet"
+      },
       "title": "Source priorities"
     },
     "sources": {
