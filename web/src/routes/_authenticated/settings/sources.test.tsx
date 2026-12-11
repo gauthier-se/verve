@@ -552,7 +552,9 @@ describe("sources page", () => {
       const { merges } = fakeSourceMerges(listed);
       await openSourcesPage();
 
-      expect(mergeButton()).toHaveAccessibleDescription(
+      expect(
+        await screen.findByRole("button", { name: "Merge sources" }),
+      ).toHaveAccessibleDescription(
         "Select two sources or more that are the same device, such as a watch under an old and a new name, to merge them.",
       );
       expect(mergeButton()).toBeDisabled();
@@ -567,12 +569,10 @@ describe("sources page", () => {
       );
       const radios = within(targets).getAllByRole("radio");
       expect(radios).toHaveLength(2);
-      expect(radios[0]).toHaveAccessibleName(
-        "Alex's old watch Watch, 2,104,211 samples",
-      );
-      expect(radios[1]).toHaveAccessibleName(
-        "My watch Watch, 4,812,345 samples",
-      );
+      expect(radios[0]).toHaveAccessibleName(/^Alex's old watch/);
+      expect(radios[0]).toHaveAccessibleDescription("Watch, 2,104,211 samples");
+      expect(radios[1]).toHaveAccessibleName(/^My watch/);
+      expect(radios[1]).toHaveAccessibleDescription("Watch, 4,812,345 samples");
       expect(radios[0]).not.toBeChecked();
       expect(radios[1]).not.toBeChecked();
       expect(submit).toBeDisabled();

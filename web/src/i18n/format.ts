@@ -83,3 +83,14 @@ export function formatDuration(seconds: number, lng: string): string {
   }
   return t("duration.s", { s });
 }
+
+/**
+ * Formats `items` as a list that ends with "and" for `lng`, such as "A, B,
+ * and C" in English and "A, B et C" in French.
+ */
+export function formatList(items: string[], lng: string): string {
+  return new Intl.ListFormat(lng, {
+    style: "long",
+    type: "conjunction",
+  }).format(items);
+}

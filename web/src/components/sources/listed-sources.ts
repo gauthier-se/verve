@@ -19,3 +19,14 @@ export function replaceListedSource(queryClient: QueryClient, source: Source) {
       },
   );
 }
+
+/**
+ * `sources` sorted by display name for `lng`, then by id, in the order of
+ * the table of the sources page.
+ */
+export function sortByDisplayName(sources: Source[], lng: string): Source[] {
+  const collator = new Intl.Collator(lng);
+  return sources.toSorted(
+    (a, b) => collator.compare(a.displayName, b.displayName) || a.id - b.id,
+  );
+}

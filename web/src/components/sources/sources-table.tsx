@@ -28,35 +28,34 @@ const columnHelper = createColumnHelper<typeof features, Source>();
 const newForMs = 7 * 24 * 60 * 60 * 1000;
 
 interface SourcesTableProps {
-  /** The sources of the user, in any order. */
+  /** The sources of the user, in the order of the rows. */
   sources: Source[];
   /** The timezone of the user, in which the dates are shown. */
   timeZone: string | null;
+  /** The ids of the selected sources. */
+  selected: ReadonlySet<number>;
+  /** Selects or unselects the source of `id`. */
+  onSelect: (id: number, selected: boolean) => void;
   "aria-labelledby": string;
 }
 
 /**
- * The sources of the user, by display name: what each one is received as,
- * its kind, its number of samples, when it was first and last seen, and the
- * menu of its actions. A source first seen in the 7 days before the page
- * opened is marked new. The table scrolls on its own when it is wider than
- * the page.
+ * The sources of the user, in the order given: a box that selects each one,
+ * what it is received as, its kind, its number of samples, when it was first
+ * and last seen, and the menu of its actions. A source first seen in the 7
+ * days before the page opened is marked new. The table scrolls on its own
+ * when it is wider than the page.
  */
 export function SourcesTable({
   sources,
   timeZone,
+  selected,
+  onSelect,
   "aria-labelledby": labelledBy,
 }: SourcesTableProps) {
   const { t, i18n } = useTranslation();
   const lng = i18n.language;
   const [now] = useState(Date.now);
-
-  const sorted = useMemo(() => {
-    const collator = new Intl.Collator(lng);
-    return sources.toSorted(
-      (a, b) => collator.compare(a.displayName, b.displayName) || a.id - b.id,
-    );
-  }, [sources, lng]);
 
   const columns = useMemo(() => {
     const formatDay = (iso: string) =>
@@ -66,6 +65,28 @@ export function SourcesTable({
       });
 
     return columnHelper.columns([
+      columnHelper.display({
+        id: "select",
+        header: () => (
+          <span className="sr-only">{t("sources.columns.selection")}</span>
+        ),
+        cell: ({ row }) => {
+          const source = row.original;
+          return (
+            <label className="-my-2 flex size-11 cursor-pointer items-center justify-center rounded-lg has-focus-visible:ring-3 has-focus-visible:ring-ring/50">
+              <input
+                type="checkbox"
+                aria-label={t("sources.select", { name: source.displayName })}
+                checked={selected.has(source.id)}
+                onChange={(event) => {
+                  onSelect(source.id, event.target.checked);
+                }}
+                className="size-4 cursor-pointer accent-primary outline-none"
+              />
+            </label>
+          );
+        },
+      }),
       columnHelper.accessor("displayName", {
         header: () => t("sources.columns.source"),
         cell: ({ row }) => {
@@ -112,12 +133,12 @@ export function SourcesTable({
         cell: ({ row }) => <SourceActions source={row.original} />,
       }),
     ]);
-  }, [t, lng, timeZone, now]);
+  }, [t, lng, timeZone, now, selected, onSelect]);
 
   const table = useTable({
     features,
     columns,
-    data: sorted,
+    data: sources,
     getRowId: (source) => String(source.id),
   });
 
