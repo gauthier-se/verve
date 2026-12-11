@@ -468,6 +468,30 @@ describe("source priority editor", () => {
         expect(saveButton()).toBeEnabled();
       },
     );
+
+    it("given a failed save, when the user changes the priorities again, then the error goes away", async () => {
+      const user = userEvent.setup();
+      fakeMetrics();
+      fakeMetricSources();
+      server.use(
+        http.put(metricSourcesPath("body_mass"), () =>
+          problemResponse({
+            title: "Error",
+            status: 422,
+            code: "source_unknown",
+          }),
+        ),
+      );
+      await openEditor("body_mass", "Weight");
+
+      await ignore(user, "Withings");
+      await user.click(saveButton());
+      await screen.findByRole("alert");
+      await ignore(user, "Health");
+
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      expect(hasStatus("Unsaved changes.")).toBe(true);
+    });
   });
 
   describe("translations", () => {
