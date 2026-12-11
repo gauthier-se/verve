@@ -71,7 +71,7 @@ describe("source priorities page", () => {
     expect(
       screen.queryByRole("list", { name: "Source priorities" }),
     ).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "View imports" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Go to imports" })).toHaveAttribute(
       "href",
       "/imports",
     );
@@ -111,7 +111,7 @@ describe("source priorities page", () => {
           title: "No data yet",
           description:
             "The types of your data appear here with your first import, so that you can choose which source counts first for each of them.",
-          link: "View imports",
+          link: "Go to imports",
         },
       },
       {
