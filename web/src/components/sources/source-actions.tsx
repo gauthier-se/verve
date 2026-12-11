@@ -1,5 +1,5 @@
 import { EllipsisIcon } from "lucide-react";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { Source } from "@/api/generated";
@@ -16,9 +16,6 @@ import {
 
 /** The dialog that an action of the menu opens. */
 type ActionDialog = "rename" | "kind";
-
-/** The classes of the dialogs, which scroll when taller than the screen. */
-const dialogClassName = "max-h-[calc(100svh-2rem)] overflow-y-auto sm:max-w-md";
 
 interface SourceActionsProps {
   source: Source;
@@ -47,6 +44,16 @@ export function SourceActions({ source }: SourceActionsProps) {
     event.preventDefault();
     trigger.current?.focus();
   };
+  const actionDialog = (action: ActionDialog, content: ReactNode) => (
+    <Dialog open={dialog === action} onOpenChange={closeOnDismiss}>
+      <DialogContent
+        className="max-h-[calc(100svh-2rem)] overflow-y-auto sm:max-w-md"
+        onCloseAutoFocus={focusTrigger}
+      >
+        {content}
+      </DialogContent>
+    </Dialog>
+  );
 
   return (
     <>
@@ -81,22 +88,11 @@ export function SourceActions({ source }: SourceActionsProps) {
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <Dialog open={dialog === "rename"} onOpenChange={closeOnDismiss}>
-        <DialogContent
-          className={dialogClassName}
-          onCloseAutoFocus={focusTrigger}
-        >
-          <RenameSource source={source} onDone={close} />
-        </DialogContent>
-      </Dialog>
-      <Dialog open={dialog === "kind"} onOpenChange={closeOnDismiss}>
-        <DialogContent
-          className={dialogClassName}
-          onCloseAutoFocus={focusTrigger}
-        >
-          <ChangeSourceKind source={source} onDone={close} />
-        </DialogContent>
-      </Dialog>
+      {actionDialog("rename", <RenameSource source={source} onDone={close} />)}
+      {actionDialog(
+        "kind",
+        <ChangeSourceKind source={source} onDone={close} />,
+      )}
     </>
   );
 }

@@ -49,8 +49,6 @@ export function RenameSource({ source, onDone }: RenameSourceProps) {
       });
     },
   });
-  const values = { name: source.displayName };
-
   return (
     <form
       noValidate
@@ -62,7 +60,7 @@ export function RenameSource({ source, onDone }: RenameSourceProps) {
     >
       <DialogHeader>
         <DialogTitle className="break-words">
-          {t("sources.rename.title", values)}
+          {t("sources.rename.title", { name: source.displayName })}
         </DialogTitle>
         <DialogDescription>{t("sources.rename.description")}</DialogDescription>
       </DialogHeader>
