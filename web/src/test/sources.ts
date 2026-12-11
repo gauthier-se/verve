@@ -1,6 +1,7 @@
 import { http, HttpResponse } from "msw";
 
-import type { Source } from "@/api/generated";
+import type { Source, UpdateSourceInputBody } from "@/api/generated";
+import { problemResponse } from "@/test/problem";
 import { server } from "@/test/server";
 
 /** The path of the sources of the current user. */
@@ -97,4 +98,57 @@ export function fakeSources(sources: Source[] = allSources) {
   server.use(
     http.get(sourcesPath, () => HttpResponse.json({ items: sources })),
   );
+}
+
+/** A change of a source that the app sent. */
+export interface SourceUpdate {
+  id: number;
+  body: UpdateSourceInputBody;
+}
+
+/**
+ * Fakes PATCH /api/v1/sources/{id} for `sources`: it answers 200 with the
+ * source and its new display name or kind, the kind then set by the user. A
+ * display name of 0 or more than 64 characters answers 422
+ * validation_failed, and an unknown source 404 not_found. The sources of the
+ * list do not change, as when another page answered them before. Returns the
+ * changes it receives.
+ */
+export function fakeSourceUpdates(sources: Source[] = allSources) {
+  const updates: SourceUpdate[] = [];
+
+  server.use(
+    http.patch<{ id: string }, UpdateSourceInputBody>(
+      `${sourcesPath}/:id`,
+      async ({ params, request }) => {
+        const body = await request.json();
+        updates.push({ id: Number(params.id), body });
+        const source = sources.find(({ id }) => String(id) === params.id);
+        if (source === undefined) {
+          return problemResponse({
+            title: "Not Found",
+            status: 404,
+            code: "not_found",
+          });
+        }
+        const { displayName, kind } = body;
+        const length =
+          displayName === undefined ? 1 : Array.from(displayName).length;
+        if (length === 0 || length > 64) {
+          return problemResponse({
+            title: "Unprocessable Entity",
+            status: 422,
+            code: "validation_failed",
+          });
+        }
+        return HttpResponse.json({
+          ...source,
+          ...(displayName !== undefined && { displayName }),
+          ...(kind !== undefined && { kind, kindSetByUser: true }),
+        });
+      },
+    ),
+  );
+
+  return { updates };
 }
