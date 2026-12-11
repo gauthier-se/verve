@@ -50,6 +50,8 @@ function BlockRules() {
   const items = rules.data?.pages.flatMap((page) => page.items);
   const error = rules.error ?? metricsQuery.error;
   const ready = items !== undefined && metrics !== undefined;
+  // Removing every loaded rule leaves the next pages to load.
+  const empty = ready && items.length === 0 && !rules.hasNextPage;
 
   const openCreation = (event: MouseEvent<HTMLButtonElement>) => {
     createTrigger.current = event.currentTarget;
@@ -70,7 +72,7 @@ function BlockRules() {
           </h1>
           <p className="text-muted-foreground">{t("blockRules.description")}</p>
         </div>
-        {ready && items.length > 0 && (
+        {ready && !empty && (
           <Button size="lg" className="min-h-11 px-4" onClick={openCreation}>
             {t("blockRules.create.action")}
           </Button>
@@ -81,18 +83,16 @@ function BlockRules() {
           {errorMessage(error, i18n)}
         </p>
       )}
-      {ready &&
-        (items.length === 0 ? (
-          <EmptyState onCreate={openCreation} />
-        ) : (
-          <BlockRulesTable
-            rules={items}
-            metrics={metrics}
-            timeZone={user.timezone}
-            focusAfterRemoval={headingRef}
-            aria-labelledby={headingId}
-          />
-        ))}
+      {empty && <EmptyState onCreate={openCreation} />}
+      {ready && items.length > 0 && (
+        <BlockRulesTable
+          rules={items}
+          metrics={metrics}
+          timeZone={user.timezone}
+          focusAfterRemoval={headingRef}
+          aria-labelledby={headingId}
+        />
+      )}
       {metrics && rules.hasNextPage && (
         <Button
           variant="outline"
