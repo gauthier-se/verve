@@ -219,7 +219,6 @@
     "password_too_long": "Utilisez au plus 128 caractères pour le mot de passe.",
     "password_too_short": "Utilisez au moins 12 caractères pour le mot de passe.",
     "rate_limited": "Trop de tentatives. Patientez un instant, puis réessayez.",
-    "rate_limited_wait": "Trop de tentatives. Réessayez dans {{wait}}.",
     "reset_link_invalid": "Ce lien de réinitialisation du mot de passe n'est plus valide : il a déjà servi, il a expiré, un lien plus récent l'a remplacé ou il est incomplet. Demandez un nouveau lien à un administrateur.",
     "setup_completed": "Verve est déjà configuré. Connectez-vous avec un compte existant.",
     "setup_token_invalid": "Ce jeton de configuration n'est pas valide. Chaque démarrage de Verve écrit un nouveau lien de configuration dans son journal : utilisez le plus récent.",
@@ -412,6 +411,7 @@
     "home": "Retour à l'accueil",
     "title": "Page introuvable"
   },
+  "rateLimitedWait": "Trop de tentatives. Réessayez dans {{wait}}.",
   "resetPassword": {
     "confirmation": "Confirmer le mot de passe",
     "description": "Choisissez le nouveau mot de passe de votre compte. Toutes les sessions du compte se terminent, et vous vous reconnectez avec le nouveau mot de passe.",
