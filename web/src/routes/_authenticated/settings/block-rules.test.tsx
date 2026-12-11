@@ -381,12 +381,12 @@ describe("block rules page", () => {
     it("given more rules than a page, when the user removes every rule of the first page, then the page offers the next one instead of saying that there is none", async () => {
       const user = userEvent.setup();
       fakeMetrics();
-      fakeBlockRules([healthAutoExportRule, heartRateSince2026], {
+      fakeBlockRules([heartRateSince2026, healthAutoExportRule], {
         pageSize: 1,
       });
       await openBlockRulesPage();
 
-      const { confirm } = await openRemoval(user, "Health Auto Export");
+      const { confirm } = await openRemoval(user, "Heart rate");
       await user.click(confirm);
       await dialogsClosed();
 
@@ -395,7 +395,7 @@ describe("block rules page", () => {
       ).not.toBeInTheDocument();
       await user.click(screen.getByRole("button", { name: "Show more" }));
       expect((await ruleRows()).map((row) => cellTexts(row)[1])).toEqual([
-        "Heart rate",
+        "Health Auto Export",
       ]);
     });
 
