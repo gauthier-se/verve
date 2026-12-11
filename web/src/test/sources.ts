@@ -1,6 +1,9 @@
 import { http, HttpResponse } from "msw";
 
 import type {
+  DataDeletionBody,
+  DeletionCounts,
+  DeletionPreview,
   MergeSourcesInputBody,
   Source,
   UpdateSourceInputBody,
@@ -10,6 +13,12 @@ import { server } from "@/test/server";
 
 /** The path of the sources of the current user. */
 export const sourcesPath = "/api/v1/sources";
+
+/** The path of the deletions of data of the current user. */
+export const dataDeletionPath = "/api/v1/data/delete";
+
+/** The path of the previews of a deletion of data. */
+export const deletionPreviewPath = "/api/v1/data/delete/preview";
 
 /**
  * A watch renamed by its user, first seen long ago, last seen on the morning
@@ -112,6 +121,30 @@ export const oldWatch: Source = {
   lastSeenAt: "2024-03-01T21:00:00Z",
   sampleCount: 2_104_211,
   mergedInto: null,
+};
+
+/**
+ * A nutrition app that recorded samples and workouts from late 2018 in UTC,
+ * already 2019 in Paris, to the end of 2021.
+ */
+export const myFitnessPal: Source = {
+  id: 8,
+  displayName: "MyFitnessPal",
+  name: "MyFitnessPal",
+  deviceModel: "",
+  kind: "app",
+  kindSetByUser: false,
+  firstSeenAt: "2018-12-31T23:30:00Z",
+  lastSeenAt: "2021-12-31T22:30:00Z",
+  sampleCount: 1_284,
+  mergedInto: null,
+};
+
+/** What deleting the data of `myFitnessPal` would remove. */
+export const myFitnessPalPreview: DeletionPreview = {
+  samples: 1_284,
+  workouts: 3,
+  period: { start: "2018-12-31T23:30:00Z", end: "2021-12-31T22:30:00Z" },
 };
 
 /** The sources that GET /api/v1/sources lists, which a test can change. */
@@ -220,4 +253,58 @@ export function fakeSourceUpdates(sources: Source[] = allSources) {
   );
 
   return { updates };
+}
+
+/**
+ * Fakes POST /api/v1/data/delete/preview: it answers 200 with `preview`,
+ * whatever the scope. Returns the scopes it receives.
+ */
+export function fakeDeletionPreview(preview: DeletionPreview) {
+  const previews: DataDeletionBody[] = [];
+
+  server.use(
+    http.post<never, DataDeletionBody>(
+      deletionPreviewPath,
+      async ({ request }) => {
+        previews.push(await request.json());
+        return HttpResponse.json(preview);
+      },
+    ),
+  );
+
+  return { previews };
+}
+
+/**
+ * Fakes POST /api/v1/data/delete for the scope of a source: it answers 202
+ * with `counts`, and the source of the scope in `listed` then has no
+ * samples left, as once its job ran. Returns the deletions it receives.
+ */
+export function fakeDataDeletions(
+  listed: ListedSources,
+  counts: DeletionCounts = { samples: 0, workouts: 0 },
+) {
+  const deletions: DataDeletionBody[] = [];
+
+  server.use(
+    http.post<never, DataDeletionBody>(
+      dataDeletionPath,
+      async ({ request }) => {
+        const body = await request.json();
+        deletions.push(body);
+        listed.replace(
+          listed
+            .current()
+            .map((source) =>
+              source.id === body.sourceId
+                ? { ...source, sampleCount: 0 }
+                : source,
+            ),
+        );
+        return HttpResponse.json(counts, { status: 202 });
+      },
+    ),
+  );
+
+  return { deletions };
 }

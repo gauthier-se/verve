@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
-import { http } from "msw";
+import { delay, http } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Source } from "@/api/generated";
@@ -12,10 +12,16 @@ import { fakeAuth, member, server } from "@/test/server";
 import {
   allSources,
   autoExport,
+  dataDeletionPath,
+  deletionPreviewPath,
+  fakeDataDeletions,
+  fakeDeletionPreview,
   fakeSourceMerges,
   fakeSources,
   fakeSourceUpdates,
   healthApp,
+  myFitnessPal,
+  myFitnessPalPreview,
   myWatch,
   oldWatch,
   scale,
@@ -134,6 +140,23 @@ async function openKindChange(user: UserEvent, displayName: string) {
     dialog,
     kind: within(dialog).getByRole("combobox", { name: "Kind" }),
     submit: within(dialog).getByRole("button", { name: "Change kind" }),
+  };
+}
+
+/** Opens the deletion of the data of the source shown as `displayName`. */
+async function openDeletion(user: UserEvent, displayName: string) {
+  const dialog = await chooseAction(
+    user,
+    displayName,
+    "Delete data",
+    `Delete the data of ${displayName}`,
+  );
+  return {
+    dialog,
+    block: within(dialog).getByRole("checkbox", {
+      name: /^Block from future imports/,
+    }),
+    submit: within(dialog).getByRole("button", { name: "Delete data" }),
   };
 }
 
@@ -345,7 +368,7 @@ describe("sources page", () => {
     });
   });
   describe("actions", () => {
-    it("given a source, then its actions menu offers to rename it and to change its kind", async () => {
+    it("given a source, then its actions menu offers to rename it, to change its kind and to delete its data", async () => {
       const user = userEvent.setup();
       fakeSources();
       await openSourcesPage();
@@ -356,7 +379,7 @@ describe("sources page", () => {
         within(menu)
           .getAllByRole("menuitem")
           .map((item) => item.textContent),
-      ).toEqual(["Rename", "Change kind"]);
+      ).toEqual(["Rename", "Change kind", "Delete data"]);
     });
   });
 
@@ -826,6 +849,274 @@ describe("sources page", () => {
     );
   });
 
+  describe("deleting data", () => {
+    it("given a source, when the user chooses Delete data, then the app previews the deletion of that source alone, and the dialog states its counts and its period in the timezone of the user, with Block from future imports checked", async () => {
+      const user = userEvent.setup();
+      fakeSources([...allSources, myFitnessPal]);
+      const { previews } = fakeDeletionPreview(myFitnessPalPreview);
+      await openSourcesPage();
+
+      const { dialog, block, submit } = await openDeletion(
+        user,
+        "MyFitnessPal",
+      );
+
+      expect(
+        await within(dialog).findByText(
+          "Delete 1,284 samples and 3 workouts from MyFitnessPal between 2019 and 2021.",
+        ),
+      ).toBeInTheDocument();
+      expect(previews).toEqual([{ sourceId: myFitnessPal.id }]);
+      expect(dialog).toHaveTextContent(
+        "Verve removes the data in the background. A deletion cannot be undone.",
+      );
+      expect(block).toBeChecked();
+      expect(block).toHaveAccessibleDescription(
+        "Verve keeps the data of this source out of every future import, its new data included. You can remove the rule on the block rules page.",
+      );
+      expect(submit).toBeEnabled();
+    });
+
+    it.each([
+      {
+        case: "samples in one year",
+        preview: {
+          samples: 12,
+          workouts: 0,
+          period: {
+            start: "2026-11-08T09:00:00Z",
+            end: "2026-11-11T06:30:00Z",
+          },
+        },
+        text: "Delete 12 samples from Withings in 2026.",
+      },
+      {
+        case: "one sample and one workout",
+        preview: {
+          samples: 1,
+          workouts: 1,
+          period: {
+            start: "2026-11-08T09:00:00Z",
+            end: "2026-11-08T10:00:00Z",
+          },
+        },
+        text: "Delete 1 sample and 1 workout from Withings in 2026.",
+      },
+      {
+        case: "workouts only, over two years",
+        preview: {
+          samples: 0,
+          workouts: 2,
+          period: {
+            start: "2024-06-01T09:00:00Z",
+            end: "2025-06-01T10:00:00Z",
+          },
+        },
+        text: "Delete 2 workouts from Withings between 2024 and 2025.",
+      },
+      {
+        case: "a period that ends in the first hour of a year in the timezone of the user",
+        preview: {
+          samples: 2,
+          workouts: 0,
+          period: {
+            start: "2025-12-31T10:00:00Z",
+            end: "2025-12-31T23:30:00Z",
+          },
+        },
+        text: "Delete 2 samples from Withings between 2025 and 2026.",
+      },
+    ])(
+      "given a preview of $case, then the dialog states it",
+      async ({ preview, text }) => {
+        const user = userEvent.setup();
+        fakeSources();
+        fakeDeletionPreview(preview);
+        await openSourcesPage();
+
+        const { dialog } = await openDeletion(user, "Withings");
+
+        expect(await within(dialog).findByText(text)).toBeInTheDocument();
+      },
+    );
+
+    it("given the preview still loading, then the dialog says that it counts the data, and the deletion cannot be sent", async () => {
+      const user = userEvent.setup();
+      fakeSources();
+      server.use(
+        http.post(deletionPreviewPath, async () => {
+          await delay("infinite");
+        }),
+      );
+      await openSourcesPage();
+
+      const { dialog, submit } = await openDeletion(user, "Withings");
+
+      expect(dialog).toHaveTextContent("Counting the data of Withings…");
+      expect(submit).toBeDisabled();
+    });
+
+    it("given a preview without any record, then the dialog says that the source has no data, and confirming only sends the deletion, which creates the block rule, while Block from future imports is checked", async () => {
+      const user = userEvent.setup();
+      const listed = fakeSources();
+      fakeDeletionPreview({ samples: 0, workouts: 0 });
+      const { deletions } = fakeDataDeletions(listed);
+      await openSourcesPage();
+
+      const { dialog, block, submit } = await openDeletion(
+        user,
+        "Health Auto Export",
+      );
+
+      expect(
+        await within(dialog).findByText("Health Auto Export has no data."),
+      ).toBeInTheDocument();
+      expect(dialog).not.toHaveTextContent("A deletion cannot be undone.");
+      expect(block).toBeChecked();
+      expect(submit).toBeEnabled();
+      await user.click(block);
+      expect(submit).toBeDisabled();
+      await user.click(submit);
+      expect(deletions).toEqual([]);
+
+      await user.click(block);
+      await user.click(submit);
+
+      await dialogsClosed();
+      expect(deletions).toEqual([{ sourceId: autoExport.id, block: true }]);
+    });
+
+    it.each([
+      { block: true, action: "leaves it checked" },
+      { block: false, action: "unchecks it" },
+    ])(
+      "given the deletion dialog, when the user $action and confirms, then the app sends the scope with block $block, says that the deletion runs in the background, and fetches the sources again",
+      async ({ block }) => {
+        const user = userEvent.setup();
+        const listed = fakeSources([...allSources, myFitnessPal]);
+        fakeDeletionPreview(myFitnessPalPreview);
+        const { deletions } = fakeDataDeletions(listed, {
+          samples: 1_284,
+          workouts: 3,
+        });
+        await openSourcesPage();
+
+        const dialog = await openDeletion(user, "MyFitnessPal");
+        await within(dialog.dialog).findByText(/^Delete 1,284 samples/);
+        if (!block) {
+          await user.click(dialog.block);
+        }
+        await user.click(dialog.submit);
+
+        await dialogsClosed();
+        expect(deletions).toEqual([{ sourceId: myFitnessPal.id, block }]);
+        await findStatus(
+          "The deletion runs in the background: the sample counts fall as Verve removes the data.",
+        );
+        await waitFor(async () => {
+          expect(cellTexts(await findSourceRow("MyFitnessPal"))[2]).toBe("0");
+        });
+      },
+    );
+
+    it("given the deletion dialog, when the user cancels, then nothing is deleted", async () => {
+      const user = userEvent.setup();
+      const listed = fakeSources([...allSources, myFitnessPal]);
+      fakeDeletionPreview(myFitnessPalPreview);
+      const { deletions } = fakeDataDeletions(listed);
+      await openSourcesPage();
+
+      const { dialog } = await openDeletion(user, "MyFitnessPal");
+      await within(dialog).findByText(/^Delete 1,284 samples/);
+      await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+      await dialogsClosed();
+      expect(deletions).toEqual([]);
+      expect(cellTexts(await findSourceRow("MyFitnessPal"))[2]).toBe("1,284");
+    });
+
+    it.each([
+      {
+        status: 409,
+        code: "merge_in_progress",
+        message:
+          "A merge of sources is in progress. Wait until it ends, then try again.",
+      },
+      {
+        status: 404,
+        code: "not_found",
+        message: "This item no longer exists. Reload the page.",
+      },
+      {
+        status: 422,
+        code: "validation_failed",
+        message:
+          "Verve could not accept this request. Reload the page and try again.",
+      },
+      {
+        status: 500,
+        code: "internal",
+        message: "Something went wrong. Try again.",
+      },
+    ])(
+      "given the deletion answers $status $code, then the dialog stays open with the translated message",
+      async ({ status, code, message }) => {
+        const user = userEvent.setup();
+        fakeSources([...allSources, myFitnessPal]);
+        fakeDeletionPreview(myFitnessPalPreview);
+        server.use(
+          http.post(dataDeletionPath, () =>
+            problemResponse({ title: "Error", status, code }),
+          ),
+        );
+        await openSourcesPage();
+
+        const { dialog, submit } = await openDeletion(user, "MyFitnessPal");
+        await within(dialog).findByText(/^Delete 1,284 samples/);
+        await user.click(submit);
+
+        expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+          message,
+        );
+        expect(dialog).toBeInTheDocument();
+        expect(submit).toBeEnabled();
+      },
+    );
+
+    it.each([
+      {
+        status: 409,
+        code: "merge_in_progress",
+        message:
+          "A merge of sources is in progress. Wait until it ends, then try again.",
+      },
+      {
+        status: 404,
+        code: "not_found",
+        message: "This item no longer exists. Reload the page.",
+      },
+    ])(
+      "given the preview answers $status $code, then the dialog says so, and the deletion cannot be sent",
+      async ({ status, code, message }) => {
+        const user = userEvent.setup();
+        fakeSources();
+        server.use(
+          http.post(deletionPreviewPath, () =>
+            problemResponse({ title: "Error", status, code }),
+          ),
+        );
+        await openSourcesPage();
+
+        const { dialog, submit } = await openDeletion(user, "Withings");
+
+        expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+          message,
+        );
+        expect(submit).toBeDisabled();
+      },
+    );
+  });
+
   describe("errors", () => {
     /** How the user sends each change, from the dialog that it opens. */
     const flows = {
@@ -1099,7 +1390,11 @@ describe("sources page", () => {
           ["Withings New", "Scale", "12", "Nov 8, 2026", "Nov 11, 2026"],
         ],
         actions: "Actions for My watch",
-        menu: { rename: "Rename", kind: "Change kind" },
+        menu: {
+          rename: "Rename",
+          kind: "Change kind",
+          delete: "Delete data",
+        },
         rename: {
           title: "Rename My watch",
           description:
@@ -1189,7 +1484,11 @@ describe("sources page", () => {
           ["Withings Nouvelle", "Balance", "12", "8 nov. 2026", "11 nov. 2026"],
         ],
         actions: "Actions pour My watch",
-        menu: { rename: "Renommer", kind: "Changer le type" },
+        menu: {
+          rename: "Renommer",
+          kind: "Changer le type",
+          delete: "Supprimer les données",
+        },
         rename: {
           title: "Renommer My watch",
           description:
@@ -1292,7 +1591,7 @@ describe("sources page", () => {
           within(opened)
             .getAllByRole("menuitem")
             .map((item) => item.textContent),
-        ).toEqual([menu.rename, menu.kind]);
+        ).toEqual([menu.rename, menu.kind, menu.delete]);
         await user.click(
           within(opened).getByRole("menuitem", { name: menu.rename }),
         );
