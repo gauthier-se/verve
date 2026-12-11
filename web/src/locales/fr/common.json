@@ -512,6 +512,56 @@
     "title": "Priorités des sources"
   },
   "sources": {
+    "actions": {
+      "cancel": "Annuler",
+      "label": "Actions pour {{name}}"
+    },
+    "columns": {
+      "actions": "Actions",
+      "firstSeen": "Première apparition",
+      "kind": "Type",
+      "lastSeen": "Dernière apparition",
+      "samples": "Échantillons",
+      "source": "Source"
+    },
+    "description": "Chaque application et chaque appareil qui a enregistré vos données est une source. Son type la place dans les priorités de sources par défaut.",
+    "empty": {
+      "description": "Les sources apparaissent avec votre première importation : chaque application et chaque appareil qui a enregistré vos données devient une source.",
+      "imports": "Voir les importations",
+      "title": "Aucune source pour l'instant"
+    },
+    "kind": {
+      "action": "Changer le type",
+      "description": "Le type place la source dans les priorités de sources par défaut. Une fois que vous le changez, Verve recalcule toutes les catégories de données que la source a enregistrées.",
+      "label": "Type",
+      "submit": "Changer le type",
+      "title": "Changer le type de {{name}}"
+    },
+    "kinds": {
+      "aggregated": "Données agrégées",
+      "app": "Application",
+      "manual": "Saisie manuelle",
+      "phone": "Téléphone",
+      "ring": "Bague",
+      "scale": "Balance",
+      "unknown": "Inconnu",
+      "watch": "Montre"
+    },
+    "new": "Nouvelle",
+    "origin": {
+      "model": "Appareil {{model}}",
+      "name": "Reçue sous le nom {{name}}",
+      "nameAndModel": "Reçue sous le nom {{name}}, appareil {{model}}"
+    },
+    "rename": {
+      "action": "Renommer",
+      "description": "Le nom affiché pour cette source dans Verve. Le nom reçu avec ses données ne change pas.",
+      "name": "Nom",
+      "nameRequired": "Saisissez un nom.",
+      "nameTooLong": "Utilisez au plus {{max}} caractères pour le nom.",
+      "submit": "Renommer",
+      "title": "Renommer {{name}}"
+    },
     "title": "Sources"
   },
   "timezone": {
