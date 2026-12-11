@@ -3,7 +3,7 @@ import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { http } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { DeletionPreview } from "@/api/generated";
+import type { BlockRule, DeletionPreview } from "@/api/generated";
 import { initI18n } from "@/i18n";
 import { problemResponse } from "@/test/problem";
 import {
@@ -1260,14 +1260,21 @@ describe("block rules page", () => {
       return openBlockRulesPage(title);
     }
 
+    /** The aberrant weigh-in, with a decimal value. */
+    const decimalWeighIn: BlockRule = {
+      ...aberrantWeighIn,
+      record: {
+        kind: "sample",
+        type: "body_mass",
+        start: "2026-11-03T07:00:00Z",
+        end: "2026-11-03T07:00:00Z",
+        value: 150.5,
+      },
+    };
+
     /** The rules of the tests, a decimal value among them. */
     const rules = allBlockRules.map((rule) =>
-      rule.id === aberrantWeighIn.id
-        ? {
-            ...aberrantWeighIn,
-            record: { ...aberrantWeighIn.record, value: 150.5 },
-          }
-        : rule,
+      rule.id === aberrantWeighIn.id ? decimalWeighIn : rule,
     );
 
     it.each(languages)(
