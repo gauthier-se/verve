@@ -1404,6 +1404,23 @@ describe("sources page", () => {
       });
     });
 
+    it("given the keyboard only, when the user checks the box of a source with Space, then the box keeps the focus", async () => {
+      const user = userEvent.setup();
+      fakeSources();
+      await openSourcesPage();
+
+      const box = () =>
+        within(screen.getAllByRole("row")[1] ?? document.body).getByRole(
+          "checkbox",
+        );
+      await findSourceRow("Alex's iPhone");
+      await tabTo(user, box());
+      await user.keyboard(" ");
+
+      expect(box()).toBeChecked();
+      expect(box()).toHaveFocus();
+    });
+
     it("given the keyboard only, when the user selects two sources with Space, merges them, picks the target with the arrow keys and confirms, then the merge is sent and the focus moves to the heading of the page", async () => {
       const user = userEvent.setup();
       const listed = fakeSources([...allSources, oldWatch]);
