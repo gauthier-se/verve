@@ -1,24 +1,29 @@
+import { useSelector } from "@tanstack/react-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
-import { useId, useMemo, useState } from "react";
+import { type ReactNode, useId, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import { errorMessage } from "@/api/errors";
-import {
-  type DataDeletionBody,
-  type DeletionPreview,
-  type Metric,
-  previewDataDeletion,
+import type {
+  DataDeletionBody,
+  DeletionPreview,
+  Metric,
 } from "@/api/generated";
 import {
   createBlockRuleMutation,
   listSourcesOptions,
 } from "@/api/generated/@tanstack/react-query.gen";
 import { prependListedRule } from "@/components/block-rules/listed-rules";
+import {
+  periodYears,
+  previewDataText,
+  useDeletionPreview,
+} from "@/components/deletion/deletion-preview";
+import { useAppForm } from "@/components/form/app-form";
 import { Choice } from "@/components/form/choice";
 import { namedTypes } from "@/components/priorities/metric-types";
 import { sortByDisplayName } from "@/components/sources/listed-sources";
-import { samplesText, workoutsText } from "@/components/sources/labels";
 import { Button } from "@/components/ui/button";
 import {
   DialogClose,
@@ -27,13 +32,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   NativeSelect,
   NativeSelectOption,
 } from "@/components/ui/native-select";
-import { formatDate } from "@/i18n/format";
 import { nextDay, startOfDay, toRfc3339 } from "@/lib/days";
 
 interface CreateBlockRuleProps {
@@ -45,12 +48,62 @@ interface CreateBlockRuleProps {
   onDone: () => void;
 }
 
+interface CreateRuleValues {
+  /** The id of the source, empty for any source. */
+  source: string;
+  /** The key of the type, empty for any type. */
+  type: string;
+  /** The first day of the range, YYYY-MM-DD, empty when unbounded. */
+  firstDay: string;
+  /** The last day of the range, included, empty when unbounded. */
+  lastDay: string;
+  deleteExisting: boolean;
+}
+
+const defaultValues: CreateRuleValues = {
+  source: "",
+  type: "",
+  firstDay: "",
+  lastDay: "",
+  deleteExisting: false,
+};
+
 /**
- * The size of the fields: as wide as the dialog, touch targets, and in a font
- * large enough that phones do not zoom on focus.
+ * The size of the selects: as wide as the dialog, touch targets, and in a
+ * font large enough that phones do not zoom on focus.
  */
 const selectClassName =
   "w-full min-w-0 [&>select]:h-11 [&>select]:text-base md:[&>select]:text-sm";
+
+/** Whether `values` name a source or a type, which a rule needs. */
+function hasScope({ source, type }: CreateRuleValues) {
+  return source !== "" || type !== "";
+}
+
+/** Whether the last day of `values` comes before their first. */
+function endsBeforeStart({ firstDay, lastDay }: CreateRuleValues) {
+  return firstDay !== "" && lastDay !== "" && lastDay < firstDay;
+}
+
+/**
+ * The scope of `values`, whose range runs from the start of the first day
+ * to the start of the day after the last, in `timeZone`.
+ */
+function ruleScope(
+  { source, type, firstDay, lastDay }: CreateRuleValues,
+  timeZone: string,
+): DataDeletionBody {
+  return {
+    ...(source !== "" && { sourceId: Number(source) }),
+    ...(type !== "" && { type }),
+    ...(firstDay !== "" && {
+      from: toRfc3339(startOfDay(firstDay, timeZone)),
+    }),
+    ...(lastDay !== "" && {
+      to: toRfc3339(startOfDay(nextDay(lastDay), timeZone)),
+    }),
+  };
+}
 
 /**
  * The creation of a rule: a source, a type of data or both, an optional
@@ -69,17 +122,7 @@ export function CreateBlockRule({
   const { t, i18n } = useTranslation();
   const lng = i18n.language;
   const queryClient = useQueryClient();
-  const sourceId = useId();
-  const typeId = useId();
-  const firstDayId = useId();
-  const lastDayId = useId();
-  const periodErrorId = useId();
   const scopeHintId = useId();
-  const [source, setSource] = useState("");
-  const [type, setType] = useState("");
-  const [firstDay, setFirstDay] = useState("");
-  const [lastDay, setLastDay] = useState("");
-  const [deleteExisting, setDeleteExisting] = useState(false);
 
   const sources = useQuery(listSourcesOptions());
   const sortedSources = useMemo(
@@ -88,34 +131,6 @@ export function CreateBlockRule({
   );
   const types = useMemo(() => namedTypes(metrics, i18n), [metrics, i18n]);
 
-  const hasScope = source !== "" || type !== "";
-  const periodInvalid = firstDay !== "" && lastDay !== "" && lastDay < firstDay;
-  const scope: DataDeletionBody = {
-    ...(source !== "" && { sourceId: Number(source) }),
-    ...(type !== "" && { type }),
-    ...(firstDay !== "" && {
-      from: toRfc3339(startOfDay(firstDay, timeZone)),
-    }),
-    ...(lastDay !== "" && {
-      to: toRfc3339(startOfDay(nextDay(lastDay), timeZone)),
-    }),
-  };
-  // The preview is a POST, of which the API client generates only a
-  // mutation: a query of its own fetches it for each scope.
-  const preview = useQuery({
-    queryKey: ["previewDataDeletion", scope],
-    queryFn: async ({ signal }) => {
-      const { data } = await previewDataDeletion({
-        body: scope,
-        signal,
-        throwOnError: true,
-      });
-      return data;
-    },
-    enabled: hasScope && !periodInvalid,
-    // Each opening counts the data again.
-    gcTime: 0,
-  });
   const creation = useMutation({
     ...createBlockRuleMutation(),
     onSuccess: (rule) => {
@@ -123,20 +138,28 @@ export function CreateBlockRule({
       onDone();
     },
   });
-
-  const canCreate = hasScope && !periodInvalid && !creation.isPending;
-  let existingData: string;
-  if (!hasScope) {
-    existingData = t("blockRules.create.chooseScope");
-  } else if (periodInvalid) {
-    existingData = t("blockRules.create.periodToCount");
-  } else if (preview.data !== undefined) {
-    existingData = existingDataText(t, preview.data, lng, timeZone);
-  } else if (preview.isError) {
-    existingData = t("blockRules.create.countFailed");
-  } else {
-    existingData = t("blockRules.create.counting");
-  }
+  const form = useAppForm({
+    defaultValues,
+    onSubmit: ({ value }) => {
+      // Enter in the form submits it, whatever its button.
+      if (!hasScope(value) || creation.isPending) {
+        return;
+      }
+      creation.mutate({
+        body: {
+          ...ruleScope(value, timeZone),
+          deleteExisting: value.deleteExisting,
+        },
+      });
+    },
+  });
+  const values = useSelector(form.store, (state) => state.values);
+  const scoped = hasScope(values);
+  const periodValid = !endsBeforeStart(values);
+  const preview = useDeletionPreview(
+    ruleScope(values, timeZone),
+    scoped && periodValid,
+  );
 
   return (
     <form
@@ -144,11 +167,7 @@ export function CreateBlockRule({
       className="grid gap-4"
       onSubmit={(event) => {
         event.preventDefault();
-        // Enter in the form submits it, whatever its button.
-        if (!canCreate) {
-          return;
-        }
-        creation.mutate({ body: { ...scope, deleteExisting } });
+        void form.handleSubmit();
       }}
     >
       <DialogHeader>
@@ -157,92 +176,90 @@ export function CreateBlockRule({
           {t("blockRules.create.description")}
         </DialogDescription>
       </DialogHeader>
-      <div className="flex min-w-0 flex-col gap-2">
-        <Label htmlFor={sourceId}>{t("blockRules.create.source")}</Label>
-        <NativeSelect
-          id={sourceId}
-          className={selectClassName}
-          value={source}
-          onChange={(event) => {
-            setSource(event.target.value);
-          }}
-        >
-          <NativeSelectOption value="">
-            {t("blockRules.create.anySource")}
-          </NativeSelectOption>
-          {sortedSources.map(({ id, displayName }) => (
-            <NativeSelectOption key={id} value={String(id)}>
-              {displayName}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-      </div>
-      <div className="flex min-w-0 flex-col gap-2">
-        <Label htmlFor={typeId}>{t("blockRules.create.type")}</Label>
-        <NativeSelect
-          id={typeId}
-          className={selectClassName}
-          value={type}
-          onChange={(event) => {
-            setType(event.target.value);
-          }}
-        >
-          <NativeSelectOption value="">
-            {t("blockRules.create.anyType")}
-          </NativeSelectOption>
-          {types.map(({ metric, name }) => (
-            <NativeSelectOption key={metric.key} value={metric.key}>
-              {name}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="flex min-w-0 flex-col gap-2">
-          <Label htmlFor={firstDayId}>{t("blockRules.create.firstDay")}</Label>
-          <Input
-            id={firstDayId}
-            type="date"
-            value={firstDay}
-            {...(lastDay !== "" && { max: lastDay })}
-            onChange={(event) => {
-              setFirstDay(event.target.value);
-            }}
-            className="h-11"
-          />
-        </div>
-        <div className="flex min-w-0 flex-col gap-2">
-          <Label htmlFor={lastDayId}>{t("blockRules.create.lastDay")}</Label>
-          <Input
-            id={lastDayId}
-            type="date"
-            value={lastDay}
-            {...(firstDay !== "" && { min: firstDay })}
-            aria-invalid={periodInvalid}
-            aria-describedby={periodInvalid ? periodErrorId : undefined}
-            onChange={(event) => {
-              setLastDay(event.target.value);
-            }}
-            className="h-11"
-          />
-        </div>
-        {periodInvalid && (
-          <p
-            id={periodErrorId}
-            className="text-sm text-destructive sm:col-span-2"
+      <form.Field name="source">
+        {(field) => (
+          <SelectField
+            label={t("blockRules.create.source")}
+            value={field.state.value}
+            onChange={field.handleChange}
           >
-            {t("blockRules.create.lastDayBeforeFirst")}
-          </p>
+            <NativeSelectOption value="">
+              {t("blockRules.create.anySource")}
+            </NativeSelectOption>
+            {sortedSources.map(({ id, displayName }) => (
+              <NativeSelectOption key={id} value={String(id)}>
+                {displayName}
+              </NativeSelectOption>
+            ))}
+          </SelectField>
         )}
+      </form.Field>
+      <form.Field name="type">
+        {(field) => (
+          <SelectField
+            label={t("blockRules.create.type")}
+            value={field.state.value}
+            onChange={field.handleChange}
+          >
+            <NativeSelectOption value="">
+              {t("blockRules.create.anyType")}
+            </NativeSelectOption>
+            {types.map(({ metric, name }) => (
+              <NativeSelectOption key={metric.key} value={metric.key}>
+                {name}
+              </NativeSelectOption>
+            ))}
+          </SelectField>
+        )}
+      </form.Field>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <form.AppField name="firstDay">
+          {(field) => (
+            <field.TextField
+              label={t("blockRules.create.firstDay")}
+              type="date"
+              {...(values.lastDay !== "" && { max: values.lastDay })}
+            />
+          )}
+        </form.AppField>
+        <form.AppField
+          name="lastDay"
+          validators={{
+            onChangeListenTo: ["firstDay"],
+            onChange: ({ fieldApi }) =>
+              endsBeforeStart(fieldApi.form.state.values)
+                ? t("blockRules.create.lastDayBeforeFirst")
+                : undefined,
+          }}
+        >
+          {(field) => (
+            <field.TextField
+              label={t("blockRules.create.lastDay")}
+              type="date"
+              {...(values.firstDay !== "" && { min: values.firstDay })}
+            />
+          )}
+        </form.AppField>
       </div>
-      <Choice
-        type="checkbox"
-        name="deleteExisting"
-        label={t("blockRules.create.deleteExisting")}
-        description={existingData}
-        checked={deleteExisting}
-        onChange={setDeleteExisting}
-      />
+      <form.Field name="deleteExisting">
+        {(field) => (
+          <Choice
+            type="checkbox"
+            name={field.name}
+            label={t("blockRules.create.deleteExisting")}
+            description={existingDataText(t, {
+              scoped,
+              periodValid,
+              preview: preview.data,
+              failed: preview.isError,
+              lng,
+              timeZone,
+            })}
+            checked={field.state.value}
+            onChange={field.handleChange}
+          />
+        )}
+      </form.Field>
       {sources.isError && (
         <p role="alert" className="text-sm text-destructive">
           {errorMessage(sources.error, i18n)}
@@ -258,7 +275,7 @@ export function CreateBlockRule({
           {errorMessage(creation.error, i18n)}
         </p>
       )}
-      {!hasScope && (
+      {!scoped && (
         <p id={scopeHintId} className="text-sm text-muted-foreground">
           {t("blockRules.create.scopeRequired")}
         </p>
@@ -278,8 +295,8 @@ export function CreateBlockRule({
           type="submit"
           size="lg"
           className="min-h-11"
-          disabled={!canCreate}
-          aria-describedby={hasScope ? undefined : scopeHintId}
+          disabled={!scoped || !periodValid || creation.isPending}
+          aria-describedby={scoped ? undefined : scopeHintId}
         >
           {t("blockRules.create.submit")}
         </Button>
@@ -288,35 +305,77 @@ export function CreateBlockRule({
   );
 }
 
+interface SelectFieldProps {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  /** The options. */
+  children: ReactNode;
+}
+
+/** A labelled select of the dialog, a touch target as wide as the dialog. */
+function SelectField({ label, value, onChange, children }: SelectFieldProps) {
+  const id = useId();
+
+  return (
+    <div className="flex min-w-0 flex-col gap-2">
+      <Label htmlFor={id}>{label}</Label>
+      <NativeSelect
+        id={id}
+        className={selectClassName}
+        value={value}
+        onChange={(event) => {
+          onChange(event.target.value);
+        }}
+      >
+        {children}
+      </NativeSelect>
+    </div>
+  );
+}
+
+interface ExistingData {
+  /** Whether the rule names a source or a type. */
+  scoped: boolean;
+  /** Whether its last day, if any, comes after its first. */
+  periodValid: boolean;
+  /** The preview of its scope, once it loaded. */
+  preview: DeletionPreview | undefined;
+  /** Whether the preview failed. */
+  failed: boolean;
+  lng: string;
+  /** The timezone of the user, in which the years of the period are. */
+  timeZone: string;
+}
+
 /**
  * What deleting the existing data of the scope removes, from its preview:
- * its counts, with their plural, and the years of its period in `timeZone`,
- * one year showing once.
+ * its counts and the years of its period, one year showing once. Before
+ * that, what the preview waits for.
  */
 function existingDataText(
   t: TFunction,
-  preview: DeletionPreview,
-  lng: string,
-  timeZone: string,
+  { scoped, periodValid, preview, failed, lng, timeZone }: ExistingData,
 ) {
+  if (!scoped) {
+    return t("blockRules.create.chooseScope");
+  }
+  if (!periodValid) {
+    return t("blockRules.create.periodToCount");
+  }
+  if (preview === undefined) {
+    return failed
+      ? t("blockRules.create.countFailed")
+      : t("blockRules.create.counting");
+  }
   if (preview.samples + preview.workouts === 0) {
     return t("blockRules.create.noData");
   }
-  const samples = samplesText(t, preview.samples, lng);
-  const workouts = workoutsText(t, preview.workouts, lng);
-  const data =
-    preview.samples === 0
-      ? workouts
-      : preview.workouts === 0
-        ? samples
-        : t("blockRules.create.samplesAndWorkouts", { samples, workouts });
+  const data = previewDataText(t, preview, lng);
   if (preview.period === undefined) {
     return t("blockRules.create.deletes", { data });
   }
-  const year = (iso: string) =>
-    formatDate(new Date(iso), lng, { year: "numeric", timeZone });
-  const from = year(preview.period.start);
-  const to = year(preview.period.end);
+  const { from, to } = periodYears(preview.period, lng, timeZone);
   return from === to
     ? t("blockRules.create.deletesInYear", { data, year: from })
     : t("blockRules.create.deletesBetweenYears", { data, from, to });

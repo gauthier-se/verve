@@ -193,7 +193,6 @@
       "lastDayBeforeFirst": "Le dernier jour ne peut pas précéder le premier.",
       "noData": "Aucune donnée ne correspond encore à cette règle.",
       "periodToCount": "Corrigez la période pour compter ses données existantes.",
-      "samplesAndWorkouts": "{{samples}} et {{workouts}}",
       "scopeRequired": "Choisissez une source, un type de données, ou les deux.",
       "source": "Source",
       "submit": "Créer la règle",
@@ -652,6 +651,7 @@
       "samples_one": "{{samples}} échantillon",
       "samples_many": "{{samples}} échantillons",
       "samples_other": "{{samples}} échantillons",
+      "samplesAndWorkouts": "{{samples}} et {{workouts}}",
       "workouts_one": "{{workouts}} entraînement",
       "workouts_many": "{{workouts}} entraînements",
       "workouts_other": "{{workouts}} entraînements"
@@ -664,7 +664,6 @@
       "counting": "Décompte des données de {{name}}…",
       "irreversible": "Verve supprime les données en arrière-plan. Une suppression est irréversible.",
       "noData": "{{name}} n'a aucune donnée.",
-      "samplesAndWorkouts": "{{samples}} et {{workouts}}",
       "started": "La suppression se poursuit en arrière-plan : le nombre d'échantillons baisse à mesure que Verve supprime les données.",
       "submit": "Supprimer les données",
       "summary": "Supprimer {{data}} de {{name}}.",

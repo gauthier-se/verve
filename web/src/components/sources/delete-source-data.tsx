@@ -1,18 +1,19 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { errorMessage } from "@/api/errors";
-import {
-  type DeletionPreview,
-  previewDataDeletion,
-  type Source,
-} from "@/api/generated";
+import type { DeletionPreview, Source } from "@/api/generated";
 import {
   deleteDataMutation,
   listSourcesQueryKey,
 } from "@/api/generated/@tanstack/react-query.gen";
+import {
+  periodYears,
+  previewDataText,
+  useDeletionPreview,
+} from "@/components/deletion/deletion-preview";
 import { Choice } from "@/components/form/choice";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,8 +23,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { samplesText, workoutsText } from "@/components/sources/labels";
-import { formatDate } from "@/i18n/format";
 
 interface DeleteSourceDataProps {
   source: Source;
@@ -54,21 +53,7 @@ export function DeleteSourceData({
   const queryClient = useQueryClient();
   const [block, setBlock] = useState(true);
   const scope = { sourceId: source.id };
-  // The preview is a POST, of which the API client generates only a
-  // mutation: a query of its own fetches it when the dialog opens.
-  const preview = useQuery({
-    queryKey: ["previewDataDeletion", scope],
-    queryFn: async ({ signal }) => {
-      const { data } = await previewDataDeletion({
-        body: scope,
-        signal,
-        throwOnError: true,
-      });
-      return data;
-    },
-    // Each opening counts the data again.
-    gcTime: 0,
-  });
+  const preview = useDeletionPreview(scope);
   const hasRecords =
     preview.data !== undefined &&
     preview.data.samples + preview.data.workouts > 0;
@@ -171,25 +156,12 @@ function deletionSummary(
   lng: string,
   timeZone: string | null,
 ) {
-  const samples = samplesText(t, preview.samples, lng);
-  const workouts = workoutsText(t, preview.workouts, lng);
-  const data =
-    preview.samples === 0
-      ? workouts
-      : preview.workouts === 0
-        ? samples
-        : t("sources.delete.samplesAndWorkouts", { samples, workouts });
+  const data = previewDataText(t, preview, lng);
   const name = source.displayName;
   if (preview.period === undefined) {
     return t("sources.delete.summary", { data, name });
   }
-  const year = (iso: string) =>
-    formatDate(new Date(iso), lng, {
-      year: "numeric",
-      timeZone: timeZone ?? undefined,
-    });
-  const from = year(preview.period.start);
-  const to = year(preview.period.end);
+  const { from, to } = periodYears(preview.period, lng, timeZone);
   return from === to
     ? t("sources.delete.summaryInYear", { data, name, year: from })
     : t("sources.delete.summaryBetweenYears", { data, name, from, to });

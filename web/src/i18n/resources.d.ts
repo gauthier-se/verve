@@ -280,7 +280,6 @@ export default interface Resources {
         "lastDayBeforeFirst": "The last day cannot be before the first.",
         "noData": "No data matches this rule yet.",
         "periodToCount": "Correct the period to count its existing data.",
-        "samplesAndWorkouts": "{{samples}} and {{workouts}}",
         "scopeRequired": "Choose a source, a type of data, or both.",
         "source": "Source",
         "submit": "Create rule",
@@ -729,6 +728,7 @@ export default interface Resources {
         "source": "Source"
       },
       "counts": {
+        "samplesAndWorkouts": "{{samples}} and {{workouts}}",
         "samples_one": "{{samples}} sample",
         "samples_other": "{{samples}} samples",
         "workouts_one": "{{workouts}} workout",
@@ -742,7 +742,6 @@ export default interface Resources {
         "counting": "Counting the data of {{name}}…",
         "irreversible": "Verve removes the data in the background. A deletion cannot be undone.",
         "noData": "{{name}} has no data.",
-        "samplesAndWorkouts": "{{samples}} and {{workouts}}",
         "started": "The deletion runs in the background: the sample counts fall as Verve removes the data.",
         "submit": "Delete data",
         "summary": "Delete {{data}} from {{name}}.",
