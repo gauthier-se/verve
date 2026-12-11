@@ -17,6 +17,11 @@ export const sourceKinds: SourceKind[] = [
   "unknown",
 ];
 
+/** Tells whether `value` is a kind of source. */
+export function isSourceKind(value: string): value is SourceKind {
+  return (sourceKinds as string[]).includes(value);
+}
+
 /** The name of the kind of a source. */
 export function kindLabel(t: TFunction, kind: SourceKind) {
   switch (kind) {

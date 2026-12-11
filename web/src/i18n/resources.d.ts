@@ -593,6 +593,7 @@ export default interface Resources {
     },
     "sources": {
       "actions": {
+        "cancel": "Cancel",
         "label": "Actions for {{name}}"
       },
       "columns": {
@@ -609,6 +610,13 @@ export default interface Resources {
         "imports": "Go to imports",
         "title": "No sources yet"
       },
+      "kind": {
+        "action": "Change kind",
+        "description": "The kind places the source in the default source priorities. Once you change it, Verve recomputes every type of data that the source recorded.",
+        "label": "Kind",
+        "submit": "Change kind",
+        "title": "Change the kind of {{name}}"
+      },
       "kinds": {
         "aggregated": "Aggregated",
         "app": "App",
@@ -624,6 +632,15 @@ export default interface Resources {
         "model": "Device {{model}}",
         "name": "Received as {{name}}",
         "nameAndModel": "Received as {{name}}, device {{model}}"
+      },
+      "rename": {
+        "action": "Rename",
+        "description": "The name shown for this source in Verve. The name received with its data does not change.",
+        "name": "Name",
+        "nameRequired": "Enter a name.",
+        "nameTooLong": "Use at most {{max}} characters for the name.",
+        "submit": "Rename",
+        "title": "Rename {{name}}"
       },
       "title": "Sources"
     },

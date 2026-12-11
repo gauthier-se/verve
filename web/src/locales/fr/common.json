@@ -513,6 +513,7 @@
   },
   "sources": {
     "actions": {
+      "cancel": "Annuler",
       "label": "Actions pour {{name}}"
     },
     "columns": {
@@ -529,6 +530,13 @@
       "imports": "Voir les importations",
       "title": "Aucune source pour l'instant"
     },
+    "kind": {
+      "action": "Changer le type",
+      "description": "Le type place la source dans les priorités de sources par défaut. Une fois que vous le changez, Verve recalcule chaque type de données que la source a enregistré.",
+      "label": "Type",
+      "submit": "Changer le type",
+      "title": "Changer le type de {{name}}"
+    },
     "kinds": {
       "aggregated": "Données agrégées",
       "app": "Application",
@@ -544,6 +552,15 @@
       "model": "Appareil {{model}}",
       "name": "Reçue sous le nom {{name}}",
       "nameAndModel": "Reçue sous le nom {{name}}, appareil {{model}}"
+    },
+    "rename": {
+      "action": "Renommer",
+      "description": "Le nom affiché pour cette source dans Verve. Le nom reçu avec ses données ne change pas.",
+      "name": "Nom",
+      "nameRequired": "Saisissez un nom.",
+      "nameTooLong": "Utilisez au plus {{max}} caractères pour le nom.",
+      "submit": "Renommer",
+      "title": "Renommer {{name}}"
     },
     "title": "Sources"
   },
