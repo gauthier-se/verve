@@ -723,6 +723,20 @@ describe("sources page", () => {
       ).toBeInTheDocument();
     });
 
+    it("given the target of a merge in progress, then its menu offers to rename it and to change its kind, but not to delete its data", async () => {
+      const user = userEvent.setup();
+      fakeSources([...allSources, { ...oldWatch, mergedInto: myWatch.id }]);
+      await openSourcesPage();
+
+      const menu = await openActions(user, "My watch");
+
+      expect(
+        within(menu)
+          .getAllByRole("menuitem")
+          .map((item) => item.textContent),
+      ).toEqual(["Rename", "Change kind"]);
+    });
+
     it("given a source whose mergedInto is set, then its row shows Merge in progress without actions and cannot be selected", async () => {
       fakeSources([...allSources, { ...oldWatch, mergedInto: myWatch.id }]);
       await openSourcesPage();
