@@ -255,6 +255,17 @@ export default interface Resources {
     "blockRules": {
       "title": "Block rules"
     },
+    "configWarnings": {
+      "label": "Configuration warnings",
+      "public_url_missing": {
+        "action": "Secure cookies, OIDC and absolute links depend on it. Set VERVE_PUBLIC_URL to the address users reach Verve at, such as https://verve.example.com, then restart Verve.",
+        "title": "VERVE_PUBLIC_URL is not set"
+      },
+      "unknown": {
+        "action": "This version of the app does not know this warning. The server logs describe it.",
+        "title": "Configuration warning: {{code}}"
+      }
+    },
     "connection": {
       "starting": {
         "description": "The server is getting ready, for example after an update. Verve opens as soon as it is ready.",

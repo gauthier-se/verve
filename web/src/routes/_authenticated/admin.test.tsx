@@ -2,6 +2,7 @@ import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { initI18n } from "@/i18n";
+import { answerWarnings } from "@/test/admin-status";
 import { renderRoute } from "@/test/render";
 import { currentPages, linkedPages, openSection } from "@/test/sections";
 import { admin, fakeAuth, member, server } from "@/test/server";
@@ -137,4 +138,123 @@ describe("admin routes", () => {
       expect(router.state.location.pathname).toBe(path);
     },
   );
+
+  describe("configuration warnings", () => {
+    /** The warning of a configuration without VERVE_PUBLIC_URL, by language. */
+    const publicURLMissing = {
+      en: {
+        navigation: "Admin area",
+        warnings: "Configuration warnings",
+        title: "VERVE_PUBLIC_URL is not set",
+        action:
+          "Secure cookies, OIDC and absolute links depend on it. Set VERVE_PUBLIC_URL to the address users reach Verve at, such as https://verve.example.com, then restart Verve.",
+      },
+      fr: {
+        navigation: "Espace d'administration",
+        warnings: "Avertissements de configuration",
+        title: "VERVE_PUBLIC_URL n'est pas défini",
+        action:
+          "Les cookies sécurisés, OIDC et les liens absolus en dépendent. Définissez VERVE_PUBLIC_URL sur l'adresse à laquelle les utilisateurs accèdent à Verve, par exemple https://verve.example.com, puis redémarrez Verve.",
+      },
+    };
+
+    /** The items of the configuration warnings named `name`, by their text. */
+    async function warningItems(name = "Configuration warnings") {
+      const warnings = await within(screen.getByRole("main")).findByRole(
+        "region",
+        { name },
+      );
+      return {
+        warnings,
+        items: within(warnings)
+          .getAllByRole("listitem")
+          .map((item) => item.textContent),
+      };
+    }
+
+    it.each([
+      "/admin/users",
+      "/admin/audit",
+      "/admin/jobs",
+      "/admin/backups",
+      "/admin/unknown",
+    ])(
+      "given an admin and the warning public_url_missing, when opening %s, then the page shows it at its top with what to do",
+      async (path) => {
+        server.use(answerWarnings("public_url_missing"));
+
+        const { nav } = await openAdminArea(path);
+
+        const { warnings, items } = await warningItems();
+        expect(items).toEqual([
+          `${publicURLMissing.en.title}${publicURLMissing.en.action}`,
+        ]);
+        expect(warnings.compareDocumentPosition(nav)).toBe(
+          Node.DOCUMENT_POSITION_FOLLOWING,
+        );
+      },
+    );
+
+    it.each(
+      Object.entries(publicURLMissing).map(([lng, texts]) => ({
+        lng,
+        ...texts,
+      })),
+    )(
+      "given an admin in $lng and the warning public_url_missing, then the page translates it from its code",
+      async ({ lng, navigation, warnings, title, action }) => {
+        const i18n = await initI18n();
+        await i18n.changeLanguage(lng);
+        server.use(answerWarnings("public_url_missing"));
+
+        await openAdminArea("/admin/users", navigation);
+
+        const { items } = await warningItems(warnings);
+        expect(items).toEqual([`${title}${action}`]);
+      },
+    );
+
+    it.each([
+      {
+        lng: "en",
+        navigation: "Admin area",
+        warnings: "Configuration warnings",
+        expected:
+          "Configuration warning: smtp_unreachableThis version of the app does not know this warning. The server logs describe it.",
+      },
+      {
+        lng: "fr",
+        navigation: "Espace d'administration",
+        warnings: "Avertissements de configuration",
+        expected:
+          "Avertissement de configuration : smtp_unreachableCette version de l'application ne connaît pas cet avertissement. Les journaux du serveur le décrivent.",
+      },
+    ])(
+      "given an admin in $lng and a code that the web app does not know, then the page shows a generic warning that names the code, after the known one",
+      async ({ lng, navigation, warnings, expected }) => {
+        const i18n = await initI18n();
+        await i18n.changeLanguage(lng);
+        server.use(answerWarnings("public_url_missing", "smtp_unreachable"));
+
+        await openAdminArea("/admin/users", navigation);
+
+        const { items } = await warningItems(warnings);
+        expect(items).toHaveLength(2);
+        expect(items[1]).toBe(expected);
+      },
+    );
+
+    it("given an admin and no warning, then the page shows no warning", async () => {
+      server.use(answerWarnings());
+
+      await openAdminArea("/admin/users");
+
+      expect(
+        await screen.findByRole("heading", { level: 1, name: "Users" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole("region", { name: "Configuration warnings" }),
+      ).not.toBeInTheDocument();
+    });
+  });
 });
