@@ -205,6 +205,7 @@
     "s": "{{s}} s"
   },
   "errors": {
+    "combine_not_discrete": "Les sources de ce type de données ne peuvent pas être combinées.",
     "confirmation_mismatch": "Le texte ne correspond pas au nom d'utilisateur. Saisissez-le exactement, en respectant les majuscules.",
     "csrf_failed": "La requête a été bloquée par mesure de sécurité. Rechargez la page et réessayez.",
     "email_invalid": "Saisissez une adresse e-mail avec un @.",
@@ -223,6 +224,8 @@
     "reset_link_invalid": "Ce lien de réinitialisation du mot de passe n'est plus valide : il a déjà servi, il a expiré, un lien plus récent l'a remplacé ou il est incomplet. Demandez un nouveau lien à un administrateur.",
     "setup_completed": "Verve est déjà configuré. Connectez-vous avec un compte existant.",
     "setup_token_invalid": "Ce jeton de configuration n'est pas valide. Chaque démarrage de Verve écrit un nouveau lien de configuration dans son journal : utilisez le plus récent.",
+    "source_listed_twice": "Une source apparaît deux fois. Rechargez la page et réessayez.",
+    "source_unknown": "Une de ces sources n'existe plus, par exemple après une fusion. Rechargez la page et réessayez.",
     "target_among_merged": "La source qui garde les données ne peut pas faire partie des sources fusionnées avec elle. Rechargez la page et réessayez.",
     "timezone_invalid": "Verve ne connaît pas ce fuseau horaire. Saisissez un nom comme Europe/Paris.",
     "unauthorized": "Connectez-vous pour continuer.",
@@ -511,8 +514,49 @@
       "title": "Jeton de configuration"
     }
   },
+  "sortableList": {
+    "cancelled": "Déplacement de {{name}} annulé : retour en position {{position}} sur {{count}}.",
+    "dropped": "Vous avez déposé {{name}} en position {{position}} sur {{count}}.",
+    "instructions": "Appuyez sur Espace pour saisir l'élément, sur les flèches pour le déplacer, puis sur Espace pour le déposer, ou sur Échap pour annuler.",
+    "move": "Déplacer {{name}}",
+    "moved": "{{name}} passe en position {{position}} sur {{count}}.",
+    "outside": "{{name}} n'est plus au-dessus de la liste.",
+    "pickedUp": "Vous avez saisi {{name}}, en position {{position}} sur {{count}}.",
+    "roleDescription": "élément déplaçable"
+  },
   "sourcePriorities": {
-    "title": "Priorités des sources"
+    "combine": {
+      "description": "Toutes les sources non ignorées comptent, comme lorsque vous vous pesez sur deux balances tour à tour. L'ordre n'a alors pas d'importance.",
+      "label": "Combiner les sources"
+    },
+    "description": "Choisissez la source qui compte en premier pour chaque type de données, ignorez une source ou combinez vos balances.",
+    "editor": {
+      "description": "Choisissez la source qui compte en premier pour ce type de données."
+    },
+    "empty": {
+      "description": "Les types de vos données apparaissent ici avec votre première importation, pour que vous choisissiez la source qui compte en premier pour chacun d'eux.",
+      "imports": "Voir les importations",
+      "title": "Aucune donnée pour l'instant"
+    },
+    "ignored": {
+      "description": "Une source ignorée ne compte jamais.",
+      "empty": "Aucune source n'est ignorée.",
+      "restore": "Réutiliser",
+      "restoreSource": "Réutiliser {{name}}",
+      "title": "Sources ignorées"
+    },
+    "order": {
+      "description": "Chaque heure utilise la première source de cet ordre qui a des données pour elle.",
+      "empty": "Aucune source à ordonner.",
+      "ignore": "Ignorer",
+      "ignoreSource": "Ignorer {{name}}",
+      "title": "Sources par ordre de priorité"
+    },
+    "save": "Enregistrer",
+    "saved": "Enregistré. Le recalcul de {{name}} est en cours, ce qui peut prendre un moment.",
+    "title": "Priorités des sources",
+    "undo": "Annuler les modifications",
+    "unsaved": "Modifications non enregistrées."
   },
   "sources": {
     "actions": {

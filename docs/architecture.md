@@ -82,6 +82,7 @@ web/                       React SPA (Vite)
   src/routes/              TanStack Router file-based routes
   src/api/                 generated OpenAPI client and TanStack Query hooks
   src/components/charts/   chart wrapper components (the only place importing TanStack Charts)
+  src/components/priorities/ source priority editor (its sortable-list.tsx is the only place importing dnd-kit)
   src/locales/             translation files
   e2e/                     Playwright tests against the production binary
 docs/                      this documentation
@@ -134,6 +135,7 @@ SQLite allows one writer at a time. The database runs in WAL mode with two conne
 | Tables | TanStack Table 9 |
 | Forms | TanStack Form 1 |
 | Charts | TanStack Charts 1.x behind wrapper components ([ADR 0003](decisions/0003-tanstack-charts-behind-wrappers.md)) |
+| Drag and drop | dnd-kit (`@dnd-kit/core` 6, `@dnd-kit/sortable` 10) behind one sortable list component, with its keyboard sensor and translated announcements |
 | API client | generated from the OpenAPI spec with Hey API (`@hey-api/openapi-ts`) and its TanStack Query plugin |
 | UI | Tailwind CSS 4 and shadcn/ui |
 | Dashboard grid | react-grid-layout |

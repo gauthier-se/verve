@@ -1,15 +1,69 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
+
+import { errorMessage } from "@/api/errors";
+import { listMetricsOptions } from "@/api/generated/@tanstack/react-query.gen";
+import { typesWithData } from "@/components/priorities/metric-types";
+import { EmptyState } from "@/components/empty-state";
 
 export const Route = createFileRoute("/_authenticated/settings/priorities")({
   component: SourcePriorities,
 });
 
+const typeLinkClassName =
+  "flex min-h-11 items-center rounded-lg px-3 text-sm font-medium outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50";
+
+/**
+ * The metric types that the user has data of, each leading to the editor of
+ * the priorities of its sources, or where data comes from while there is
+ * none.
+ */
 function SourcePriorities() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const headingId = useId();
+  const metrics = useQuery(listMetricsOptions());
+  const types = metrics.data ? typesWithData(metrics.data.items, i18n) : [];
+
   return (
-    <h1 className="font-heading text-2xl font-semibold">
-      {t("sourcePriorities.title")}
-    </h1>
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-2">
+        <h1 id={headingId} className="font-heading text-2xl font-semibold">
+          {t("sourcePriorities.title")}
+        </h1>
+        <p className="text-muted-foreground">
+          {t("sourcePriorities.description")}
+        </p>
+      </div>
+      {metrics.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          {errorMessage(metrics.error, i18n)}
+        </p>
+      )}
+      {metrics.data &&
+        (types.length === 0 ? (
+          <EmptyState
+            title={t("sourcePriorities.empty.title")}
+            description={t("sourcePriorities.empty.description")}
+            linkTo="/imports"
+            linkLabel={t("sourcePriorities.empty.imports")}
+          />
+        ) : (
+          <ul aria-labelledby={headingId} className="flex flex-col gap-1">
+            {types.map(({ metric, name }) => (
+              <li key={metric.key}>
+                <Link
+                  to="/settings/priorities/$type"
+                  params={{ type: metric.key }}
+                  className={typeLinkClassName}
+                >
+                  {name}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ))}
+    </div>
   );
 }

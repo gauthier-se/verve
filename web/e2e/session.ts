@@ -1,0 +1,58 @@
+import type { Page } from "@playwright/test";
+
+/**
+ * Answers the imports of the faked session, which the import banner of every
+ * protected page lists: the server would answer 401 to a session it did not
+ * open.
+ */
+export async function fakeImports(page: Page, items: unknown[] = []) {
+  await page.route(
+    (url) => url.pathname === "/api/v1/imports",
+    (route) => route.fulfill({ json: { items } }),
+  );
+}
+
+/**
+ * Answers the status of the instance with the configuration warnings of
+ * `codes`, which the navigation of an admin reads on every protected page:
+ * the server would answer 401 to a session it did not open.
+ */
+export async function fakeAdminStatus(page: Page, ...codes: string[]) {
+  await page.route("/api/v1/admin/status", (route) =>
+    route.fulfill({ json: { warnings: codes.map((code) => ({ code })) } }),
+  );
+}
+
+/** The session of the faked admin, which the sessions page lists. */
+export const currentSession = {
+  id: "q4Xk2mVt9LwZ8rNb",
+  browser: "Firefox",
+  device: "Mac",
+  clientIp: "192.0.2.20",
+  method: "password",
+  lastSeenAt: "2026-11-11T11:58:00Z",
+  current: true,
+};
+
+/**
+ * Fakes the session of an admin with a timezone, its imports, the list of its
+ * sessions, with the current one only, and a configuration warning, which the
+ * admin pages show at their top.
+ */
+export async function fakeAdminSession(page: Page) {
+  await fakeImports(page);
+  await fakeAdminStatus(page, "public_url_missing");
+  await page.route("/api/v1/account/sessions", (route) =>
+    route.fulfill({ json: { items: [currentSession] } }),
+  );
+  await page.route("/api/v1/auth/me", (route) =>
+    route.fulfill({
+      json: {
+        id: 1,
+        username: "admin",
+        role: "admin",
+        timezone: "Europe/Paris",
+      },
+    }),
+  );
+}

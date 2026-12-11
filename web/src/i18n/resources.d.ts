@@ -291,6 +291,7 @@ export default interface Resources {
       "s": "{{s}}s"
     },
     "errors": {
+      "combine_not_discrete": "The sources of this type of data cannot be combined.",
       "confirmation_mismatch": "The text does not match the username. Type it exactly, case included.",
       "csrf_failed": "The request was blocked as a security measure. Reload the page and try again.",
       "email_invalid": "Enter an email address with an @.",
@@ -309,6 +310,8 @@ export default interface Resources {
       "reset_link_invalid": "This password reset link is no longer valid: it was already used, it expired, a newer one replaced it, or it is incomplete. Ask an admin for a new link.",
       "setup_completed": "Verve is already set up. Log in with an existing account.",
       "setup_token_invalid": "This setup token is not valid. Each start of Verve writes a new setup link to its log: use the latest one.",
+      "source_listed_twice": "A source is listed twice. Reload the page and try again.",
+      "source_unknown": "One of these sources no longer exists, for example after a merge. Reload the page and try again.",
       "target_among_merged": "The source that keeps the data cannot be one of the sources merged into it. Reload the page and try again.",
       "timezone_invalid": "Verve does not know this timezone. Enter a name such as Europe/Paris.",
       "unauthorized": "Log in to continue.",
@@ -591,8 +594,49 @@ export default interface Resources {
         "title": "Setup token"
       }
     },
+    "sortableList": {
+      "cancelled": "Moving {{name}} was cancelled. It is back at position {{position}} of {{count}}.",
+      "dropped": "{{name}} dropped at position {{position}} of {{count}}.",
+      "instructions": "Press Space to pick up the item, the arrow keys to move it, then Space to drop it, or Escape to cancel.",
+      "move": "Move {{name}}",
+      "moved": "{{name}} moved to position {{position}} of {{count}}.",
+      "outside": "{{name}} is no longer over the list.",
+      "pickedUp": "Picked up {{name}}, at position {{position}} of {{count}}.",
+      "roleDescription": "sortable item"
+    },
     "sourcePriorities": {
-      "title": "Source priorities"
+      "combine": {
+        "description": "Every source that is not ignored counts, as when you weigh yourself on two scales in turn. The order then does not matter.",
+        "label": "Combine the sources"
+      },
+      "description": "Choose which source counts first for each type of data, ignore a source, or combine your scales.",
+      "editor": {
+        "description": "Choose which source counts first for this type of data."
+      },
+      "empty": {
+        "description": "The types of your data appear here with your first import, so that you can choose which source counts first for each of them.",
+        "imports": "Go to imports",
+        "title": "No data yet"
+      },
+      "ignored": {
+        "description": "An ignored source never counts.",
+        "empty": "No source is ignored.",
+        "restore": "Use again",
+        "restoreSource": "Use {{name}} again",
+        "title": "Ignored sources"
+      },
+      "order": {
+        "description": "Each hour uses the first source in this order that has data for it.",
+        "empty": "No source in order.",
+        "ignore": "Ignore",
+        "ignoreSource": "Ignore {{name}}",
+        "title": "Sources in order"
+      },
+      "save": "Save",
+      "saved": "Saved. {{name}} is being recomputed, which can take a moment.",
+      "title": "Source priorities",
+      "undo": "Undo changes",
+      "unsaved": "Unsaved changes."
     },
     "sources": {
       "actions": {
