@@ -4,6 +4,7 @@ import { http } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DeletionPreview } from "@/api/generated";
+import { initI18n } from "@/i18n";
 import { problemResponse } from "@/test/problem";
 import {
   aberrantWeighIn,
@@ -11,6 +12,7 @@ import {
   blockRulesPath,
   fakeBlockRules,
   healthAutoExportRule,
+  heartRateSince2026,
   weightFromMyFitnessPal,
 } from "@/test/block-rules";
 import { fakeMetrics, metricsPath } from "@/test/priorities";
@@ -115,6 +117,14 @@ function optionNames(select: HTMLElement) {
   return within(select)
     .getAllByRole("option")
     .map((option) => option.textContent);
+}
+
+/** Moves the focus with Tab until it reaches `target`. */
+async function tabTo(user: UserEvent, target: HTMLElement) {
+  for (let i = 0; i < 40 && document.activeElement !== target; i++) {
+    await user.tab();
+  }
+  expect(target).toHaveFocus();
 }
 
 /** Waits until no dialog is open. */
@@ -823,5 +833,568 @@ describe("block rules page", () => {
         ]);
       });
     });
+  });
+  describe("keyboard", () => {
+    it("given the keyboard only, when the user removes a rule and confirms with Enter, then the removal is sent and the focus moves to the heading of the page", async () => {
+      const user = userEvent.setup();
+      fakeMetrics();
+      const { removedIds } = fakeBlockRules();
+      await openBlockRulesPage();
+
+      await tabTo(
+        user,
+        await screen.findByRole("button", {
+          name: "Remove the rule on Heart rate",
+        }),
+      );
+      await user.keyboard("{Enter}");
+      const dialog = await screen.findByRole("alertdialog", {
+        name: "Remove the rule on Heart rate?",
+      });
+      await tabTo(
+        user,
+        within(dialog).getByRole("button", { name: "Remove rule" }),
+      );
+      await user.keyboard("{Enter}");
+
+      await dialogsClosed();
+      expect(removedIds).toEqual([heartRateSince2026.id]);
+      await waitFor(() => {
+        expect(
+          screen.getByRole("heading", { level: 1, name: "Block rules" }),
+        ).toHaveFocus();
+      });
+    });
+
+    it("given the keyboard only, when the user opens a removal and presses Escape, then nothing is sent and the focus returns to its remove action", async () => {
+      const user = userEvent.setup();
+      fakeMetrics();
+      const { removedIds } = fakeBlockRules();
+      await openBlockRulesPage();
+
+      const remove = await screen.findByRole("button", {
+        name: "Remove the rule on Heart rate",
+      });
+      await tabTo(user, remove);
+      await user.keyboard("{Enter}");
+      await screen.findByRole("alertdialog", {
+        name: "Remove the rule on Heart rate?",
+      });
+      await user.keyboard("{Escape}");
+
+      await dialogsClosed();
+      expect(removedIds).toEqual([]);
+      await waitFor(() => {
+        expect(remove).toHaveFocus();
+      });
+    });
+
+    it("given the keyboard only, when the user opens the creation, picks a type, types the days, checks the deletion of the existing data with Space and confirms with Enter, then the rule is sent and the focus returns to the create button", async () => {
+      const user = userEvent.setup();
+      fakeMetrics();
+      fakeSources();
+      const { creations } = fakeBlockRules();
+      fakeDeletionPreview({ samples: 0, workouts: 0 });
+      await openBlockRulesPage();
+
+      const create = await screen.findByRole("button", {
+        name: "Create a rule",
+      });
+      await tabTo(user, create);
+      await user.keyboard("{Enter}");
+      const dialog = await screen.findByRole("dialog", {
+        name: "Create a block rule",
+      });
+      const type = within(dialog).getByRole("combobox", {
+        name: "Type of data",
+      });
+      await tabTo(user, type);
+      await user.selectOptions(type, "Sleep");
+      const firstDay = within(dialog).getByLabelText("First day");
+      await tabTo(user, firstDay);
+      await user.keyboard("2026-01-01");
+      const lastDay = within(dialog).getByLabelText("Last day");
+      await tabTo(user, lastDay);
+      await user.keyboard("2026-06-30");
+      await tabTo(
+        user,
+        within(dialog).getByRole("checkbox", {
+          name: /^Also delete the existing data/,
+        }),
+      );
+      await user.keyboard(" ");
+      await tabTo(
+        user,
+        within(dialog).getByRole("button", { name: "Create rule" }),
+      );
+      await user.keyboard("{Enter}");
+
+      await dialogsClosed();
+      expect(creations).toEqual([
+        {
+          type: "sleep_analysis",
+          from: "2025-12-31T23:00:00Z",
+          to: "2026-06-30T22:00:00Z",
+          deleteExisting: true,
+        },
+      ]);
+      await waitFor(() => {
+        expect(create).toHaveFocus();
+      });
+    });
+
+    it("given the keyboard only and no rule, when the user creates one from the explanation, then the focus moves to the heading of the page, since the explanation leaves it", async () => {
+      const user = userEvent.setup();
+      fakeMetrics();
+      fakeSources();
+      fakeBlockRules([]);
+      fakeDeletionPreview({ samples: 0, workouts: 0 });
+      await openBlockRulesPage();
+
+      await tabTo(
+        user,
+        await screen.findByRole("button", { name: "Create a rule" }),
+      );
+      await user.keyboard("{Enter}");
+      const dialog = await screen.findByRole("dialog", {
+        name: "Create a block rule",
+      });
+      const source = within(dialog).getByRole("combobox", { name: "Source" });
+      await within(source).findByRole("option", { name: "Withings" });
+      await tabTo(user, source);
+      await user.selectOptions(source, "Withings");
+      await tabTo(
+        user,
+        within(dialog).getByRole("button", { name: "Create rule" }),
+      );
+      await user.keyboard("{Enter}");
+
+      await dialogsClosed();
+      expect(await ruleRows()).toHaveLength(1);
+      await waitFor(() => {
+        expect(
+          screen.getByRole("heading", { level: 1, name: "Block rules" }),
+        ).toHaveFocus();
+      });
+    });
+
+    it("given the keyboard only, when the user asks for more, then the next page loads below the first", async () => {
+      const user = userEvent.setup();
+      fakeMetrics();
+      fakeBlockRules(allBlockRules, { pageSize: 4 });
+      await openBlockRulesPage();
+
+      await ruleRows();
+      await tabTo(user, screen.getByRole("button", { name: "Show more" }));
+      await user.keyboard("{Enter}");
+
+      expect(await screen.findByText("Until Dec 31, 2024")).toBeInTheDocument();
+      expect(await ruleRows()).toHaveLength(allBlockRules.length);
+    });
+  });
+
+  describe("translation", () => {
+    const languages = [
+      {
+        lng: "en",
+        title: "Block rules",
+        description:
+          "Every import drops the data that these rules match. Removing a rule brings no data back.",
+        columns: [
+          "Level",
+          "Target",
+          "Period",
+          "Origin",
+          "Blocked",
+          "Created",
+          "Actions",
+        ],
+        rows: [
+          [
+            "Source and type",
+            "Weight From MyFitnessPal",
+            "Jan 1, 2019 to Dec 31, 2021",
+            "Manual",
+            "1,284",
+            "Nov 11, 2026",
+          ],
+          [
+            "Type of data",
+            "Heart rate",
+            "Since Jan 1, 2026",
+            "Manual",
+            "0",
+            "Nov 5, 2026",
+          ],
+          [
+            "Source",
+            "Health Auto Export",
+            "All time",
+            "From a deletion",
+            "12,345",
+            "Nov 4, 2026",
+          ],
+          [
+            "Record",
+            "Sample: Weight 150.5 kg Nov 3, 2026, 8:00 AM From Withings",
+            "All time",
+            "From a deletion",
+            "2",
+            "Nov 3, 2026",
+          ],
+          [
+            "Record",
+            "Workout: Running Oct 12, 2026, 6:00 PM to 6:45 PM From My watch",
+            "All time",
+            "From a deletion",
+            "0",
+            "Oct 13, 2026",
+          ],
+          [
+            "Record",
+            "Sample: Sleep Oct 1, 2026, 11:30 PM to Oct 2, 2026, 7:15 AM From My watch",
+            "All time",
+            "From a deletion",
+            "1",
+            "Oct 2, 2026",
+          ],
+          [
+            "Type of data",
+            "HKQuantityTypeIdentifierUVExposure",
+            "Until Dec 31, 2024",
+            "Manual",
+            "30",
+            "Sep 1, 2026",
+          ],
+        ],
+        more: "Show more",
+        remove: {
+          action: "Remove",
+          label: "Remove the rule on Weight from MyFitnessPal",
+          title: "Remove the rule on Weight from MyFitnessPal?",
+          description:
+            "From the next import, Verve stores this data again. Removing the rule brings no data back: the data returns only with an import that holds it, such as a new import of an Apple Health export (XML), since Health Auto Export only resends recent data.",
+          cancel: "Cancel",
+          confirm: "Remove rule",
+          recordLabel: "Remove the rule on Running on Oct 12, 2026, 6:00 PM",
+        },
+        create: {
+          action: "Create a rule",
+          title: "Create a block rule",
+          description:
+            "Every import drops the data that the rule matches, from the next one.",
+          source: "Source",
+          sources: [
+            "Any source",
+            "Alex's iPhone",
+            "Health",
+            "Health Auto Export",
+            "My watch",
+            "Withings",
+          ],
+          type: "Type of data",
+          types: [
+            "Any type of data",
+            "Heart rate",
+            "HKQuantityTypeIdentifierUVExposure",
+            "Sleep",
+            "Steps",
+            "Weight",
+          ],
+          firstDay: "First day",
+          lastDay: "Last day",
+          lastDayBeforeFirst: "The last day cannot be before the first.",
+          deleteExisting: "Also delete the existing data",
+          chooseScope:
+            "Choose a source or a type of data to count its existing data.",
+          scopeRequired: "Choose a source, a type of data, or both.",
+          preview:
+            "Deletes 1,284 samples and 3 workouts recorded between 2019 and 2021. A deletion cannot be undone.",
+          noData: "No data matches this rule yet.",
+          cancel: "Cancel",
+          submit: "Create rule",
+          exists: "You already have a rule for this data and this period.",
+        },
+        empty: {
+          title: "No block rules yet",
+          description:
+            "A block rule keeps data out of Verve: every import drops the data of a source, of a type of data, or of a type from one source, over all time or a period. Deleting data can also create one.",
+        },
+      },
+      {
+        lng: "fr",
+        title: "Règles de blocage",
+        description:
+          "Chaque importation écarte les données que ces règles visent. Retirer une règle ne fait revenir aucune donnée.",
+        columns: [
+          "Niveau",
+          "Cible",
+          "Période",
+          "Origine",
+          "Bloquées",
+          "Créée le",
+          "Actions",
+        ],
+        rows: [
+          [
+            "Source et type",
+            "Poids Provenant de MyFitnessPal",
+            "Du 1 janv. 2019 au 31 déc. 2021",
+            "Manuelle",
+            "1 284",
+            "11 nov. 2026",
+          ],
+          [
+            "Type de données",
+            "Fréquence cardiaque",
+            "Depuis le 1 janv. 2026",
+            "Manuelle",
+            "0",
+            "5 nov. 2026",
+          ],
+          [
+            "Source",
+            "Health Auto Export",
+            "Toute la période",
+            "Issue d'une suppression",
+            "12 345",
+            "4 nov. 2026",
+          ],
+          [
+            "Enregistrement",
+            "Échantillon : Poids 150,5 kg 3 nov. 2026, 08:00 Provenant de Withings",
+            "Toute la période",
+            "Issue d'une suppression",
+            "2",
+            "3 nov. 2026",
+          ],
+          [
+            "Enregistrement",
+            "Entraînement : Course à pied Du 12 oct. 2026, 18:00 au 18:45 Provenant de My watch",
+            "Toute la période",
+            "Issue d'une suppression",
+            "0",
+            "13 oct. 2026",
+          ],
+          [
+            "Enregistrement",
+            "Échantillon : Sommeil Du 1 oct. 2026, 23:30 au 2 oct. 2026, 07:15 Provenant de My watch",
+            "Toute la période",
+            "Issue d'une suppression",
+            "1",
+            "2 oct. 2026",
+          ],
+          [
+            "Type de données",
+            "HKQuantityTypeIdentifierUVExposure",
+            "Jusqu'au 31 déc. 2024",
+            "Manuelle",
+            "30",
+            "1 sept. 2026",
+          ],
+        ],
+        more: "Afficher plus",
+        remove: {
+          action: "Retirer",
+          label: "Retirer la règle sur Poids provenant de MyFitnessPal",
+          title: "Retirer la règle sur Poids provenant de MyFitnessPal ?",
+          description:
+            "Dès la prochaine importation, Verve enregistre de nouveau ces données. Retirer la règle ne fait revenir aucune donnée : les données reviennent seulement avec une importation qui les contient, comme une nouvelle importation d'un export d'Apple Santé (XML), car Health Auto Export ne renvoie que les données récentes.",
+          cancel: "Annuler",
+          confirm: "Retirer la règle",
+          recordLabel:
+            "Retirer la règle sur Course à pied du 12 oct. 2026, 18:00",
+        },
+        create: {
+          action: "Créer une règle",
+          title: "Créer une règle de blocage",
+          description:
+            "Chaque importation écarte les données que la règle vise, dès la prochaine.",
+          source: "Source",
+          sources: [
+            "Toutes les sources",
+            "Alex's iPhone",
+            "Health",
+            "Health Auto Export",
+            "My watch",
+            "Withings",
+          ],
+          type: "Type de données",
+          types: [
+            "Tous les types de données",
+            "Fréquence cardiaque",
+            "HKQuantityTypeIdentifierUVExposure",
+            "Pas",
+            "Poids",
+            "Sommeil",
+          ],
+          firstDay: "Premier jour",
+          lastDay: "Dernier jour",
+          lastDayBeforeFirst:
+            "Le dernier jour ne peut pas précéder le premier.",
+          deleteExisting: "Supprimer aussi les données existantes",
+          chooseScope:
+            "Choisissez une source ou un type de données pour compter ses données existantes.",
+          scopeRequired:
+            "Choisissez une source, un type de données, ou les deux.",
+          preview:
+            // The digits of a number are grouped by a narrow no-break space.
+            "Supprime 1\u202f284 échantillons et 3 entraînements enregistrés entre 2019 et 2021. Une suppression est irréversible.",
+          noData: "Aucune donnée ne correspond encore à cette règle.",
+          cancel: "Annuler",
+          submit: "Créer la règle",
+          exists: "Vous avez déjà une règle pour ces données et cette période.",
+        },
+        empty: {
+          title: "Aucune règle de blocage pour l'instant",
+          description:
+            "Une règle de blocage tient des données à l'écart de Verve : chaque importation écarte les données d'une source, d'un type de données ou d'un type provenant d'une source, sur toute la période ou sur une partie. Une suppression de données peut aussi en créer une.",
+        },
+      },
+    ];
+
+    /** Opens the block rules page in `lng`, whose heading is `title`. */
+    async function openTranslatedPage(lng: string, title: string) {
+      const i18n = await initI18n();
+      await i18n.changeLanguage(lng);
+      return openBlockRulesPage(title);
+    }
+
+    /** The rules of the tests, a decimal value among them. */
+    const rules = allBlockRules.map((rule) =>
+      rule.id === aberrantWeighIn.id
+        ? {
+            ...aberrantWeighIn,
+            record: { ...aberrantWeighIn.record, value: 150.5 },
+          }
+        : rule,
+    );
+
+    it.each(languages)(
+      "given the app in $lng, then the page, its table, the levels, the targets, the periods, the origins, the numbers, the dates and the more button are translated",
+      async ({ lng, title, description, columns, rows, more }) => {
+        fakeMetrics();
+        fakeBlockRules([...rules, { ...healthAutoExportRule, id: 100 }], {
+          pageSize: rules.length,
+        });
+        await openTranslatedPage(lng, title);
+
+        expect(screen.getByText(description)).toBeInTheDocument();
+        const table = await screen.findByRole("table", { name: title });
+        expect(
+          within(table)
+            .getAllByRole("columnheader")
+            .map((header) => header.textContent),
+        ).toEqual(columns);
+        expect((await ruleRows(title)).map(cellTexts)).toEqual(rows);
+        expect(screen.getByRole("button", { name: more })).toBeInTheDocument();
+      },
+    );
+
+    it.each(languages)(
+      "given the app in $lng, then the remove action and its confirmation are translated",
+      async ({ lng, title, remove }) => {
+        const user = userEvent.setup();
+        fakeMetrics();
+        fakeBlockRules();
+        await openTranslatedPage(lng, title);
+
+        expect(
+          await screen.findByRole("button", { name: remove.recordLabel }),
+        ).toHaveTextContent(remove.action);
+        await user.click(screen.getByRole("button", { name: remove.label }));
+        const dialog = await screen.findByRole("alertdialog", {
+          name: remove.title,
+        });
+
+        expect(dialog).toHaveAccessibleDescription(remove.description);
+        expect(
+          within(dialog).getByRole("button", { name: remove.cancel }),
+        ).toBeInTheDocument();
+        expect(
+          within(dialog).getByRole("button", { name: remove.confirm }),
+        ).toBeInTheDocument();
+      },
+    );
+
+    it.each(languages)(
+      "given the app in $lng, then the creation dialog, its fields, its options, the deletion of the existing data, the period error and the error of an existing rule are translated",
+      async ({ lng, title, create }) => {
+        const user = userEvent.setup();
+        fakeMetrics();
+        fakeSources();
+        fakeBlockRules();
+        fakeDeletionPreview({
+          samples: 1_284,
+          workouts: 3,
+          period: {
+            start: "2018-12-31T23:30:00Z",
+            end: "2021-12-31T22:30:00Z",
+          },
+        });
+        await openTranslatedPage(lng, title);
+
+        await user.click(
+          await screen.findByRole("button", { name: create.action }),
+        );
+        const dialog = await screen.findByRole("dialog", {
+          name: create.title,
+        });
+        expect(dialog).toHaveAccessibleDescription(create.description);
+        const source = within(dialog).getByRole("combobox", {
+          name: create.source,
+        });
+        await within(source).findByRole("option", { name: "Withings" });
+        expect(optionNames(source)).toEqual(create.sources);
+        const type = within(dialog).getByRole("combobox", {
+          name: create.type,
+        });
+        expect(optionNames(type)).toEqual(create.types);
+        const firstDay = within(dialog).getByLabelText(create.firstDay);
+        const lastDay = within(dialog).getByLabelText(create.lastDay);
+        const deleteExisting = within(dialog).getByRole("checkbox", {
+          name: new RegExp(`^${create.deleteExisting}`),
+        });
+        expect(deleteExisting).toHaveAccessibleDescription(create.chooseScope);
+        const submit = within(dialog).getByRole("button", {
+          name: create.submit,
+        });
+        expect(submit).toHaveAccessibleDescription(create.scopeRequired);
+        expect(
+          within(dialog).getByRole("button", { name: create.cancel }),
+        ).toBeInTheDocument();
+
+        // The source of a rule that the user has, for all time.
+        await user.selectOptions(source, "Health Auto Export");
+        await waitFor(() => {
+          expect(deleteExisting).toHaveAccessibleDescription(create.preview);
+        });
+        await user.type(firstDay, "2021-12-31");
+        await user.type(lastDay, "2019-01-01");
+        expect(lastDay).toHaveAccessibleDescription(create.lastDayBeforeFirst);
+        await user.clear(lastDay);
+        await user.clear(firstDay);
+        await user.click(submit);
+
+        expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+          create.exists,
+        );
+      },
+    );
+
+    it.each(languages)(
+      "given the app in $lng and no rule, then the explanation and its button are translated",
+      async ({ lng, title, create, empty }) => {
+        fakeMetrics();
+        fakeBlockRules([]);
+        await openTranslatedPage(lng, title);
+
+        const region = await screen.findByRole("region", { name: empty.title });
+        expect(region).toHaveTextContent(empty.description);
+        expect(
+          within(region).getByRole("button", { name: create.action }),
+        ).toBeInTheDocument();
+      },
+    );
   });
 });
