@@ -1,6 +1,10 @@
 import { http, HttpResponse } from "msw";
 
-import type { Source, UpdateSourceInputBody } from "@/api/generated";
+import type {
+  MergeSourcesInputBody,
+  Source,
+  UpdateSourceInputBody,
+} from "@/api/generated";
 import { problemResponse } from "@/test/problem";
 import { server } from "@/test/server";
 
@@ -93,11 +97,76 @@ export const autoExport: Source = {
 /** The sources of the user, sorted by id, as the server lists them. */
 export const allSources = [myWatch, alexPhone, healthApp, scale, autoExport];
 
-/** Fakes GET /api/v1/sources with `sources`, in the order given. */
-export function fakeSources(sources: Source[] = allSources) {
+/**
+ * The watch of `myWatch` under the name it had before its user renamed the
+ * device, which is the same watch.
+ */
+export const oldWatch: Source = {
+  id: 7,
+  displayName: "Alex's old watch",
+  name: "Alex's old watch",
+  deviceModel: "Watch",
+  kind: "watch",
+  kindSetByUser: false,
+  firstSeenAt: "2022-09-20T08:00:00Z",
+  lastSeenAt: "2024-03-01T21:00:00Z",
+  sampleCount: 2_104_211,
+  mergedInto: null,
+};
+
+/** The sources that GET /api/v1/sources lists, which a test can change. */
+export interface ListedSources {
+  /** The sources that the next request gets. */
+  current: () => Source[];
+  /** Answers the next requests with `sources`. */
+  replace: (sources: Source[]) => void;
+}
+
+/**
+ * Fakes GET /api/v1/sources with `sources`, in the order given, until a test
+ * replaces them.
+ */
+export function fakeSources(sources: Source[] = allSources): ListedSources {
+  let listed = sources;
+  server.use(http.get(sourcesPath, () => HttpResponse.json({ items: listed })));
+  return {
+    current: () => listed,
+    replace: (next) => {
+      listed = next;
+    },
+  };
+}
+
+/**
+ * Fakes POST /api/v1/sources/merge: it answers 202 without body, and the
+ * sources of `listed` that the merge names then show it in progress into its
+ * target. Returns the merges it receives.
+ */
+export function fakeSourceMerges(listed: ListedSources) {
+  const merges: MergeSourcesInputBody[] = [];
+
   server.use(
-    http.get(sourcesPath, () => HttpResponse.json({ items: sources })),
+    http.post<never, MergeSourcesInputBody>(
+      `${sourcesPath}/merge`,
+      async ({ request }) => {
+        const body = await request.json();
+        merges.push(body);
+        const merged = new Set(body.sourceIds);
+        listed.replace(
+          listed
+            .current()
+            .map((source) =>
+              merged.has(source.id)
+                ? { ...source, mergedInto: body.targetId }
+                : source,
+            ),
+        );
+        return new HttpResponse(null, { status: 202 });
+      },
+    ),
   );
+
+  return { merges };
 }
 
 /** A change of a source that the app sent. */

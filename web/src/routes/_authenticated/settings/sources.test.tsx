@@ -11,10 +11,12 @@ import { fakeAuth, member, server } from "@/test/server";
 import {
   allSources,
   autoExport,
+  fakeSourceMerges,
   fakeSources,
   fakeSourceUpdates,
   healthApp,
   myWatch,
+  oldWatch,
   scale,
   sourcesPath,
 } from "@/test/sources";
@@ -65,11 +67,12 @@ function texts(element: HTMLElement) {
 
 /**
  * The texts of the cells of `row`, in the order of the columns, without the
- * cell of its actions.
+ * cell that selects its source and the cell of its actions menu.
  */
 function cellTexts(row: HTMLElement) {
   return within(row)
     .getAllByRole("cell")
+    .slice(1)
     .filter((cell) => within(cell).queryByRole("button") === null)
     .map(texts);
 }
@@ -133,6 +136,49 @@ async function openKindChange(user: UserEvent, displayName: string) {
   };
 }
 
+/** Checks the box that selects the source shown as `displayName`. */
+async function selectSource(user: UserEvent, displayName: string) {
+  const row = await findSourceRow(displayName);
+  await user.click(
+    within(row).getByRole("checkbox", { name: `Select ${displayName}` }),
+  );
+}
+
+/** The button that merges the selected sources. */
+function mergeButton() {
+  return screen.getByRole("button", { name: "Merge sources" });
+}
+
+/**
+ * Selects the sources shown as `displayNames`, in that order, then opens
+ * their merge.
+ */
+async function openMerge(user: UserEvent, displayNames: string[]) {
+  for (const displayName of displayNames) {
+    await selectSource(user, displayName);
+  }
+  await user.click(mergeButton());
+  const dialog = await screen.findByRole("dialog", { name: "Merge sources" });
+  return {
+    dialog,
+    targets: within(dialog).getByRole("radiogroup", {
+      name: "Source that keeps the data",
+    }),
+    submit: within(dialog).getByRole("button", { name: "Merge" }),
+  };
+}
+
+/** The live region of the page whose text is `text`, once it shows. */
+async function findStatus(text: string) {
+  return waitFor(() => {
+    const status = screen
+      .getAllByRole("status")
+      .find((region) => region.textContent === text);
+    expect(status).toBeDefined();
+    return status;
+  });
+}
+
 /** Moves the focus with Tab until it reaches `target`. */
 async function tabTo(user: UserEvent, target: HTMLElement) {
   for (let i = 0; i < 30 && document.activeElement !== target; i++) {
@@ -169,6 +215,7 @@ describe("sources page", () => {
           .getAllByRole("columnheader")
           .map((header) => header.textContent),
       ).toEqual([
+        "Selection",
         "Source",
         "Kind",
         "Samples",
@@ -498,6 +545,172 @@ describe("sources page", () => {
     });
   });
 
+  describe("merging", () => {
+    it("given the sources page, when the user selects two sources and chooses to merge them, then a dialog asks the target among them, names the target and the source merged into it, and on confirmation sends POST /api/v1/sources/merge", async () => {
+      const user = userEvent.setup();
+      const listed = fakeSources([...allSources, oldWatch]);
+      const { merges } = fakeSourceMerges(listed);
+      await openSourcesPage();
+
+      expect(mergeButton()).toHaveAccessibleDescription(
+        "Select two sources or more that are the same device, such as a watch under an old and a new name, to merge them.",
+      );
+      expect(mergeButton()).toBeDisabled();
+      await selectSource(user, "My watch");
+      expect(mergeButton()).toBeDisabled();
+      const { dialog, targets, submit } = await openMerge(user, [
+        "Alex's old watch",
+      ]);
+
+      expect(dialog).toHaveAccessibleDescription(
+        "Choose the source that keeps the data. Verve moves the data of the other sources into it in the background, and their future data lands in it too.",
+      );
+      const radios = within(targets).getAllByRole("radio");
+      expect(radios).toHaveLength(2);
+      expect(radios[0]).toHaveAccessibleName(
+        "Alex's old watch Watch, 2,104,211 samples",
+      );
+      expect(radios[1]).toHaveAccessibleName(
+        "My watch Watch, 4,812,345 samples",
+      );
+      expect(radios[0]).not.toBeChecked();
+      expect(radios[1]).not.toBeChecked();
+      expect(submit).toBeDisabled();
+
+      await user.click(
+        within(targets).getByRole("radio", { name: /^My watch/ }),
+      );
+      expect(dialog).toHaveTextContent(
+        "Alex's old watch will be merged into My watch, which keeps its name and kind.",
+      );
+      await user.click(submit);
+
+      await dialogsClosed();
+      expect(merges).toEqual([
+        { targetId: myWatch.id, sourceIds: [oldWatch.id] },
+      ]);
+      await findStatus(
+        "The merge runs in the background. The merged sources show Merge in progress until it ends.",
+      );
+      expect(
+        within(await findSourceRow("My watch")).getByRole("checkbox", {
+          name: "Select My watch",
+        }),
+      ).not.toBeChecked();
+      expect(mergeButton()).toBeDisabled();
+    });
+
+    it("given three sources selected, when the user picks the target, then the dialog names the target and the two sources merged into it, and the merge sends them in the order of the table", async () => {
+      const user = userEvent.setup();
+      const listed = fakeSources([...allSources, oldWatch]);
+      const { merges } = fakeSourceMerges(listed);
+      await openSourcesPage();
+
+      const { dialog, targets, submit } = await openMerge(user, [
+        "Withings",
+        "My watch",
+        "Alex's old watch",
+      ]);
+      expect(within(targets).getAllByRole("radio")).toHaveLength(3);
+      await user.click(
+        within(targets).getByRole("radio", { name: /^Withings/ }),
+      );
+      expect(dialog).toHaveTextContent(
+        "Alex's old watch and My watch will be merged into Withings, which keeps its name and kind.",
+      );
+      await user.click(
+        within(targets).getByRole("radio", { name: /^My watch/ }),
+      );
+      expect(dialog).toHaveTextContent(
+        "Alex's old watch and Withings will be merged into My watch, which keeps its name and kind.",
+      );
+      await user.click(submit);
+
+      await dialogsClosed();
+      expect(merges).toEqual([
+        { targetId: myWatch.id, sourceIds: [oldWatch.id, scale.id] },
+      ]);
+    });
+
+    it("given the merge dialog, when the user cancels, then nothing is sent and the sources stay selected", async () => {
+      const user = userEvent.setup();
+      const listed = fakeSources([...allSources, oldWatch]);
+      const { merges } = fakeSourceMerges(listed);
+      await openSourcesPage();
+
+      const { dialog, targets } = await openMerge(user, [
+        "My watch",
+        "Alex's old watch",
+      ]);
+      await user.click(
+        within(targets).getByRole("radio", { name: /^My watch/ }),
+      );
+      await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+      await dialogsClosed();
+      expect(merges).toEqual([]);
+      expect(
+        within(await findSourceRow("Alex's old watch")).getByRole("checkbox", {
+          name: "Select Alex's old watch",
+        }),
+      ).toBeChecked();
+      expect(mergeButton()).toBeEnabled();
+    });
+
+    it.each([
+      {
+        status: 422,
+        code: "target_among_merged",
+        message:
+          "The source that keeps the data cannot be one of the sources merged into it. Reload the page and try again.",
+      },
+      {
+        status: 409,
+        code: "merge_in_progress",
+        message:
+          "A merge of sources is in progress. Wait until it ends, then try again.",
+      },
+      {
+        status: 422,
+        code: "validation_failed",
+        message:
+          "Verve could not accept this request. Reload the page and try again.",
+      },
+      {
+        status: 404,
+        code: "not_found",
+        message: "This item no longer exists. Reload the page.",
+      },
+    ])(
+      "given the merge answers $status $code, then the dialog stays open with the translated message",
+      async ({ status, code, message }) => {
+        const user = userEvent.setup();
+        fakeSources([...allSources, oldWatch]);
+        server.use(
+          http.post(`${sourcesPath}/merge`, () =>
+            problemResponse({ title: "Error", status, code }),
+          ),
+        );
+        await openSourcesPage();
+
+        const { dialog, targets, submit } = await openMerge(user, [
+          "My watch",
+          "Alex's old watch",
+        ]);
+        await user.click(
+          within(targets).getByRole("radio", { name: /^My watch/ }),
+        );
+        await user.click(submit);
+
+        expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+          message,
+        );
+        expect(dialog).toBeInTheDocument();
+        expect(submit).toBeEnabled();
+      },
+    );
+  });
+
   describe("errors", () => {
     /** How the user sends each change, from the dialog that it opens. */
     const flows = {
@@ -724,6 +937,7 @@ describe("sources page", () => {
         description:
           "Each app and device that recorded your data is a source. Its kind places it in the default source priorities.",
         columns: [
+          "Selection",
           "Source",
           "Kind",
           "Samples",
@@ -813,6 +1027,7 @@ describe("sources page", () => {
         description:
           "Chaque application et chaque appareil qui a enregistré vos données est une source. Son type la place dans les priorités de sources par défaut.",
         columns: [
+          "Sélection",
           "Source",
           "Type",
           "Échantillons",
