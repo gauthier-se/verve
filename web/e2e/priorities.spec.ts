@@ -1,23 +1,8 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Locator } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
-
-/** The body mass, which the user has data of. */
-const bodyMass = {
-  key: "body_mass",
-  identifier: "HKQuantityTypeIdentifierBodyMass",
-  curated: true,
-  aggregation: "discrete",
-  group: "body",
-  kind: "quantity",
-  unit: "kg",
-  values: [],
-  availability: {
-    count: 730,
-    firstAt: "2025-01-15T08:00:00Z",
-    lastAt: "2026-11-09T07:00:00Z",
-  },
-};
+import { fakeBodyMassPriorities } from "./metrics";
+import { fakeAdminSession } from "./session";
 
 /** The priorities of the body mass: a scale, an app and manual entries. */
 const priorities = {
@@ -29,32 +14,6 @@ const priorities = {
   ignored: [],
   combine: false,
 };
-
-/**
- * Fakes a session of an admin, without import or configuration warning, and
- * the priorities of the body mass: the server would answer 401 to a session
- * it did not open.
- */
-async function fakeSession(page: Page) {
-  await page.route(
-    (url) => url.pathname === "/api/v1/imports",
-    (route) => route.fulfill({ json: { items: [] } }),
-  );
-  await page.route("/api/v1/admin/status", (route) =>
-    route.fulfill({ json: { warnings: [] } }),
-  );
-  await page.route("/api/v1/auth/me", (route) =>
-    route.fulfill({
-      json: { id: 1, username: "admin", role: "admin", timezone: "UTC" },
-    }),
-  );
-  await page.route("/api/v1/metrics", (route) =>
-    route.fulfill({ json: { items: [bodyMass] } }),
-  );
-  await page.route("/api/v1/metrics/body_mass/sources", (route) =>
-    route.fulfill({ json: priorities }),
-  );
-}
 
 /** The center of `target`, which must be visible. */
 async function center(target: Locator) {
@@ -68,7 +27,8 @@ async function center(target: Locator) {
 test("given the editor of a type, when the user drags a source by its handle above the first one with the mouse, then the order changes on the page", async ({
   page,
 }) => {
-  await fakeSession(page);
+  await fakeAdminSession(page);
+  await fakeBodyMassPriorities(page, priorities);
 
   await page.goto("/settings/priorities/body_mass");
   const list = page.getByRole("list", { name: "Sources in order" });

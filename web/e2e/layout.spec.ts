@@ -4,6 +4,13 @@
 import type { Locator, Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
+import { fakeBodyMassPriorities } from "./metrics";
+import {
+  currentSession,
+  fakeAdminSession,
+  fakeAdminStatus,
+  fakeImports,
+} from "./session";
 
 // The narrowest screen that every page supports.
 test.use({ viewport: { width: 360, height: 740 } });
@@ -43,29 +50,6 @@ const runningImport = {
     },
   },
 };
-
-/**
- * Answers the imports of the faked session, which the import banner of every
- * protected page lists: the server would answer 401 to a session it did not
- * open.
- */
-async function fakeImports(page: Page, items: unknown[] = []) {
-  await page.route(
-    (url) => url.pathname === "/api/v1/imports",
-    (route) => route.fulfill({ json: { items } }),
-  );
-}
-
-/**
- * Answers the status of the instance with the configuration warnings of
- * `codes`, which the navigation of an admin reads on every protected page:
- * the server would answer 401 to a session it did not open.
- */
-async function fakeAdminStatus(page: Page, ...codes: string[]) {
-  await page.route("/api/v1/admin/status", (route) =>
-    route.fulfill({ json: { warnings: codes.map((code) => ({ code })) } }),
-  );
-}
 
 /** The bounding box of `target`, which must be visible. */
 async function visibleBounds(target: Locator) {
@@ -264,40 +248,6 @@ const settingsPages = [
   "Block rules",
   "Health Auto Export",
 ];
-
-/** The session of the faked admin, which the sessions page lists. */
-const currentSession = {
-  id: "q4Xk2mVt9LwZ8rNb",
-  browser: "Firefox",
-  device: "Mac",
-  clientIp: "192.0.2.20",
-  method: "password",
-  lastSeenAt: "2026-11-11T11:58:00Z",
-  current: true,
-};
-
-/**
- * Fakes the session of an admin with a timezone, its imports, the list of its
- * sessions, with the current one only, and a configuration warning, which the
- * admin pages show at their top.
- */
-async function fakeAdminSession(page: Page) {
-  await fakeImports(page);
-  await fakeAdminStatus(page, "public_url_missing");
-  await page.route("/api/v1/account/sessions", (route) =>
-    route.fulfill({ json: { items: [currentSession] } }),
-  );
-  await page.route("/api/v1/auth/me", (route) =>
-    route.fulfill({
-      json: {
-        id: 1,
-        username: "admin",
-        role: "admin",
-        timezone: "Europe/Paris",
-      },
-    }),
-  );
-}
 
 test("given a phone screen, when a settings page loads, then its navigation is a menu at the top of the page that opens with the keyboard and lists the settings pages, and the page fits without horizontal scroll", async ({
   page,
@@ -873,38 +823,16 @@ test("given a phone screen and the priorities of a type, when its editor loads, 
   page,
 }) => {
   await fakeAdminSession(page);
-  const bodyMass = {
-    key: "body_mass",
-    identifier: "HKQuantityTypeIdentifierBodyMass",
-    curated: true,
-    aggregation: "discrete",
-    group: "body",
-    kind: "quantity",
-    unit: "kg",
-    values: [],
-    availability: {
-      count: 730,
-      firstAt: "2025-01-15T08:00:00Z",
-      lastAt: "2026-11-09T07:00:00Z",
-    },
-  };
-  await page.route("/api/v1/metrics", (route) =>
-    route.fulfill({ json: { items: [bodyMass] } }),
-  );
   // A long name checks that a source cannot push the page wider.
   const name = "a-scale-with-a-display-name-longer-than-a-phone-screen";
-  await page.route("/api/v1/metrics/body_mass/sources", (route) =>
-    route.fulfill({
-      json: {
-        order: [
-          { id: 4, displayName: name, kind: "scale" },
-          { id: 3, displayName: "Health", kind: "manual" },
-        ],
-        ignored: [{ id: 2, displayName: "Alex's iPhone", kind: "phone" }],
-        combine: false,
-      },
-    }),
-  );
+  await fakeBodyMassPriorities(page, {
+    order: [
+      { id: 4, displayName: name, kind: "scale" },
+      { id: 3, displayName: "Health", kind: "manual" },
+    ],
+    ignored: [{ id: 2, displayName: "Alex's iPhone", kind: "phone" }],
+    combine: false,
+  });
 
   await page.goto("/settings/priorities/body_mass");
   const order = page.getByRole("list", { name: "Sources in order" });
