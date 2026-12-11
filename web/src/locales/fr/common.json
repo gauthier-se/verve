@@ -400,6 +400,9 @@
   },
   "nav": {
     "admin": "Administration",
+    "adminWarnings_one": "{{count}} avertissement de configuration",
+    "adminWarnings_many": "{{count}} avertissements de configuration",
+    "adminWarnings_other": "{{count}} avertissements de configuration",
     "home": "Accueil",
     "imports": "Importations",
     "main": "Principale"

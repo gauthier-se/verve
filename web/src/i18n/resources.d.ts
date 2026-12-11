@@ -482,6 +482,8 @@ export default interface Resources {
     },
     "nav": {
       "admin": "Administration",
+      "adminWarnings_one": "{{count}} configuration warning",
+      "adminWarnings_other": "{{count}} configuration warnings",
       "home": "Home",
       "imports": "Imports",
       "main": "Main"

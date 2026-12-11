@@ -17,19 +17,17 @@ export function answerWarnings(...codes: string[]) {
 }
 
 /**
- * Counts the requests to GET /api/v1/admin/status until the end of the test.
- * The handlers answer them as before.
+ * Records the path of every request that starts until the end of the test,
+ * in order. The handlers answer them as before.
  */
-export function countStatusRequests() {
-  const requests = { count: 0 };
+export function recordRequests() {
+  const paths: string[] = [];
   const onRequest = ({ request }: { request: Request }) => {
-    if (new URL(request.url).pathname === adminStatusPath) {
-      requests.count++;
-    }
+    paths.push(new URL(request.url).pathname);
   };
   server.events.on("request:start", onRequest);
   onTestFinished(() => {
     server.events.removeListener("request:start", onRequest);
   });
-  return requests;
+  return paths;
 }

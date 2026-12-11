@@ -1,10 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { TriangleAlertIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { CurrentUser } from "@/api/generated";
 import { metaQueryOptions } from "@/api/meta";
+import { useConfigWarnings } from "@/components/admin/config-warnings";
 import { UserMenu } from "@/components/layout/user-menu";
 import { cn } from "@/lib/utils";
 
@@ -23,7 +25,8 @@ interface AppLayoutProps {
  * The frame of every page: a header with the product name, the page, and a
  * footer with the version of the server once it is known. With the user of a
  * session, the header also shows the navigation, with the admin section for
- * an admin, and the user menu.
+ * an admin, whose link carries a mark while the configuration has warnings,
+ * and the user menu.
  */
 export function AppLayout({ user, children }: AppLayoutProps) {
   const { data: meta } = useQuery(metaQueryOptions());
@@ -79,6 +82,8 @@ function Navigation({
   className: string;
 }) {
   const { t } = useTranslation();
+  const isAdmin = user.role === "admin";
+  const warnings = useConfigWarnings(isAdmin);
 
   return (
     <div className={cn("flex flex-wrap items-center gap-x-1", className)}>
@@ -100,12 +105,25 @@ function Navigation({
           </li>
         </ul>
       </nav>
-      {user.role === "admin" && (
+      {isAdmin && (
         <nav aria-label={t("nav.admin")} className="border-l pl-1">
           <ul className="flex flex-wrap">
             <li>
-              <Link to="/admin" className={navLinkClassName}>
+              <Link to="/admin" className={cn(navLinkClassName, "gap-1.5")}>
                 {t("nav.admin")}
+                {/* A space separates the name from the mark in the name of the link. */}
+                {warnings.length > 0 && (
+                  <>
+                    {" "}
+                    <TriangleAlertIcon
+                      role="img"
+                      aria-label={t("nav.adminWarnings", {
+                        count: warnings.length,
+                      })}
+                      className="size-4 text-destructive"
+                    />
+                  </>
+                )}
               </Link>
             </li>
           </ul>
