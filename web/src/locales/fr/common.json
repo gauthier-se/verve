@@ -190,6 +190,10 @@
       "type": "Type de données"
     },
     "more": "Afficher plus",
+    "name": {
+      "record": "{{name}} du {{start}}",
+      "sourceAndType": "{{type}} provenant de {{source}}"
+    },
     "origins": {
       "deletion": "Issue d'une suppression",
       "manual": "Manuelle"
@@ -201,7 +205,12 @@
       "until": "Jusqu'au {{to}}"
     },
     "remove": {
-      "action": "Retirer"
+      "action": "Retirer",
+      "cancel": "Annuler",
+      "confirm": "Retirer la règle",
+      "description": "Dès la prochaine importation, Verve enregistre de nouveau ces données. Retirer la règle ne fait revenir aucune donnée : les données reviennent seulement avec une importation qui les contient, comme une nouvelle importation d'un export d'Apple Santé (XML), car Health Auto Export ne renvoie que les données récentes.",
+      "label": "Retirer la règle sur {{name}}",
+      "title": "Retirer la règle sur {{name}} ?"
     },
     "target": {
       "fromSource": "Provenant de {{source}}",

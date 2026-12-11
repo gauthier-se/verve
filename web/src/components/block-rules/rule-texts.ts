@@ -135,6 +135,40 @@ export function ruleTarget(
   return { title: rule.source?.displayName ?? "", details: [] };
 }
 
+/**
+ * What `rule` matches, in one line: a source by its display name, a type by
+ * its name, a type from a source, or a record by its type or activity and
+ * its start in `timeZone`.
+ */
+export function ruleName(
+  t: TFunction,
+  i18n: i18n,
+  rule: BlockRule,
+  metrics: MetricsByKey,
+  timeZone: string | null,
+): string {
+  const { record, source, type } = rule;
+  if (record !== undefined) {
+    return t("blockRules.name.record", {
+      name:
+        record.kind === "workout"
+          ? activityName(record.activity ?? "", i18n)
+          : typeName(record.type ?? "", metrics, i18n),
+      start: formatDayAndTime(record.start, i18n.language, timeZone),
+    });
+  }
+  if (type !== undefined && source !== undefined) {
+    return t("blockRules.name.sourceAndType", {
+      type: typeName(type, metrics, i18n),
+      source: source.displayName,
+    });
+  }
+  if (type !== undefined) {
+    return typeName(type, metrics, i18n);
+  }
+  return source?.displayName ?? "";
+}
+
 /** The kind of `record` with its type or its activity. */
 function recordTitle(
   t: TFunction,

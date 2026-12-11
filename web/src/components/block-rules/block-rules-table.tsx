@@ -1,3 +1,4 @@
+import type { RefObject } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { BlockRule } from "@/api/generated";
@@ -6,9 +7,10 @@ import {
   type MetricsByKey,
   originLabel,
   periodText,
+  ruleName,
   ruleTarget,
 } from "@/components/block-rules/rule-texts";
-import { Button } from "@/components/ui/button";
+import { RemoveBlockRule } from "@/components/block-rules/remove-block-rule";
 import {
   Table,
   TableBody,
@@ -26,19 +28,22 @@ interface BlockRulesTableProps {
   metrics: MetricsByKey;
   /** The timezone of the user, in which the dates are shown. */
   timeZone: string | null;
+  /** Takes the focus once a rule is removed, which leaves the table. */
+  focusAfterRemoval: RefObject<HTMLElement | null>;
   "aria-labelledby": string;
 }
 
 /**
  * The block rules of the user, in the order given: the level of each, what
- * it matches, its time range, its origin, the number of records it blocked
- * and its creation date. The table scrolls on its own when it is wider than
+ * it matches, its time range, its origin, the number of records it blocked,
+ * its creation date and its remove action. The table scrolls on its own when it is wider than
  * the page.
  */
 export function BlockRulesTable({
   rules,
   metrics,
   timeZone,
+  focusAfterRemoval,
   "aria-labelledby": labelledBy,
 }: BlockRulesTableProps) {
   const { t, i18n } = useTranslation();
@@ -96,9 +101,11 @@ export function BlockRulesTable({
                 })}
               </TableCell>
               <TableCell className="align-top">
-                <Button variant="outline" size="lg" className="min-h-11">
-                  {t("blockRules.remove.action")}
-                </Button>
+                <RemoveBlockRule
+                  id={rule.id}
+                  name={ruleName(t, i18n, rule, metrics, timeZone)}
+                  focusAfterRemoval={focusAfterRemoval}
+                />
               </TableCell>
             </TableRow>
           );

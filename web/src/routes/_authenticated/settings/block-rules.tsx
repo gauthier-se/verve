@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { useId, useMemo } from "react";
+import { useId, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import { errorMessage } from "@/api/errors";
@@ -25,6 +25,8 @@ function BlockRules() {
   const { t, i18n } = useTranslation();
   const { user } = Route.useRouteContext();
   const headingId = useId();
+  // Takes the focus from the remove action of a rule once it is removed.
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const rules = useInfiniteQuery({
     ...listBlockRulesInfiniteOptions(),
     // The first page, without a cursor.
@@ -42,7 +44,12 @@ function BlockRules() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
-        <h1 id={headingId} className="font-heading text-2xl font-semibold">
+        <h1
+          ref={headingRef}
+          id={headingId}
+          tabIndex={-1}
+          className="font-heading text-2xl font-semibold outline-none"
+        >
           {t("blockRules.title")}
         </h1>
         <p className="text-muted-foreground">{t("blockRules.description")}</p>
@@ -61,6 +68,7 @@ function BlockRules() {
             rules={items}
             metrics={metrics}
             timeZone={user.timezone}
+            focusAfterRemoval={headingRef}
             aria-labelledby={headingId}
           />
         ))}

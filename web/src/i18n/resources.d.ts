@@ -277,6 +277,10 @@ export default interface Resources {
         "type": "Type of data"
       },
       "more": "Show more",
+      "name": {
+        "record": "{{name}} on {{start}}",
+        "sourceAndType": "{{type}} from {{source}}"
+      },
       "origins": {
         "deletion": "From a deletion",
         "manual": "Manual"
@@ -288,7 +292,12 @@ export default interface Resources {
         "until": "Until {{to}}"
       },
       "remove": {
-        "action": "Remove"
+        "action": "Remove",
+        "cancel": "Cancel",
+        "confirm": "Remove rule",
+        "description": "From the next import, Verve stores this data again. Removing the rule brings no data back: the data returns only with an import that holds it, such as a new import of an Apple Health export (XML), since Health Auto Export only resends recent data.",
+        "label": "Remove the rule on {{name}}",
+        "title": "Remove the rule on {{name}}?"
       },
       "target": {
         "fromSource": "From {{source}}",
