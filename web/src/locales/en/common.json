@@ -165,6 +165,50 @@
     "title": "Backups"
   },
   "blockRules": {
+    "columns": {
+      "actions": "Actions",
+      "blocked": "Blocked",
+      "created": "Created",
+      "level": "Level",
+      "origin": "Origin",
+      "period": "Period",
+      "target": "Target"
+    },
+    "create": {
+      "action": "Create a rule"
+    },
+    "description": "Every import drops the data that these rules match. Removing a rule brings no data back.",
+    "empty": {
+      "description": "A block rule keeps data out of Verve: every import drops the data of a source, of a type of data, or of a type from one source, over all time or a period. Deleting data can also create one.",
+      "title": "No block rules yet"
+    },
+    "levels": {
+      "record": "Record",
+      "source": "Source",
+      "sourceAndType": "Source and type",
+      "type": "Type of data"
+    },
+    "more": "Show more",
+    "origins": {
+      "deletion": "From a deletion",
+      "manual": "Manual"
+    },
+    "period": {
+      "allTime": "All time",
+      "between": "{{from}} to {{to}}",
+      "since": "Since {{from}}",
+      "until": "Until {{to}}"
+    },
+    "remove": {
+      "action": "Remove"
+    },
+    "target": {
+      "fromSource": "From {{source}}",
+      "sample": "Sample: {{type}}",
+      "times": "{{start}} to {{end}}",
+      "value": "{{value}} {{unit}}",
+      "workout": "Workout: {{activity}}"
+    },
     "title": "Block rules"
   },
   "configWarnings": {

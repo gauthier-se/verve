@@ -166,6 +166,50 @@
     "title": "Sauvegardes"
   },
   "blockRules": {
+    "columns": {
+      "actions": "Actions",
+      "blocked": "Bloquées",
+      "created": "Créée le",
+      "level": "Niveau",
+      "origin": "Origine",
+      "period": "Période",
+      "target": "Cible"
+    },
+    "create": {
+      "action": "Créer une règle"
+    },
+    "description": "Chaque importation écarte les données que ces règles visent. Retirer une règle ne fait revenir aucune donnée.",
+    "empty": {
+      "description": "Une règle de blocage tient des données à l'écart de Verve : chaque importation écarte les données d'une source, d'un type de données ou d'un type provenant d'une source, sur toute la période ou sur une partie. Une suppression de données peut aussi en créer une.",
+      "title": "Aucune règle de blocage pour l'instant"
+    },
+    "levels": {
+      "record": "Enregistrement",
+      "source": "Source",
+      "sourceAndType": "Source et type",
+      "type": "Type de données"
+    },
+    "more": "Afficher plus",
+    "origins": {
+      "deletion": "Issue d'une suppression",
+      "manual": "Manuelle"
+    },
+    "period": {
+      "allTime": "Toute la période",
+      "between": "Du {{from}} au {{to}}",
+      "since": "Depuis le {{from}}",
+      "until": "Jusqu'au {{to}}"
+    },
+    "remove": {
+      "action": "Retirer"
+    },
+    "target": {
+      "fromSource": "Provenant de {{source}}",
+      "sample": "Échantillon : {{type}}",
+      "times": "Du {{start}} au {{end}}",
+      "value": "{{value}} {{unit}}",
+      "workout": "Entraînement : {{activity}}"
+    },
     "title": "Règles de blocage"
   },
   "configWarnings": {
