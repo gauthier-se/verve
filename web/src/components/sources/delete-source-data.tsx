@@ -28,8 +28,11 @@ interface DeleteSourceDataProps {
   source: Source;
   /** The timezone of the user, in which the years of the period are. */
   timeZone: string | null;
-  /** Closes the dialog, once the deletion is queued. */
-  onDone: () => void;
+  /**
+   * Closes the dialog, once the deletion is queued: `removesData` tells
+   * whether it removes records, or only blocks the source.
+   */
+  onDone: (removesData: boolean) => void;
 }
 
 /**
@@ -63,17 +66,17 @@ export function DeleteSourceData({
     // Each opening counts the data again.
     gcTime: 0,
   });
+  const hasRecords =
+    preview.data !== undefined &&
+    preview.data.samples + preview.data.workouts > 0;
   const deletion = useMutation({
     ...deleteDataMutation(),
     onSuccess: async () => {
-      onDone();
+      onDone(hasRecords);
       await queryClient.invalidateQueries({ queryKey: listSourcesQueryKey() });
     },
   });
 
-  const hasRecords =
-    preview.data !== undefined &&
-    preview.data.samples + preview.data.workouts > 0;
   const canDelete =
     preview.isSuccess && (hasRecords || block) && !deletion.isPending;
 

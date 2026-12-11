@@ -22,8 +22,11 @@ interface SourceActionsProps {
   source: Source;
   /** The timezone of the user, in which the dialogs show dates. */
   timeZone: string | null;
-  /** Called once the API queued the deletion of the data of the source. */
-  onDeleted: () => void;
+  /**
+   * Called once the API queued the deletion of the data of the source:
+   * `removesData` tells whether it removes records, or only blocks it.
+   */
+  onDeleted: (source: Source, removesData: boolean) => void;
 }
 
 /**
@@ -116,9 +119,9 @@ export function SourceActions({
         <DeleteSourceData
           source={source}
           timeZone={timeZone}
-          onDone={() => {
+          onDone={(removesData) => {
             close();
-            onDeleted();
+            onDeleted(source, removesData);
           }}
         />,
       )}

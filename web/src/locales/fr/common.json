@@ -540,6 +540,7 @@
       "action": "Supprimer les données",
       "block": "Bloquer pour les prochaines importations",
       "blockDescription": "Verve écarte les données de cette source de toutes les prochaines importations, y compris ses nouvelles données. Vous pouvez retirer la règle depuis la page des règles de blocage.",
+      "blocked": "Verve bloque les données de {{name}} pour les prochaines importations.",
       "counting": "Décompte des données de {{name}}…",
       "irreversible": "Verve supprime les données en arrière-plan. Une suppression est irréversible.",
       "noData": "{{name}} n'a aucune donnée.",

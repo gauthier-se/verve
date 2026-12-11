@@ -23,7 +23,11 @@ export const Route = createFileRoute("/_authenticated/settings/sources")({
 const mergePollMs = 5_000;
 
 /** A change that runs in the background once the API accepted it. */
-type Notice = "merge" | "deletion";
+type Notice =
+  | { type: "merge" }
+  | { type: "deletion" }
+  /** A deletion that removes no record, and only blocks a source. */
+  | { type: "block"; name: string };
 
 /**
  * The sources of the data of the user: a table of them, where two or more
@@ -75,8 +79,12 @@ function Sources() {
     });
   }, []);
 
-  const showDeletion = useCallback(() => {
-    setNotice("deletion");
+  const showDeletion = useCallback((source: Source, removesData: boolean) => {
+    setNotice(
+      removesData
+        ? { type: "deletion" }
+        : { type: "block", name: source.displayName },
+    );
   }, []);
 
   return (
@@ -93,8 +101,10 @@ function Sources() {
         <p className="text-muted-foreground">{t("sources.description")}</p>
       </div>
       <p role="status" className="empty:hidden">
-        {notice === "merge" && t("sources.merge.started")}
-        {notice === "deletion" && t("sources.delete.started")}
+        {notice?.type === "merge" && t("sources.merge.started")}
+        {notice?.type === "deletion" && t("sources.delete.started")}
+        {notice?.type === "block" &&
+          t("sources.delete.blocked", { name: notice.name })}
       </p>
       {sources.isError && (
         <p role="alert" className="text-sm text-destructive">
@@ -151,7 +161,7 @@ function Sources() {
               merged.current = true;
               setMergeOpen(false);
               setSelectedIds(new Set());
-              setNotice("merge");
+              setNotice({ type: "merge" });
             }}
           />
         </DialogContent>

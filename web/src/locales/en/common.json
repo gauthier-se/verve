@@ -530,6 +530,7 @@
       "action": "Delete data",
       "block": "Block from future imports",
       "blockDescription": "Verve keeps the data of this source out of every future import, its new data included. You can remove the rule on the block rules page.",
+      "blocked": "Verve blocks the data of {{name}} from future imports.",
       "counting": "Counting the data of {{name}}…",
       "irreversible": "Verve removes the data in the background. A deletion cannot be undone.",
       "noData": "{{name}} has no data.",

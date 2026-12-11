@@ -37,8 +37,11 @@ interface SourcesTableProps {
   selected: ReadonlySet<number>;
   /** Selects or unselects the source of `id`. */
   onSelect: (id: number, selected: boolean) => void;
-  /** Called once the API queued the deletion of the data of a source. */
-  onDeleted: () => void;
+  /**
+   * Called once the API queued the deletion of the data of `source`:
+   * `removesData` tells whether it removes records, or only blocks it.
+   */
+  onDeleted: (source: Source, removesData: boolean) => void;
   "aria-labelledby": string;
 }
 
