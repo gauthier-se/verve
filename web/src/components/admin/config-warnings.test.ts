@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { describeConfigWarning } from "@/components/admin/config-warnings";
+import {
+  describeConfigWarning,
+  warningCodes,
+} from "@/components/admin/config-warnings";
 import { initI18n } from "@/i18n";
 
 /** The codes of the configuration warnings that internal/config gives. */
@@ -13,6 +16,10 @@ async function fixedT(lng: "en" | "fr") {
 }
 
 describe("configuration warnings", () => {
+  it("given the codes that internal/config gives, then the web app knows each of them, and no other", () => {
+    expect([...warningCodes].sort()).toEqual(serverCodes);
+  });
+
   it.each(["en", "fr"] as const)(
     "given every code that internal/config gives, then $0 translates it with its own texts",
     async (lng) => {

@@ -21,7 +21,7 @@ export function useConfigWarnings(enabled = true): ConfigWarning[] {
  * The codes of the configuration warnings that the web app knows. A newer
  * server can send others.
  */
-const warningCodes = ["public_url_missing"] as const;
+export const warningCodes = ["public_url_missing"] as const;
 
 type WarningCode = (typeof warningCodes)[number];
 
