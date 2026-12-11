@@ -9,7 +9,7 @@ import {
   mergeSourcesMutation,
 } from "@/api/generated/@tanstack/react-query.gen";
 import { Choice } from "@/components/form/choice";
-import { kindLabel } from "@/components/sources/labels";
+import { kindLabel, samplesText } from "@/components/sources/labels";
 import { Button } from "@/components/ui/button";
 import {
   DialogClose,
@@ -18,7 +18,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { formatList, formatNumber } from "@/i18n/format";
+import { formatList } from "@/i18n/format";
 
 interface MergeSourcesProps {
   /** The sources to merge, two or more, in the order of the table. */
@@ -88,10 +88,7 @@ export function MergeSources({ sources, onDone }: MergeSourcesProps) {
             label={source.displayName}
             description={t("sources.merge.details", {
               kind: kindLabel(t, source.kind),
-              samples: t("sources.counts.samples", {
-                count: source.sampleCount,
-                samples: formatNumber(source.sampleCount, lng),
-              }),
+              samples: samplesText(t, source.sampleCount, lng),
             })}
             checked={source.id === targetId}
             onChange={() => {

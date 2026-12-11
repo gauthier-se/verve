@@ -22,7 +22,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { formatDate, formatNumber } from "@/i18n/format";
+import { samplesText, workoutsText } from "@/components/sources/labels";
+import { formatDate } from "@/i18n/format";
 
 interface DeleteSourceDataProps {
   source: Source;
@@ -53,6 +54,8 @@ export function DeleteSourceData({
   const queryClient = useQueryClient();
   const [block, setBlock] = useState(true);
   const scope = { sourceId: source.id };
+  // The preview is a POST, of which the API client generates only a
+  // mutation: a query of its own fetches it when the dialog opens.
   const preview = useQuery({
     queryKey: ["previewDataDeletion", scope],
     queryFn: async ({ signal }) => {
@@ -168,14 +171,8 @@ function deletionSummary(
   lng: string,
   timeZone: string | null,
 ) {
-  const samples = t("sources.counts.samples", {
-    count: preview.samples,
-    samples: formatNumber(preview.samples, lng),
-  });
-  const workouts = t("sources.counts.workouts", {
-    count: preview.workouts,
-    workouts: formatNumber(preview.workouts, lng),
-  });
+  const samples = samplesText(t, preview.samples, lng);
+  const workouts = workoutsText(t, preview.workouts, lng);
   const data =
     preview.samples === 0
       ? workouts

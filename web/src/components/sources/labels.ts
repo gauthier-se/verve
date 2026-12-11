@@ -1,6 +1,7 @@
 import type { TFunction } from "i18next";
 
 import type { Source } from "@/api/generated";
+import { formatNumber } from "@/i18n/format";
 
 /** What produced the data of a source. */
 export type SourceKind = Source["kind"];
@@ -42,4 +43,20 @@ export function kindLabel(t: TFunction, kind: SourceKind) {
     case "unknown":
       return t("sources.kinds.unknown");
   }
+}
+
+/** A number of samples with its plural, such as "1,284 samples". */
+export function samplesText(t: TFunction, count: number, lng: string) {
+  return t("sources.counts.samples", {
+    count,
+    samples: formatNumber(count, lng),
+  });
+}
+
+/** A number of workouts with its plural, such as "3 workouts". */
+export function workoutsText(t: TFunction, count: number, lng: string) {
+  return t("sources.counts.workouts", {
+    count,
+    workouts: formatNumber(count, lng),
+  });
 }

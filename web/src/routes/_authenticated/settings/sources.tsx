@@ -55,15 +55,16 @@ function Sources() {
   );
   const [mergeOpen, setMergeOpen] = useState(false);
   // The sources of the open merge, kept while its dialog closes.
-  const [mergeSources, setMergeSources] = useState<Source[]>([]);
-  const merged = useRef(false);
+  const [mergeCandidates, setMergeCandidates] = useState<Source[]>([]);
+  // Set once a merge succeeded, which disables the merge button.
+  const focusHeadingOnClose = useRef(false);
   const [notice, setNotice] = useState<Notice | null>(null);
 
   const sorted = useMemo(
     () => sortByDisplayName(sources.data?.items ?? [], lng),
     [sources.data, lng],
   );
-  const selected = sorted.filter(
+  const selectedSources = sorted.filter(
     (source) => selectedIds.has(source.id) && !isMerging(source),
   );
 
@@ -121,11 +122,11 @@ function Sources() {
                 variant="outline"
                 size="lg"
                 className="min-h-11"
-                disabled={selected.length < 2}
+                disabled={selectedSources.length < 2}
                 aria-describedby={hintId}
                 onClick={() => {
-                  merged.current = false;
-                  setMergeSources(selected);
+                  focusHeadingOnClose.current = false;
+                  setMergeCandidates(selectedSources);
                   setMergeOpen(true);
                 }}
               >
@@ -149,16 +150,16 @@ function Sources() {
         <DialogContent
           className="max-h-[calc(100svh-2rem)] overflow-y-auto sm:max-w-md"
           onCloseAutoFocus={(event) => {
-            if (merged.current) {
+            if (focusHeadingOnClose.current) {
               event.preventDefault();
               headingRef.current?.focus();
             }
           }}
         >
           <MergeSources
-            sources={mergeSources}
+            sources={mergeCandidates}
             onDone={() => {
-              merged.current = true;
+              focusHeadingOnClose.current = true;
               setMergeOpen(false);
               setSelectedIds(new Set());
               setNotice({ type: "merge" });
