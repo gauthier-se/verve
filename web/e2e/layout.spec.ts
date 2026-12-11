@@ -4,7 +4,7 @@
 import type { Locator, Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
-import { fakeBodyMassPriorities } from "./metrics";
+import { fakeBodyMassPriorities, fakeBodyMassType } from "./metrics";
 import {
   currentSession,
   fakeAdminSession,
@@ -866,6 +866,153 @@ test("given a phone screen and no data, when the source priorities page loads, t
 
   await expectNoHorizontalScroll(page);
   await expectTouchTarget(empty.getByRole("link", { name: "Go to imports" }));
+});
+
+test("given a phone screen and block rules, when the block rules page loads, then the page fits without horizontal scroll, the table scrolls on its own, and the removal and the creation fit with touch targets", async ({
+  page,
+}) => {
+  await fakeAdminSession(page);
+  await fakeBodyMassType(page);
+  // Long names check that a target or a dialog cannot push the page wider.
+  const source = {
+    id: 1,
+    displayName: "a-source-with-a-display-name-longer-than-a-phone-screen",
+  };
+  await page.route(
+    (url) => url.pathname === "/api/v1/block-rules",
+    (route) =>
+      route.fulfill({
+        json: {
+          items: [
+            {
+              id: 2,
+              level: "sourceAndType",
+              source,
+              type: "body_mass",
+              from: "2018-12-31T23:00:00Z",
+              to: "2021-12-31T23:00:00Z",
+              origin: "manual",
+              blocked: 1_284,
+              createdAt: "2026-11-10T23:30:00Z",
+            },
+            {
+              id: 1,
+              level: "record",
+              source,
+              record: {
+                kind: "sample",
+                type: "body_mass",
+                start: "2026-11-03T07:00:00Z",
+                end: "2026-11-03T07:00:00Z",
+                value: 150,
+              },
+              origin: "deletion",
+              blocked: 2,
+              createdAt: "2026-11-03T09:00:00Z",
+            },
+          ],
+          nextCursor: "2",
+        },
+      }),
+  );
+  await page.route("/api/v1/sources", (route) =>
+    route.fulfill({
+      json: {
+        items: [
+          {
+            ...source,
+            name: source.displayName,
+            deviceModel: "",
+            kind: "app",
+            kindSetByUser: false,
+            firstSeenAt: "2018-12-31T23:30:00Z",
+            lastSeenAt: "2021-12-31T22:30:00Z",
+            sampleCount: 1_284,
+            mergedInto: null,
+          },
+        ],
+      },
+    }),
+  );
+  await page.route("/api/v1/data/delete/preview", (route) =>
+    route.fulfill({
+      json: {
+        samples: 1_284,
+        workouts: 3,
+        period: { start: "2019-03-04T07:00:00Z", end: "2021-06-01T07:00:00Z" },
+      },
+    }),
+  );
+
+  await page.goto("/settings/block-rules");
+  const table = page.getByRole("table", { name: "Block rules" });
+  await expect(table.getByText("Sample: Weight")).toBeVisible();
+
+  await expectNoHorizontalScroll(page);
+  await expectScrollsOnItsOwn(table);
+  await expectTouchTarget(page.getByRole("button", { name: "Create a rule" }));
+  await expectTouchTarget(page.getByRole("button", { name: "Show more" }));
+  const remove = table.getByRole("button", {
+    name: `Remove the rule on Weight from ${source.displayName}`,
+  });
+  await expectTouchTarget(remove);
+
+  await remove.click();
+  let dialog = page.getByRole("alertdialog");
+  await expect(dialog).toBeVisible();
+  await waitForAnimations(dialog);
+  await expectNoHorizontalScroll(page);
+  for (const button of await dialog.getByRole("button").all()) {
+    await expectTouchTarget(button);
+  }
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+
+  await page.getByRole("button", { name: "Create a rule" }).click();
+  dialog = page.getByRole("dialog", { name: "Create a block rule" });
+  await expect(dialog).toBeVisible();
+  await waitForAnimations(dialog);
+  await dialog
+    .getByRole("combobox", { name: "Source" })
+    .selectOption({ label: source.displayName });
+  await expect(
+    dialog.getByText(/^Deletes 1,284 samples and 3 workouts/),
+  ).toBeVisible();
+  await expectNoHorizontalScroll(page);
+  for (const field of [
+    dialog.getByRole("combobox", { name: "Source" }),
+    dialog.getByRole("combobox", { name: "Type of data" }),
+    dialog.getByLabel("First day"),
+    dialog.getByLabel("Last day"),
+    dialog
+      .getByRole("checkbox", { name: /^Also delete the existing data/ })
+      .locator(".."),
+  ]) {
+    await expectTouchTarget(field);
+  }
+  for (const button of await dialog.getByRole("button").all()) {
+    if (await button.isVisible()) {
+      await expectTouchTarget(button);
+    }
+  }
+});
+
+test("given a phone screen and no block rule, when the block rules page loads, then it fits without horizontal scroll and its create button is a touch target", async ({
+  page,
+}) => {
+  await fakeAdminSession(page);
+  await fakeBodyMassType(page);
+  await page.route(
+    (url) => url.pathname === "/api/v1/block-rules",
+    (route) => route.fulfill({ json: { items: [] } }),
+  );
+
+  await page.goto("/settings/block-rules");
+  const empty = page.getByRole("region", { name: "No block rules yet" });
+  await expect(empty).toBeVisible();
+
+  await expectNoHorizontalScroll(page);
+  await expectTouchTarget(empty.getByRole("button", { name: "Create a rule" }));
 });
 
 test.describe("wide screen", () => {
