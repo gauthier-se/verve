@@ -13,7 +13,12 @@ import {
   manualBackup,
   nextRun,
 } from "@/test/backups";
-import { failedBackup, failedWithoutError, fakeAdminJobs } from "@/test/jobs";
+import {
+  adminJobsPath,
+  failedBackup,
+  failedWithoutError,
+  fakeAdminJobs,
+} from "@/test/jobs";
 import { rejection } from "@/test/problem";
 import { renderRoute } from "@/test/render";
 import { admin, fakeAuth, server } from "@/test/server";
@@ -486,11 +491,69 @@ describe("backups page", () => {
       await waitFor(async () => {
         expect(await backupRows()).toHaveLength(5);
       });
+      // The failed jobs can answer after the list, up to the next poll.
+      await nextPoll();
 
       expect(await screen.findByRole("alert")).toHaveTextContent(
         "The backup failed: write archive: no space left on device",
       );
       expect(screen.queryByText("The backup is done.")).not.toBeInTheDocument();
+    });
+
+    /**
+     * Starts a backup, then answers the next poll with another manual archive
+     * in the list and a failure of the request of the failed jobs, and returns
+     * once the list shows the archive.
+     */
+    async function archiveAppearsWithoutFailedJobs(user: UserEvent) {
+      const { replace } = fakeAdminBackups(backups, { nextRun, jobId: 42 });
+      fakeAdminJobs([]);
+      await openBackupsPage();
+      await backupRows();
+      await user.click(screen.getByRole("button", { name: backUpNow }));
+      await screen.findByText(running);
+
+      replace([newBackup, ...backups]);
+      server.use(
+        http.get(adminJobsPath, () =>
+          rejection({ status: 500, code: "internal" }),
+        ),
+      );
+      await nextPoll();
+      await waitFor(async () => {
+        expect(await backupRows()).toHaveLength(5);
+      });
+    }
+
+    it("given a running backup, when another manual archive appears but the failed jobs cannot be read, then the page keeps waiting until it reads them, and says that the backup failed once they hold its job", async () => {
+      const user = useFakePolling();
+      await archiveAppearsWithoutFailedJobs(user);
+
+      expect(screen.getByText(running)).toBeInTheDocument();
+      expect(screen.queryByText("The backup is done.")).not.toBeInTheDocument();
+
+      fakeAdminJobs([{ ...failedBackup, id: 42, kind: "backup.create" }]);
+      await nextPoll();
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "The backup failed: write archive: no space left on device",
+      );
+      expect(screen.queryByText("The backup is done.")).not.toBeInTheDocument();
+    });
+
+    it("given a running backup, when another manual archive appears but the failed jobs cannot be read, then the page says that the backup is done once it reads them without its job", async () => {
+      const user = useFakePolling();
+      await archiveAppearsWithoutFailedJobs(user);
+
+      expect(screen.getByText(running)).toBeInTheDocument();
+
+      fakeAdminJobs([]);
+      await nextPoll();
+
+      expect(
+        await screen.findByText("The backup is done."),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(running)).not.toBeInTheDocument();
     });
 
     it("given a running backup, when its job fails without an error, then the page says that the backup failed", async () => {
