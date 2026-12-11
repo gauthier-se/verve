@@ -15,7 +15,7 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
 COPY web/ ./
 RUN pnpm build
 
-FROM --platform=$BUILDPLATFORM golang:1.27-alpine@sha256:fa3d596898d9f126af7c01d14ee7597bab3f39cccf392ef36b69fe77cd681f18 AS build
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine@sha256:cf2fc05a29c7c40e7e14c6528ed5ca016d2b82daa1104c8004d9679589c7ed4d AS build
 ARG TARGETOS
 ARG TARGETARCH
 ARG VERSION=dev
