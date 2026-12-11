@@ -1,5 +1,5 @@
-import { screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { http } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -9,6 +9,8 @@ import {
   allBlockRules,
   blockRulesPath,
   fakeBlockRules,
+  healthAutoExportRule,
+  weightFromMyFitnessPal,
 } from "@/test/block-rules";
 import { fakeMetrics, metricsPath } from "@/test/priorities";
 import { renderRoute } from "@/test/render";
@@ -56,6 +58,32 @@ function cellTexts(row: HTMLElement) {
     .getAllByRole("cell")
     .filter((cell) => within(cell).queryByRole("button") === null)
     .map(texts);
+}
+
+/**
+ * Opens the confirmation of the removal of the rule on `name`, and returns
+ * it with its buttons.
+ */
+async function openRemoval(user: UserEvent, name: string) {
+  await user.click(
+    await screen.findByRole("button", { name: `Remove the rule on ${name}` }),
+  );
+  const dialog = await screen.findByRole("alertdialog", {
+    name: `Remove the rule on ${name}?`,
+  });
+  return {
+    dialog,
+    cancel: within(dialog).getByRole("button", { name: "Cancel" }),
+    confirm: within(dialog).getByRole("button", { name: "Remove rule" }),
+  };
+}
+
+/** Waits until no dialog is open. */
+async function dialogsClosed() {
+  await waitFor(() => {
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
 }
 
 beforeEach(() => {
@@ -251,5 +279,123 @@ describe("block rules page", () => {
       ).toBeInTheDocument();
       expect(screen.queryByRole("table")).not.toBeInTheDocument();
     });
+  });
+  describe("removal", () => {
+    it("given rules, then the remove action of each names what the rule matches", async () => {
+      fakeMetrics();
+      fakeBlockRules();
+      await openBlockRulesPage();
+
+      const rows = await ruleRows();
+      expect(
+        rows.map((row) =>
+          within(row).getByRole("button").getAttribute("aria-label"),
+        ),
+      ).toEqual([
+        "Remove the rule on Weight from MyFitnessPal",
+        "Remove the rule on Heart rate",
+        "Remove the rule on Health Auto Export",
+        "Remove the rule on Weight on Nov 3, 2026, 8:00 AM",
+        "Remove the rule on Running on Oct 12, 2026, 6:00 PM",
+        "Remove the rule on Sleep on Oct 1, 2026, 11:30 PM",
+        "Remove the rule on HKQuantityTypeIdentifierUVExposure",
+      ]);
+    });
+
+    it("given a rule, when the user removes it, then a confirmation explains that no data comes back and that data returns only with an import that holds it, and on confirmation the app sends the removal and the list no longer shows the rule", async () => {
+      const user = userEvent.setup();
+      fakeMetrics();
+      const { removedIds } = fakeBlockRules();
+      await openBlockRulesPage();
+
+      const { dialog, confirm } = await openRemoval(
+        user,
+        "Weight from MyFitnessPal",
+      );
+      expect(dialog).toHaveTextContent(
+        "From the next import, Verve stores this data again. Removing the rule brings no data back: the data returns only with an import that holds it, such as a new import of an Apple Health export (XML), since Health Auto Export only resends recent data.",
+      );
+      await user.click(confirm);
+
+      await dialogsClosed();
+      expect(removedIds).toEqual([weightFromMyFitnessPal.id]);
+      expect((await ruleRows()).map((row) => cellTexts(row)[1])).toEqual([
+        "Heart rate",
+        "Health Auto Export",
+        "Sample: Weight 150 kg Nov 3, 2026, 8:00 AM From Withings",
+        "Workout: Running Oct 12, 2026, 6:00 PM to 6:45 PM From My watch",
+        "Sample: Sleep Oct 1, 2026, 11:30 PM to Oct 2, 2026, 7:15 AM From My watch",
+        "HKQuantityTypeIdentifierUVExposure",
+      ]);
+    });
+
+    it("given the last rule, when the user removes it, then the page explains what a rule does", async () => {
+      const user = userEvent.setup();
+      fakeMetrics();
+      fakeBlockRules([healthAutoExportRule]);
+      await openBlockRulesPage();
+
+      const { confirm } = await openRemoval(user, "Health Auto Export");
+      await user.click(confirm);
+
+      expect(
+        await screen.findByRole("region", { name: "No block rules yet" }),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    });
+
+    it("given the confirmation, when the user cancels it, then nothing is sent and the rule stays", async () => {
+      const user = userEvent.setup();
+      fakeMetrics();
+      const { removedIds } = fakeBlockRules();
+      await openBlockRulesPage();
+
+      const { cancel } = await openRemoval(user, "Health Auto Export");
+      await user.click(cancel);
+
+      await dialogsClosed();
+      expect(removedIds).toEqual([]);
+      expect(await ruleRows()).toHaveLength(allBlockRules.length);
+    });
+
+    it.each([
+      {
+        status: 404,
+        code: "not_found",
+        message: "This item no longer exists. Reload the page.",
+      },
+      {
+        status: 500,
+        code: "internal",
+        message: "Something went wrong. Try again.",
+      },
+    ])(
+      "given the removal answers $status $code, then the confirmation stays open with the translated message, and the rule stays",
+      async ({ status, code, message }) => {
+        const user = userEvent.setup();
+        fakeMetrics();
+        fakeBlockRules();
+        server.use(
+          http.delete(`${blockRulesPath}/:id`, () =>
+            problemResponse({ title: "Error", status, code }),
+          ),
+        );
+        await openBlockRulesPage();
+
+        const { dialog, confirm, cancel } = await openRemoval(
+          user,
+          "Health Auto Export",
+        );
+        await user.click(confirm);
+
+        expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+          message,
+        );
+        expect(dialog).toBeInTheDocument();
+        await user.click(cancel);
+        await dialogsClosed();
+        expect(await ruleRows()).toHaveLength(allBlockRules.length);
+      },
+    );
   });
 });

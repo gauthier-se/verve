@@ -137,15 +137,20 @@ interface FakeBlockRulesOptions {
 }
 
 /**
- * Fakes GET /api/v1/block-rules with `rules`, in the order given, by pages
- * of `pageSize` rules: a cursor is the index of the first rule of its page.
- * Returns the cursors it receives, undefined for the first page.
+ * Fakes GET and DELETE /api/v1/block-rules with `rules`. GET lists them in
+ * the order given, by pages of `pageSize` rules: a cursor is the index of the
+ * first rule of its page. DELETE removes a rule, which GET no longer lists,
+ * and answers 204, or 404 not_found for a rule that it does not list.
+ * Returns the cursors that GET receives, undefined for the first page, and
+ * the ids that DELETE receives.
  */
 export function fakeBlockRules(
   rules: BlockRule[] = allBlockRules,
   { pageSize = 50 }: FakeBlockRulesOptions = {},
 ) {
+  let listed = rules;
   const cursors: (string | undefined)[] = [];
+  const removedIds: number[] = [];
 
   server.use(
     http.get(blockRulesPath, ({ request }) => {
@@ -161,11 +166,24 @@ export function fakeBlockRules(
       const start = Number(cursor ?? 0);
       const next = start + pageSize;
       return HttpResponse.json({
-        items: rules.slice(start, next),
-        ...(next < rules.length && { nextCursor: String(next) }),
+        items: listed.slice(start, next),
+        ...(next < listed.length && { nextCursor: String(next) }),
       });
+    }),
+    http.delete<{ id: string }>(`${blockRulesPath}/:id`, ({ params }) => {
+      const id = Number(params.id);
+      removedIds.push(id);
+      if (!listed.some((rule) => rule.id === id)) {
+        return problemResponse({
+          title: "Not Found",
+          status: 404,
+          code: "not_found",
+        });
+      }
+      listed = listed.filter((rule) => rule.id !== id);
+      return new HttpResponse(null, { status: 204 });
     }),
   );
 
-  return { cursors };
+  return { cursors, removedIds };
 }
