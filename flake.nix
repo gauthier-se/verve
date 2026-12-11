@@ -13,13 +13,13 @@
           pkgs = nixpkgs.legacyPackages.${system};
 
           # CI installs the latest 1.27 patch with actions/setup-go, nixpkgs
-          # still has 1.27.3, which govulncheck flags (GO-2026-6859). Remove
-          # this override once nixpkgs ships go_1_27 1.27.4 or later.
+          # lags behind, and govulncheck flags 1.27.4 (GO-2026-7052). Remove
+          # this override once nixpkgs ships go_1_27 1.27.5 or later.
           go = pkgs.go_1_27.overrideAttrs (old: rec {
-            version = "1.27.4";
+            version = "1.27.5";
             src = pkgs.fetchurl {
               url = "https://go.dev/dl/go${version}.src.tar.gz";
-              hash = "sha256-c8+4VxrsDAEXdofbhxY9Rqog6XeWcncokaoXZU2aYJk=";
+              hash = "sha256-cri6xmlmaxpycG8HA7q/iTbzFhg6/UzcR5rbKlmzR3k=";
             };
           });
 

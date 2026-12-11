@@ -61,10 +61,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # go.mod says go 1.27: without check-latest, setup-go settles for the 1.27 patch already on
+      # the runner, which can be older than the one govulncheck requires.
       - uses: actions/setup-go@v7
         id: setup-go
         with:
           go-version-file: go.mod
+          check-latest: true
           cache: false
 
       # A cache of its own for each job: the cache of setup-go has one key for every job, so only
@@ -132,6 +135,7 @@ jobs:
         id: setup-go
         with:
           go-version-file: go.mod
+          check-latest: true
           cache: false
 
       # A cache of its own for each job, saved by main: see the go-checks job.
@@ -257,6 +261,7 @@ jobs:
         id: setup-go
         with:
           go-version-file: go.mod
+          check-latest: true
           cache: false
 
       # A cache of its own for each job, saved by main: see the go-checks job.
@@ -318,6 +323,7 @@ jobs:
         id: setup-go
         with:
           go-version-file: go.mod
+          check-latest: true
           cache: false
 
       # A cache of its own for each job, saved by main: see the go-checks job.
@@ -403,6 +409,7 @@ jobs:
         id: setup-go
         with:
           go-version-file: go.mod
+          check-latest: true
           cache: false
 
       # A cache of its own for each job, saved by main: see the go-checks job.
