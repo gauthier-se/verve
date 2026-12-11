@@ -503,6 +503,16 @@
       "title": "Setup token"
     }
   },
+  "sortableList": {
+    "cancelled": "Moving {{name}} was cancelled. It is back at position {{position}} of {{count}}.",
+    "dropped": "{{name}} dropped at position {{position}} of {{count}}.",
+    "instructions": "Press Space to pick up the item, the arrow keys to move it, then Space to drop it, or Escape to cancel.",
+    "move": "Move {{name}}",
+    "moved": "{{name}} moved to position {{position}} of {{count}}.",
+    "outside": "{{name}} is no longer over the list.",
+    "pickedUp": "Picked up {{name}}, at position {{position}} of {{count}}.",
+    "roleDescription": "sortable item"
+  },
   "sourcePriorities": {
     "combine": {
       "description": "Every source that is not ignored counts, as when you weigh yourself on two scales in turn. The order then does not matter.",

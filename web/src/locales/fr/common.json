@@ -511,6 +511,16 @@
       "title": "Jeton de configuration"
     }
   },
+  "sortableList": {
+    "cancelled": "Déplacement de {{name}} annulé : retour en position {{position}} sur {{count}}.",
+    "dropped": "Vous avez déposé {{name}} en position {{position}} sur {{count}}.",
+    "instructions": "Appuyez sur Espace pour saisir l'élément, sur les flèches pour le déplacer, puis sur Espace pour le déposer, ou sur Échap pour annuler.",
+    "move": "Déplacer {{name}}",
+    "moved": "{{name}} passe en position {{position}} sur {{count}}.",
+    "outside": "{{name}} n'est plus au-dessus de la liste.",
+    "pickedUp": "Vous avez saisi {{name}}, en position {{position}} sur {{count}}.",
+    "roleDescription": "élément déplaçable"
+  },
   "sourcePriorities": {
     "combine": {
       "description": "Toutes les sources non ignorées comptent, comme lorsque vous vous pesez sur deux balances tour à tour. L'ordre n'a alors pas d'importance.",

@@ -8,6 +8,7 @@ import {
   ignoreSource,
   restoreSource,
 } from "@/components/priorities/draft";
+import { SortableList } from "@/components/priorities/sortable-list";
 import { kindLabel } from "@/components/sources/labels";
 import { Button } from "@/components/ui/button";
 
@@ -20,8 +21,8 @@ interface PriorityEditorProps {
 
 /**
  * The priorities of the sources of a type, which the user changes: the
- * sources in order, the ignored ones, and the combine mode of a discrete
- * type. A source moved to or from the ignored ones gives the focus to the
+ * sources in order, which move by drag and drop or with the keyboard, the
+ * ignored ones, and the combine mode of a discrete type. A source moved to or from the ignored ones gives the focus to the
  * button that moves it back.
  */
 export function PriorityEditor({ priorities, discrete }: PriorityEditorProps) {
@@ -56,9 +57,17 @@ export function PriorityEditor({ priorities, discrete }: PriorityEditorProps) {
             {t("sourcePriorities.order.empty")}
           </p>
         ) : (
-          <ol aria-labelledby={orderHeadingId} className="flex flex-col gap-2">
-            {draft.order.map((source) => (
-              <li key={source.id} className={itemClassName}>
+          <SortableList
+            aria-labelledby={orderHeadingId}
+            className="flex flex-col gap-2"
+            itemClassName={itemClassName}
+            items={draft.order}
+            itemName={(source) => source.displayName}
+            onReorder={(order) => {
+              setDraft((previous) => ({ ...previous, order }));
+            }}
+            renderItem={(source) => (
+              <>
                 <SourceLabel source={source} />
                 <Button
                   ref={focusOnMount(source)}
@@ -75,9 +84,9 @@ export function PriorityEditor({ priorities, discrete }: PriorityEditorProps) {
                 >
                   {t("sourcePriorities.order.ignore")}
                 </Button>
-              </li>
-            ))}
-          </ol>
+              </>
+            )}
+          />
         )}
       </section>
       <section
