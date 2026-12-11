@@ -926,24 +926,23 @@ func TestConfig_WriteYAML_MasksTheSecretKey(t *testing.T) {
 	}
 }
 
-// Given VERVE_PUBLIC_URL is not set, then Warnings contains a warning explaining that
-// secure cookies, OIDC and absolute links depend on it.
+// Given a configuration without VERVE_PUBLIC_URL, then Warnings gives one warning of code
+// public_url_missing, whose English message explains that secure cookies, OIDC and absolute links
+// depend on it and what to set it to.
 func TestConfig_WarningsWithoutPublicURL(t *testing.T) {
 	t.Parallel()
 
 	cfg, err := Load(LoadOptions{})
 	require.NoError(t, err)
 
-	warnings := cfg.Warnings()
-
-	require.Len(t, warnings, 1)
-	require.Contains(t, warnings[0], "VERVE_PUBLIC_URL")
-	require.Contains(t, warnings[0], "secure cookies")
-	require.Contains(t, warnings[0], "OIDC")
-	require.Contains(t, warnings[0], "absolute links")
+	require.Equal(t, []Warning{{
+		Code: "public_url_missing",
+		Message: "VERVE_PUBLIC_URL is not set: secure cookies, OIDC and absolute links depend on it. " +
+			"Set it to the URL users reach Verve at, for example https://verve.example.com",
+	}}, cfg.Warnings())
 }
 
-// Given VERVE_PUBLIC_URL is set, then there is no warning.
+// Given a configuration with VERVE_PUBLIC_URL, then there is no warning.
 func TestConfig_NoWarningsWithPublicURL(t *testing.T) {
 	t.Parallel()
 

@@ -264,7 +264,7 @@ func TestRun_LogsConfigurationWarningsOnce(t *testing.T) {
 	stop()
 
 	for _, w := range warnings {
-		require.Equal(t, 1, strings.Count(logs.String(), `level=WARN msg="`+w), w)
+		require.Equal(t, 1, strings.Count(logs.String(), `level=WARN msg="`+w.Message+`"`), w.Message)
 	}
 }
 

@@ -75,7 +75,8 @@ func TestConfigCheck_InvalidPrintsAllErrors(t *testing.T) {
 }
 
 // Given a valid configuration without VERVE_PUBLIC_URL, when I run `verve config check`,
-// then it prints the warning on stderr and still exits 0.
+// then it prints the message of the warning on stderr and still exits 0. With VERVE_PUBLIC_URL,
+// it prints no warning.
 func TestConfigCheck_PrintsWarnings(t *testing.T) {
 	t.Parallel()
 
@@ -83,8 +84,13 @@ func TestConfigCheck_PrintsWarnings(t *testing.T) {
 
 	require.Equal(t, 0, res.code)
 	require.Contains(t, res.stdout, "listen_addr:")
-	require.Contains(t, res.stderr, "Warning:")
-	require.Contains(t, res.stderr, "VERVE_PUBLIC_URL")
+	require.Contains(t, res.stderr, "Warning: VERVE_PUBLIC_URL is not set: secure cookies, OIDC and absolute links "+
+		"depend on it. Set it to the URL users reach Verve at, for example https://verve.example.com\n")
+
+	res = run(t, depsWithEnv(map[string]string{"VERVE_PUBLIC_URL": "https://verve.example.com"}), "config", "check")
+
+	require.Equal(t, 0, res.code, res.stderr)
+	require.NotContains(t, res.stderr, "Warning:")
 }
 
 // Given VERVE_SECRET_KEY, when I run `verve config check`, then the value is masked.
