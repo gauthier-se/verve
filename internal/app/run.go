@@ -35,7 +35,7 @@ func run(ctx context.Context, cfg config.Config, logger *slog.Logger, stderr io.
 	registry *jobs.Registry,
 ) error {
 	for _, warning := range cfg.Warnings() {
-		logger.Warn(warning)
+		logger.Warn(warning.Message)
 	}
 
 	spa, err := httpapi.NewSPAHandler(webui.FS())

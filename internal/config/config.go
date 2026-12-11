@@ -175,13 +175,27 @@ func CheckSecretKey(key string) error {
 	return nil
 }
 
-// Warnings returns problems that do not prevent Verve from starting but deserve the admin's attention.
-func (c Config) Warnings() []string {
-	var warnings []string
+// WarningPublicURLMissing is the code of the warning that VERVE_PUBLIC_URL is not set.
+const WarningPublicURLMissing = "public_url_missing"
+
+// Warning is a problem of the configuration that does not prevent Verve from starting but deserves
+// the admin's attention. Code is stable, for the web app to translate. Message is in English, for
+// the logs and the CLI.
+type Warning struct {
+	Code    string
+	Message string
+}
+
+// Warnings returns the warnings of the configuration, in a stable order.
+func (c Config) Warnings() []Warning {
+	var warnings []Warning
 
 	if c.PublicURL.IsZero() {
-		warnings = append(warnings, c.settings()["public_url"].env+" is not set: secure cookies, OIDC and absolute links "+
-			"depend on it. Set it to the URL users reach Verve at, for example https://verve.example.com")
+		warnings = append(warnings, Warning{
+			Code: WarningPublicURLMissing,
+			Message: c.settings()["public_url"].env + " is not set: secure cookies, OIDC and absolute links " +
+				"depend on it. Set it to the URL users reach Verve at, for example https://verve.example.com",
+		})
 	}
 
 	return warnings
