@@ -3,10 +3,13 @@ import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { http } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { Source } from "@/api/generated";
+import { initI18n } from "@/i18n";
 import { problemResponse } from "@/test/problem";
 import { renderRoute } from "@/test/render";
 import { fakeAuth, member, server } from "@/test/server";
 import {
+  allSources,
   autoExport,
   fakeSources,
   fakeSourceUpdates,
@@ -128,6 +131,14 @@ async function openKindChange(user: UserEvent, displayName: string) {
     kind: within(dialog).getByRole("combobox", { name: "Kind" }),
     submit: within(dialog).getByRole("button", { name: "Change kind" }),
   };
+}
+
+/** Moves the focus with Tab until it reaches `target`. */
+async function tabTo(user: UserEvent, target: HTMLElement) {
+  for (let i = 0; i < 30 && document.activeElement !== target; i++) {
+    await user.tab();
+  }
+  expect(target).toHaveFocus();
 }
 
 /** Waits until no dialog is open. */
@@ -580,5 +591,441 @@ describe("sources page", () => {
         "App",
       );
     });
+  });
+  describe("keyboard", () => {
+    /** Opens the menu of the row of My watch with the keyboard. */
+    async function openMenuWithKeyboard(user: UserEvent) {
+      const actions = within(await findSourceRow("My watch")).getByRole(
+        "button",
+        { name: "Actions for My watch" },
+      );
+      await tabTo(user, actions);
+      await user.keyboard("{Enter}");
+      const menu = await screen.findByRole("menu", {
+        name: "Actions for My watch",
+      });
+      await waitFor(() => {
+        expect(
+          within(menu).getByRole("menuitem", { name: "Rename" }),
+        ).toHaveFocus();
+      });
+      return { actions, menu };
+    }
+
+    it("given the keyboard only, when the user opens the menu of a row, renames the source and presses Enter, then the renaming is sent and the focus returns to the actions button", async () => {
+      const user = userEvent.setup();
+      fakeSources();
+      const { updates } = fakeSourceUpdates();
+      await openSourcesPage();
+
+      const { actions } = await openMenuWithKeyboard(user);
+      await user.keyboard("{Enter}");
+      const dialog = await screen.findByRole("dialog", {
+        name: "Rename My watch",
+      });
+      const name = within(dialog).getByRole("textbox", { name: "Name" });
+      await tabTo(user, name);
+      await user.clear(name);
+      await user.keyboard("Running watch{Enter}");
+
+      await dialogsClosed();
+      expect(updates).toEqual([
+        { id: myWatch.id, body: { displayName: "Running watch" } },
+      ]);
+      expect(await findSourceRow("Running watch")).toBeInTheDocument();
+      await waitFor(() => {
+        expect(actions).toHaveFocus();
+      });
+      expect(actions).toHaveAccessibleName("Actions for Running watch");
+    });
+
+    it("given the keyboard only, when the user chooses the change of a kind, selects a kind and confirms it, then the change is sent and the focus returns to the actions button", async () => {
+      const user = userEvent.setup();
+      fakeSources();
+      const { updates } = fakeSourceUpdates();
+      await openSourcesPage();
+
+      const { actions, menu } = await openMenuWithKeyboard(user);
+      await user.keyboard("{ArrowDown}");
+      expect(
+        within(menu).getByRole("menuitem", { name: "Change kind" }),
+      ).toHaveFocus();
+      await user.keyboard("{Enter}");
+      const dialog = await screen.findByRole("dialog", {
+        name: "Change the kind of My watch",
+      });
+      const kind = within(dialog).getByRole("combobox", { name: "Kind" });
+      await tabTo(user, kind);
+      await user.selectOptions(kind, "Ring");
+      await tabTo(
+        user,
+        within(dialog).getByRole("button", { name: "Change kind" }),
+      );
+      await user.keyboard("{Enter}");
+
+      await dialogsClosed();
+      expect(updates).toEqual([{ id: myWatch.id, body: { kind: "ring" } }]);
+      expect(cellTexts(await findSourceRow("My watch"))[1]).toBe("Ring");
+      await waitFor(() => {
+        expect(actions).toHaveFocus();
+      });
+    });
+
+    it.each(["Rename", "Change kind"])(
+      "given the dialog of %s, when the user presses Escape, then it closes without sending anything and the focus returns to the actions button",
+      async (action) => {
+        const user = userEvent.setup();
+        fakeSources();
+        const { updates } = fakeSourceUpdates();
+        await openSourcesPage();
+
+        const { actions, menu } = await openMenuWithKeyboard(user);
+        if (action === "Change kind") {
+          await user.keyboard("{ArrowDown}");
+        }
+        expect(
+          within(menu).getByRole("menuitem", { name: action }),
+        ).toHaveFocus();
+        await user.keyboard("{Enter}");
+        await screen.findByRole("dialog");
+        await user.keyboard("{Escape}");
+
+        await dialogsClosed();
+        expect(updates).toEqual([]);
+        await waitFor(() => {
+          expect(actions).toHaveFocus();
+        });
+      },
+    );
+  });
+
+  describe("translation", () => {
+    const languages = [
+      {
+        lng: "en",
+        title: "Sources",
+        description:
+          "Each app and device that recorded your data is a source. Its kind places it in the default source priorities.",
+        columns: [
+          "Source",
+          "Kind",
+          "Samples",
+          "First seen",
+          "Last seen",
+          "Actions",
+        ],
+        rows: [
+          [
+            "Alex's iPhone Device iPhone",
+            "Phone",
+            "1,250,000",
+            "Jan 1, 2024",
+            "Nov 11, 2026",
+          ],
+          [
+            "Bathroom scale Received as Withings Body+",
+            "Scale",
+            "730",
+            "Jan 15, 2025",
+            "Nov 9, 2026",
+          ],
+          [
+            "Health Device iPhone",
+            "Manual entry",
+            "42",
+            "Jun 1, 2025",
+            "Oct 20, 2026",
+          ],
+          [
+            "Health Auto Export",
+            "Aggregated",
+            "0",
+            "Nov 3, 2026",
+            "Nov 11, 2026",
+          ],
+          [
+            "My watch Received as Alex's Apple Watch, device Watch",
+            "Watch",
+            "4,812,345",
+            "Mar 2, 2024",
+            "Nov 11, 2026",
+          ],
+          ["Withings New", "Scale", "12", "Nov 8, 2026", "Nov 11, 2026"],
+        ],
+        actions: "Actions for My watch",
+        menu: { rename: "Rename", kind: "Change kind" },
+        rename: {
+          title: "Rename My watch",
+          description:
+            "The name shown for this source in Verve. The name received with its data does not change.",
+          name: "Name",
+          cancel: "Cancel",
+          submit: "Rename",
+          required: "Enter a name.",
+          tooLong: "Use at most 64 characters for the name.",
+        },
+        kind: {
+          title: "Change the kind of My watch",
+          description:
+            "The kind places the source in the default source priorities. Once you change it, Verve recomputes every type of data that the source recorded.",
+          label: "Kind",
+          options: [
+            "Watch",
+            "Phone",
+            "Scale",
+            "Ring",
+            "App",
+            "Manual entry",
+            "Aggregated",
+            "Unknown",
+          ],
+          cancel: "Cancel",
+          submit: "Change kind",
+        },
+        notFound: "This item no longer exists. Reload the page.",
+        empty: {
+          title: "No sources yet",
+          description:
+            "Sources appear with your first import: each app and device that recorded your data becomes a source.",
+          link: "Go to imports",
+        },
+      },
+      {
+        lng: "fr",
+        title: "Sources",
+        description:
+          "Chaque application et chaque appareil qui a enregistré vos données est une source. Son type la place dans les priorités de sources par défaut.",
+        columns: [
+          "Source",
+          "Type",
+          "Échantillons",
+          "Première apparition",
+          "Dernière apparition",
+          "Actions",
+        ],
+        rows: [
+          [
+            "Alex's iPhone Appareil iPhone",
+            "Téléphone",
+            "1 250 000",
+            "1 janv. 2024",
+            "11 nov. 2026",
+          ],
+          [
+            "Bathroom scale Reçue sous le nom Withings Body+",
+            "Balance",
+            "730",
+            "15 janv. 2025",
+            "9 nov. 2026",
+          ],
+          [
+            "Health Appareil iPhone",
+            "Saisie manuelle",
+            "42",
+            "1 juin 2025",
+            "20 oct. 2026",
+          ],
+          [
+            "Health Auto Export",
+            "Données agrégées",
+            "0",
+            "3 nov. 2026",
+            "11 nov. 2026",
+          ],
+          [
+            "My watch Reçue sous le nom Alex's Apple Watch, appareil Watch",
+            "Montre",
+            "4 812 345",
+            "2 mars 2024",
+            "11 nov. 2026",
+          ],
+          ["Withings Nouvelle", "Balance", "12", "8 nov. 2026", "11 nov. 2026"],
+        ],
+        actions: "Actions pour My watch",
+        menu: { rename: "Renommer", kind: "Changer le type" },
+        rename: {
+          title: "Renommer My watch",
+          description:
+            "Le nom affiché pour cette source dans Verve. Le nom reçu avec ses données ne change pas.",
+          name: "Nom",
+          cancel: "Annuler",
+          submit: "Renommer",
+          required: "Saisissez un nom.",
+          tooLong: "Utilisez au plus 64 caractères pour le nom.",
+        },
+        kind: {
+          title: "Changer le type de My watch",
+          description:
+            "Le type place la source dans les priorités de sources par défaut. Une fois que vous le changez, Verve recalcule chaque type de données que la source a enregistré.",
+          label: "Type",
+          options: [
+            "Montre",
+            "Téléphone",
+            "Balance",
+            "Bague",
+            "Application",
+            "Saisie manuelle",
+            "Données agrégées",
+            "Inconnu",
+          ],
+          cancel: "Annuler",
+          submit: "Changer le type",
+        },
+        notFound: "Cet élément n'existe plus. Rechargez la page.",
+        empty: {
+          title: "Aucune source pour l'instant",
+          description:
+            "Les sources apparaissent avec votre première importation : chaque application et chaque appareil qui a enregistré vos données devient une source.",
+          link: "Voir les importations",
+        },
+      },
+    ];
+
+    /** Opens the sources page in `lng`, whose heading is `title`. */
+    async function openTranslatedPage(lng: string, title: string) {
+      const i18n = await initI18n();
+      await i18n.changeLanguage(lng);
+      return openSourcesPage(title);
+    }
+
+    /** Answers every change of a source with 404 not_found. */
+    function answerNotFound() {
+      server.use(
+        http.patch(`${sourcesPath}/:id`, () =>
+          problemResponse({
+            title: "Not Found",
+            status: 404,
+            code: "not_found",
+          }),
+        ),
+      );
+    }
+
+    /**
+     * A source renamed by its user and known by its name only, which shows
+     * the name it was received as without a device model.
+     */
+    const bathroomScale: Source = {
+      ...scale,
+      id: 6,
+      displayName: "Bathroom scale",
+      name: "Withings Body+",
+      firstSeenAt: "2025-01-15T08:00:00Z",
+      lastSeenAt: "2026-11-09T07:00:00Z",
+      sampleCount: 730,
+    };
+
+    it.each(languages)(
+      "given the app in $lng, then the page, its table, the kinds, the new mark, what each source is received as, the dates and the numbers are translated",
+      async ({ lng, title, description, columns, rows }) => {
+        fakeSources([...allSources, bathroomScale]);
+        await openTranslatedPage(lng, title);
+
+        expect(screen.getByText(description)).toBeInTheDocument();
+        const table = await screen.findByRole("table", { name: title });
+        expect(
+          within(table)
+            .getAllByRole("columnheader")
+            .map((header) => header.textContent),
+        ).toEqual(columns);
+        expect((await sourceRows(title)).map(cellTexts)).toEqual(rows);
+      },
+    );
+
+    it.each(languages)(
+      "given the app in $lng, then the actions menu, the renaming, its validation and its errors are translated",
+      async ({ lng, title, actions, menu, rename, notFound }) => {
+        const user = userEvent.setup();
+        fakeSources();
+        answerNotFound();
+        await openTranslatedPage(lng, title);
+
+        const opened = await openActions(user, "My watch", actions);
+        expect(
+          within(opened)
+            .getAllByRole("menuitem")
+            .map((item) => item.textContent),
+        ).toEqual([menu.rename, menu.kind]);
+        await user.click(
+          within(opened).getByRole("menuitem", { name: menu.rename }),
+        );
+        const dialog = await screen.findByRole("dialog", {
+          name: rename.title,
+        });
+        expect(dialog).toHaveAccessibleDescription(rename.description);
+        const name = within(dialog).getByRole("textbox", {
+          name: rename.name,
+        });
+        const submit = within(dialog).getByRole("button", {
+          name: rename.submit,
+        });
+        expect(
+          within(dialog).getByRole("button", { name: rename.cancel }),
+        ).toBeInTheDocument();
+
+        await user.clear(name);
+        await user.click(submit);
+        expect(name).toHaveAccessibleDescription(rename.required);
+        await user.type(name, "a".repeat(65));
+        expect(name).toHaveAccessibleDescription(rename.tooLong);
+        await user.clear(name);
+        await user.type(name, "Running watch");
+        await user.click(submit);
+        expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+          notFound,
+        );
+      },
+    );
+
+    it.each(languages)(
+      "given the app in $lng, then the change of a kind, its eight kinds and its errors are translated",
+      async ({ lng, title, actions, menu, kind, notFound }) => {
+        const user = userEvent.setup();
+        fakeSources();
+        answerNotFound();
+        await openTranslatedPage(lng, title);
+
+        const opened = await openActions(user, "My watch", actions);
+        await user.click(
+          within(opened).getByRole("menuitem", { name: menu.kind }),
+        );
+        const dialog = await screen.findByRole("dialog", { name: kind.title });
+        expect(dialog).toHaveAccessibleDescription(kind.description);
+        const select = within(dialog).getByRole("combobox", {
+          name: kind.label,
+        });
+        expect(
+          within(select)
+            .getAllByRole("option")
+            .map((option) => option.textContent),
+        ).toEqual(kind.options);
+        expect(
+          within(dialog).getByRole("button", { name: kind.cancel }),
+        ).toBeInTheDocument();
+
+        await user.click(
+          within(dialog).getByRole("button", { name: kind.submit }),
+        );
+        expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+          notFound,
+        );
+      },
+    );
+
+    it.each(languages)(
+      "given the app in $lng and a user without sources, then the empty state and its link are translated",
+      async ({ lng, title, empty }) => {
+        fakeSources([]);
+        await openTranslatedPage(lng, title);
+
+        const region = await screen.findByRole("region", {
+          name: empty.title,
+        });
+        expect(region).toHaveTextContent(empty.description);
+        expect(
+          within(region).getByRole("link", { name: empty.link }),
+        ).toHaveAttribute("href", "/imports");
+      },
+    );
   });
 });
