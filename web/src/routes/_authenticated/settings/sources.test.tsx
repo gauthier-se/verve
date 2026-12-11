@@ -1,9 +1,9 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
-import { delay, http } from "msw";
+import { delay, http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Source } from "@/api/generated";
+import type { DataDeletionBody, Source } from "@/api/generated";
 import { initI18n } from "@/i18n";
 import { problemResponse } from "@/test/problem";
 import { renderRoute } from "@/test/render";
@@ -141,6 +141,16 @@ async function openKindChange(user: UserEvent, displayName: string) {
     kind: within(dialog).getByRole("combobox", { name: "Kind" }),
     submit: within(dialog).getByRole("button", { name: "Change kind" }),
   };
+}
+
+/** The element that describes `element`, by its aria-describedby. */
+function descriptionOf(element: HTMLElement) {
+  const id = element.getAttribute("aria-describedby");
+  const description = id === null ? null : document.getElementById(id);
+  if (description === null) {
+    throw new Error("the element has no description");
+  }
+  return description;
 }
 
 /** Opens the deletion of the data of the source shown as `displayName`. */
@@ -1307,16 +1317,22 @@ describe("sources page", () => {
       });
     });
 
-    it.each(["Rename", "Change kind"])(
-      "given the dialog of %s, when the user presses Escape, then it closes without sending anything and the focus returns to the actions button",
-      async (action) => {
+    it.each([
+      { action: "Rename", downs: 0 },
+      { action: "Change kind", downs: 1 },
+      { action: "Delete data", downs: 2 },
+    ])(
+      "given the dialog of $action, when the user presses Escape, then it closes without sending anything and the focus returns to the actions button",
+      async ({ action, downs }) => {
         const user = userEvent.setup();
-        fakeSources();
+        const listed = fakeSources();
         const { updates } = fakeSourceUpdates();
+        fakeDeletionPreview(myFitnessPalPreview);
+        const { deletions } = fakeDataDeletions(listed);
         await openSourcesPage();
 
         const { actions, menu } = await openMenuWithKeyboard(user);
-        if (action === "Change kind") {
+        for (let i = 0; i < downs; i++) {
           await user.keyboard("{ArrowDown}");
         }
         expect(
@@ -1328,11 +1344,92 @@ describe("sources page", () => {
 
         await dialogsClosed();
         expect(updates).toEqual([]);
+        expect(deletions).toEqual([]);
         await waitFor(() => {
           expect(actions).toHaveFocus();
         });
       },
     );
+
+    it("given the keyboard only, when the user chooses Delete data, unchecks Block from future imports with Space and confirms, then the deletion is sent and the focus returns to the actions button", async () => {
+      const user = userEvent.setup();
+      const listed = fakeSources();
+      fakeDeletionPreview(myFitnessPalPreview);
+      const { deletions } = fakeDataDeletions(listed);
+      await openSourcesPage();
+
+      const { actions, menu } = await openMenuWithKeyboard(user);
+      await user.keyboard("{ArrowDown}{ArrowDown}");
+      expect(
+        within(menu).getByRole("menuitem", { name: "Delete data" }),
+      ).toHaveFocus();
+      await user.keyboard("{Enter}");
+      const dialog = await screen.findByRole("dialog", {
+        name: "Delete the data of My watch",
+      });
+      await within(dialog).findByText(/^Delete 1,284 samples/);
+      const block = within(dialog).getByRole("checkbox", {
+        name: /^Block from future imports/,
+      });
+      await tabTo(user, block);
+      await user.keyboard(" ");
+      expect(block).not.toBeChecked();
+      await tabTo(
+        user,
+        within(dialog).getByRole("button", { name: "Delete data" }),
+      );
+      await user.keyboard("{Enter}");
+
+      await dialogsClosed();
+      expect(deletions).toEqual([{ sourceId: myWatch.id, block: false }]);
+      await waitFor(() => {
+        expect(actions).toHaveFocus();
+      });
+    });
+
+    it("given the keyboard only, when the user selects two sources with Space, merges them, picks the target with the arrow keys and confirms, then the merge is sent and the focus moves to the heading of the page", async () => {
+      const user = userEvent.setup();
+      const listed = fakeSources([...allSources, oldWatch]);
+      const { merges } = fakeSourceMerges(listed);
+      await openSourcesPage();
+
+      for (const displayName of ["Alex's old watch", "My watch"]) {
+        await tabTo(
+          user,
+          within(await findSourceRow(displayName)).getByRole("checkbox", {
+            name: `Select ${displayName}`,
+          }),
+        );
+        await user.keyboard(" ");
+      }
+      await tabTo(user, mergeButton());
+      await user.keyboard("{Enter}");
+      const dialog = await screen.findByRole("dialog", {
+        name: "Merge sources",
+      });
+      const [first, second] = within(dialog).getAllByRole("radio");
+      if (first === undefined || second === undefined) {
+        throw new Error("the merge offers no two targets");
+      }
+      await tabTo(user, first);
+      await user.keyboard(" ");
+      expect(first).toBeChecked();
+      await user.keyboard("{ArrowDown}");
+      expect(second).toBeChecked();
+      expect(second).toHaveAccessibleName(/^My watch/);
+      await tabTo(user, within(dialog).getByRole("button", { name: "Merge" }));
+      await user.keyboard("{Enter}");
+
+      await dialogsClosed();
+      expect(merges).toEqual([
+        { targetId: myWatch.id, sourceIds: [oldWatch.id] },
+      ]);
+      await waitFor(() => {
+        expect(
+          screen.getByRole("heading", { level: 1, name: "Sources" }),
+        ).toHaveFocus();
+      });
+    });
   });
 
   describe("translation", () => {
@@ -1424,6 +1521,55 @@ describe("sources page", () => {
           submit: "Change kind",
         },
         notFound: "This item no longer exists. Reload the page.",
+        select: "Select Withings",
+        merge: {
+          action: "Merge sources",
+          hint: "Select two sources or more that are the same device, such as a watch under an old and a new name, to merge them.",
+          title: "Merge sources",
+          description:
+            "Choose the source that keeps the data. Verve moves the data of the other sources into it in the background, and their future data lands in it too.",
+          target: "Source that keeps the data",
+          details: [
+            "Manual entry, 42 samples",
+            "Aggregated, 0 samples",
+            "Scale, 12 samples",
+          ],
+          several:
+            "Health and Health Auto Export will be merged into Withings, which keeps its name and kind.",
+          one: "Health Auto Export will be merged into Withings, which keeps its name and kind.",
+          cancel: "Cancel",
+          submit: "Merge",
+          errors: [
+            "The source that keeps the data cannot be one of the sources merged into it. Reload the page and try again.",
+            "A merge of sources is in progress. Wait until it ends, then try again.",
+            "Verve could not accept this request. Reload the page and try again.",
+          ],
+          started:
+            "The merge runs in the background. The merged sources show Merge in progress until it ends.",
+          merging: "Merge in progress",
+        },
+        deletion: {
+          title: "Delete the data of MyFitnessPal",
+          several:
+            "Delete 1,284 samples and 3 workouts from MyFitnessPal between 2019 and 2021.",
+          oneTitle: "Delete the data of Withings",
+          one: "Delete 1 sample and 1 workout from Withings in 2026.",
+          noDataTitle: "Delete the data of Health Auto Export",
+          noData: "Health Auto Export has no data.",
+          countingTitle: "Delete the data of Health",
+          counting: "Counting the data of Health…",
+          irreversible:
+            "Verve removes the data in the background. A deletion cannot be undone.",
+          block: "Block from future imports",
+          blockDescription:
+            "Verve keeps the data of this source out of every future import, its new data included. You can remove the rule on the block rules page.",
+          cancel: "Cancel",
+          submit: "Delete data",
+          error:
+            "A merge of sources is in progress. Wait until it ends, then try again.",
+          started:
+            "The deletion runs in the background: the sample counts fall as Verve removes the data.",
+        },
         empty: {
           title: "No sources yet",
           description:
@@ -1518,6 +1664,55 @@ describe("sources page", () => {
           submit: "Changer le type",
         },
         notFound: "Cet élément n'existe plus. Rechargez la page.",
+        select: "Sélectionner Withings",
+        merge: {
+          action: "Fusionner les sources",
+          hint: "Sélectionnez au moins deux sources qui sont le même appareil, comme une montre sous un ancien et un nouveau nom, pour les fusionner.",
+          title: "Fusionner les sources",
+          description:
+            "Choisissez la source qui garde les données. Verve y déplace les données des autres sources en arrière-plan, et leurs prochaines données y arrivent aussi.",
+          target: "Source qui garde les données",
+          details: [
+            "Saisie manuelle, 42 échantillons",
+            "Données agrégées, 0 échantillon",
+            "Balance, 12 échantillons",
+          ],
+          several:
+            "Les sources Health et Health Auto Export seront fusionnées dans Withings, qui garde son nom et son type.",
+          one: "La source Health Auto Export sera fusionnée dans Withings, qui garde son nom et son type.",
+          cancel: "Annuler",
+          submit: "Fusionner",
+          errors: [
+            "La source qui garde les données ne peut pas faire partie des sources fusionnées avec elle. Rechargez la page et réessayez.",
+            "Une fusion de sources est en cours. Attendez qu'elle se termine, puis réessayez.",
+            "Verve n'a pas pu accepter cette requête. Rechargez la page et réessayez.",
+          ],
+          started:
+            "La fusion se poursuit en arrière-plan. Les sources fusionnées affichent Fusion en cours jusqu'à ce qu'elle se termine.",
+          merging: "Fusion en cours",
+        },
+        deletion: {
+          title: "Supprimer les données de MyFitnessPal",
+          several:
+            "Supprimer 1 284 échantillons et 3 entraînements de MyFitnessPal entre 2019 et 2021.",
+          oneTitle: "Supprimer les données de Withings",
+          one: "Supprimer 1 échantillon et 1 entraînement de Withings en 2026.",
+          noDataTitle: "Supprimer les données de Health Auto Export",
+          noData: "Health Auto Export n'a aucune donnée.",
+          countingTitle: "Supprimer les données de Health",
+          counting: "Décompte des données de Health…",
+          irreversible:
+            "Verve supprime les données en arrière-plan. Une suppression est irréversible.",
+          block: "Bloquer pour les prochaines importations",
+          blockDescription:
+            "Verve écarte les données de cette source de toutes les prochaines importations, y compris ses nouvelles données. Vous pouvez retirer la règle depuis la page des règles de blocage.",
+          cancel: "Annuler",
+          submit: "Supprimer les données",
+          error:
+            "Une fusion de sources est en cours. Attendez qu'elle se termine, puis réessayez.",
+          started:
+            "La suppression se poursuit en arrière-plan : le nombre d'échantillons baisse à mesure que Verve supprime les données.",
+        },
         empty: {
           title: "Aucune source pour l'instant",
           description:
@@ -1656,6 +1851,203 @@ describe("sources page", () => {
         expect(await within(dialog).findByRole("alert")).toHaveTextContent(
           notFound,
         );
+      },
+    );
+
+    it.each(languages)(
+      "given the app in $lng, then the selection, the merge, its targets with their counts, its summary with its plural, its errors, its notice and the merges in progress are translated",
+      async ({ lng, title, select, merge }) => {
+        const user = userEvent.setup();
+        const listed = fakeSources();
+        const answers = [
+          { status: 422, code: "target_among_merged" },
+          { status: 409, code: "merge_in_progress" },
+          { status: 422, code: "validation_failed" },
+        ];
+        server.use(
+          http.post(`${sourcesPath}/merge`, () => {
+            const answer = answers.shift();
+            if (answer !== undefined) {
+              return problemResponse({ title: "Error", ...answer });
+            }
+            listed.replace(
+              listed
+                .current()
+                .map((source) =>
+                  source.id === autoExport.id
+                    ? { ...source, mergedInto: scale.id }
+                    : source,
+                ),
+            );
+            return new HttpResponse(null, { status: 202 });
+          }),
+        );
+        await openTranslatedPage(lng, title);
+
+        const button = await screen.findByRole("button", {
+          name: merge.action,
+        });
+        expect(button).toHaveAccessibleDescription(merge.hint);
+        for (const displayName of ["Health", "Health Auto Export"]) {
+          await user.click(
+            within(await findSourceRow(displayName, title)).getByRole(
+              "checkbox",
+            ),
+          );
+        }
+        await user.click(
+          within(await findSourceRow("Withings", title)).getByRole("checkbox", {
+            name: select,
+          }),
+        );
+        await user.click(button);
+        let dialog = await screen.findByRole("dialog", { name: merge.title });
+        expect(dialog).toHaveAccessibleDescription(merge.description);
+        const targets = within(dialog).getByRole("radiogroup", {
+          name: merge.target,
+        });
+        const radios = within(targets).getAllByRole("radio");
+        expect(radios.map((radio) => texts(descriptionOf(radio)))).toEqual(
+          merge.details,
+        );
+        await user.click(
+          within(targets).getByRole("radio", { name: /^Withings/ }),
+        );
+        expect(texts(dialog)).toContain(merge.several);
+        await user.click(
+          within(dialog).getByRole("button", { name: merge.cancel }),
+        );
+        await dialogsClosed();
+
+        await user.click(
+          within(await findSourceRow("Health", title)).getByRole("checkbox"),
+        );
+        await user.click(button);
+        dialog = await screen.findByRole("dialog", { name: merge.title });
+        await user.click(
+          within(dialog).getByRole("radio", { name: /^Withings/ }),
+        );
+        expect(texts(dialog)).toContain(merge.one);
+        const submit = within(dialog).getByRole("button", {
+          name: merge.submit,
+        });
+        for (const error of merge.errors) {
+          await user.click(submit);
+          await waitFor(() => {
+            expect(within(dialog).getByRole("alert")).toHaveTextContent(error);
+          });
+        }
+        await user.click(submit);
+
+        await dialogsClosed();
+        await findStatus(merge.started);
+        await waitFor(async () => {
+          expect(
+            cellTexts(await findSourceRow("Health Auto Export", title)).at(-1),
+          ).toBe(merge.merging);
+        });
+      },
+    );
+
+    it.each(languages)(
+      "given the app in $lng, then the deletion, its counts with their plural, its period, a source without data, its option, its errors and its notice are translated",
+      async ({ lng, title, actions, menu, deletion }) => {
+        const user = userEvent.setup();
+        const listed = fakeSources([...allSources, myFitnessPal]);
+        fakeDataDeletions(listed);
+        server.use(
+          http.post<never, DataDeletionBody>(
+            deletionPreviewPath,
+            async ({ request }) => {
+              const { sourceId } = await request.json();
+              if (sourceId === healthApp.id) {
+                await delay("infinite");
+              }
+              return HttpResponse.json(
+                sourceId === myFitnessPal.id
+                  ? myFitnessPalPreview
+                  : sourceId === scale.id
+                    ? {
+                        samples: 1,
+                        workouts: 1,
+                        period: {
+                          start: "2026-11-08T09:00:00Z",
+                          end: "2026-11-08T10:00:00Z",
+                        },
+                      }
+                    : { samples: 0, workouts: 0 },
+              );
+            },
+          ),
+          http.post(
+            dataDeletionPath,
+            () =>
+              problemResponse({
+                title: "Error",
+                status: 409,
+                code: "merge_in_progress",
+              }),
+            { once: true },
+          ),
+        );
+        await openTranslatedPage(lng, title);
+
+        /** Opens the deletion of the source shown as `displayName`. */
+        const open = async (displayName: string, dialogTitle: string) => {
+          const opened = await openActions(
+            user,
+            displayName,
+            actions.replace("My watch", displayName),
+          );
+          await user.click(
+            within(opened).getByRole("menuitem", { name: menu.delete }),
+          );
+          return screen.findByRole("dialog", { name: dialogTitle });
+        };
+        /** Closes the deletion that `dialog` shows without sending it. */
+        const cancel = async (dialog: HTMLElement) => {
+          await user.click(
+            within(dialog).getByRole("button", { name: deletion.cancel }),
+          );
+          await dialogsClosed();
+        };
+
+        let dialog = await open("Health", deletion.countingTitle);
+        expect(texts(dialog)).toContain(deletion.counting);
+        await cancel(dialog);
+
+        dialog = await open("Health Auto Export", deletion.noDataTitle);
+        await waitFor(() => {
+          expect(texts(dialog)).toContain(deletion.noData);
+        });
+        await cancel(dialog);
+
+        dialog = await open("Withings", deletion.oneTitle);
+        await waitFor(() => {
+          expect(texts(dialog)).toContain(deletion.one);
+        });
+        await cancel(dialog);
+
+        dialog = await open("MyFitnessPal", deletion.title);
+        await waitFor(() => {
+          expect(texts(dialog)).toContain(deletion.several);
+        });
+        expect(dialog).toHaveTextContent(deletion.irreversible);
+        const block = within(dialog).getByRole("checkbox", {
+          name: new RegExp(`^${deletion.block}`),
+        });
+        expect(block).toHaveAccessibleDescription(deletion.blockDescription);
+        const submit = within(dialog).getByRole("button", {
+          name: deletion.submit,
+        });
+        await user.click(submit);
+        expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+          deletion.error,
+        );
+        await user.click(submit);
+
+        await dialogsClosed();
+        await findStatus(deletion.started);
       },
     );
 
