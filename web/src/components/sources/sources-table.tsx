@@ -9,7 +9,7 @@ import { useTranslation } from "react-i18next";
 
 import type { Source } from "@/api/generated";
 import { kindLabel } from "@/components/sources/labels";
-import { isMerging } from "@/components/sources/listed-sources";
+import { isMerging, mergeTargets } from "@/components/sources/listed-sources";
 import { SourceActions } from "@/components/sources/source-actions";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -22,8 +22,21 @@ import {
 } from "@/components/ui/table";
 import { formatDate, formatNumber } from "@/i18n/format";
 
+/**
+ * A row of the table: a source, with what the page decides about it. The
+ * columns read it from the row, so that a change of the selection or of the
+ * list re-renders the cells without remounting them, which keeps the focus.
+ */
+interface SourceRow {
+  source: Source;
+  /** Whether its box is checked. */
+  selected: boolean;
+  /** Whether its data can be deleted: not while others merge into it. */
+  canDeleteData: boolean;
+}
+
 const features = tableFeatures({});
-const columnHelper = createColumnHelper<typeof features, Source>();
+const columnHelper = createColumnHelper<typeof features, SourceRow>();
 
 /** How long a source stays new after it was first seen, in milliseconds. */
 const newForMs = 7 * 24 * 60 * 60 * 1000;
@@ -51,7 +64,8 @@ interface SourcesTableProps {
  * and last seen, and the menu of its actions. A source first seen in the 7
  * days before the page opened is marked new. A source merged into another
  * by a merge in progress says so in place of its actions, and cannot be
- * selected. The table scrolls on its own when it is wider than the page.
+ * selected. The data of the target of a merge in progress cannot be
+ * deleted. The table scrolls on its own when it is wider than the page.
  */
 export function SourcesTable({
   sources,
@@ -64,6 +78,14 @@ export function SourcesTable({
   const { t, i18n } = useTranslation();
   const lng = i18n.language;
   const [now] = useState(Date.now);
+  const rows = useMemo(() => {
+    const targets = mergeTargets(sources);
+    return sources.map((source): SourceRow => ({
+      source,
+      selected: selected.has(source.id),
+      canDeleteData: !targets.has(source.id),
+    }));
+  }, [sources, selected]);
 
   const columns = useMemo(() => {
     const formatDay = (iso: string) =>
@@ -79,7 +101,7 @@ export function SourcesTable({
           <span className="sr-only">{t("sources.columns.selection")}</span>
         ),
         cell: ({ row }) => {
-          const source = row.original;
+          const { source, selected: checked } = row.original;
           if (isMerging(source)) {
             return null;
           }
@@ -88,7 +110,7 @@ export function SourcesTable({
               <input
                 type="checkbox"
                 aria-label={t("sources.select", { name: source.displayName })}
-                checked={selected.has(source.id)}
+                checked={checked}
                 onChange={(event) => {
                   onSelect(source.id, event.target.checked);
                 }}
@@ -98,10 +120,11 @@ export function SourcesTable({
           );
         },
       }),
-      columnHelper.accessor("displayName", {
+      columnHelper.accessor(({ source }) => source.displayName, {
+        id: "displayName",
         header: () => t("sources.columns.source"),
         cell: ({ row }) => {
-          const source = row.original;
+          const { source } = row.original;
           const origin = originText(t, source);
           return (
             <div className="flex min-w-40 flex-col gap-1">
@@ -122,46 +145,53 @@ export function SourcesTable({
           );
         },
       }),
-      columnHelper.accessor("kind", {
+      columnHelper.accessor(({ source }) => source.kind, {
+        id: "kind",
         header: () => t("sources.columns.kind"),
         cell: ({ getValue }) => kindLabel(t, getValue()),
       }),
-      columnHelper.accessor("sampleCount", {
+      columnHelper.accessor(({ source }) => source.sampleCount, {
+        id: "sampleCount",
         header: () => t("sources.columns.samples"),
         cell: ({ getValue }) => formatNumber(getValue(), lng),
       }),
-      columnHelper.accessor("firstSeenAt", {
+      columnHelper.accessor(({ source }) => source.firstSeenAt, {
+        id: "firstSeenAt",
         header: () => t("sources.columns.firstSeen"),
         cell: ({ getValue }) => formatDay(getValue()),
       }),
-      columnHelper.accessor("lastSeenAt", {
+      columnHelper.accessor(({ source }) => source.lastSeenAt, {
+        id: "lastSeenAt",
         header: () => t("sources.columns.lastSeen"),
         cell: ({ getValue }) => formatDay(getValue()),
       }),
       columnHelper.display({
         id: "actions",
         header: () => t("sources.columns.actions"),
-        cell: ({ row }) =>
-          isMerging(row.original) ? (
+        cell: ({ row }) => {
+          const { source, canDeleteData } = row.original;
+          return isMerging(source) ? (
             <span className="text-muted-foreground">
               {t("sources.merging")}
             </span>
           ) : (
             <SourceActions
-              source={row.original}
+              source={source}
+              canDeleteData={canDeleteData}
               timeZone={timeZone}
               onDeleted={onDeleted}
             />
-          ),
+          );
+        },
       }),
     ]);
-  }, [t, lng, timeZone, now, selected, onSelect, onDeleted]);
+  }, [t, lng, timeZone, now, onSelect, onDeleted]);
 
   const table = useTable({
     features,
     columns,
-    data: sources,
-    getRowId: (source) => String(source.id),
+    data: rows,
+    getRowId: ({ source }) => String(source.id),
   });
 
   return (

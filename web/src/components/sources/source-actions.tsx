@@ -20,6 +20,8 @@ type ActionDialog = "rename" | "kind" | "delete";
 
 interface SourceActionsProps {
   source: Source;
+  /** Whether the data of the source can be deleted. */
+  canDeleteData: boolean;
   /** The timezone of the user, in which the dialogs show dates. */
   timeZone: string | null;
   /**
@@ -31,11 +33,12 @@ interface SourceActionsProps {
 
 /**
  * The menu of the actions on `source`, each behind a dialog: rename it,
- * change its kind, delete its data. Closing a dialog gives the focus back to
- * the button of the menu.
+ * change its kind, delete its data when `canDeleteData`. Closing a dialog
+ * gives the focus back to the button of the menu.
  */
 export function SourceActions({
   source,
+  canDeleteData,
   timeZone,
   onDeleted,
 }: SourceActionsProps) {
@@ -98,15 +101,17 @@ export function SourceActions({
           >
             {t("sources.kind.action")}
           </DropdownMenuItem>
-          <DropdownMenuItem
-            variant="destructive"
-            className="min-h-11"
-            onSelect={() => {
-              setDialog("delete");
-            }}
-          >
-            {t("sources.delete.action")}
-          </DropdownMenuItem>
+          {canDeleteData && (
+            <DropdownMenuItem
+              variant="destructive"
+              className="min-h-11"
+              onSelect={() => {
+                setDialog("delete");
+              }}
+            >
+              {t("sources.delete.action")}
+            </DropdownMenuItem>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
       {actionDialog("rename", <RenameSource source={source} onDone={close} />)}

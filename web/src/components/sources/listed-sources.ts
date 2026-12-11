@@ -32,6 +32,18 @@ export function sortByDisplayName(sources: Source[], lng: string): Source[] {
 }
 
 /**
+ * The ids of the sources that a merge in progress merges others into, whose
+ * data cannot be deleted until it ends.
+ */
+export function mergeTargets(sources: Source[]): ReadonlySet<number> {
+  return new Set(
+    sources.flatMap(({ mergedInto }) =>
+      mergedInto === null ? [] : [mergedInto],
+    ),
+  );
+}
+
+/**
  * Tells whether `source` is merged into another by a merge in progress,
  * which leaves no action on it.
  */
