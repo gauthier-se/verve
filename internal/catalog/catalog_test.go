@@ -814,6 +814,168 @@ func TestShipped_EntriesFollowTheRules(t *testing.T) {
 	require.Positive(t, kinds[catalog.KindCategory])
 }
 
+// unitDimensions are the dimensions of FR-2 of User preferences and profile that a quantity type of
+// each canonical unit can have. A type of another unit has none.
+var unitDimensions = map[string][]catalog.Dimension{
+	"kg":   {"weight", "mass"},
+	"m":    {"distance", "height", "length", "elevation"},
+	"kcal": {"energy"},
+	"degC": {"temperature"},
+	"m/s":  {"speed"},
+}
+
+// Given the shipped catalog, then every quantity type whose canonical unit is kg, m, kcal, degC or
+// m/s has a dimension that matches the unit, and a type of another unit or a category type has none.
+func TestShipped_QuantityTypeOfAUnitWithDimensions_HasADimensionOfItsUnit(t *testing.T) {
+	t.Parallel()
+
+	for _, typ := range shipped(t).Types() {
+		dimensions, ok := unitDimensions[typ.Unit]
+		if typ.Kind != catalog.KindQuantity || !ok {
+			require.Empty(t, typ.Dimension, "%s has the unit %s", typ.Key, typ.Unit)
+
+			continue
+		}
+
+		require.Contains(t, dimensions, typ.Dimension, "%s has the unit %s", typ.Key, typ.Unit)
+	}
+}
+
+// Given the shipped catalog, then a type of the dimension mass has a display unit, g, mg or mcg, and
+// a type of another dimension or without one has none.
+func TestShipped_MassType_HasADisplayUnit(t *testing.T) {
+	t.Parallel()
+
+	masses := 0
+
+	for _, typ := range shipped(t).Types() {
+		if typ.Dimension != "mass" {
+			require.Empty(t, typ.DisplayUnit, "%s is of the dimension %q", typ.Key, typ.Dimension)
+
+			continue
+		}
+
+		require.Contains(t, []string{"g", "mg", "mcg"}, typ.DisplayUnit, typ.Key)
+
+		masses++
+	}
+
+	require.Positive(t, masses)
+}
+
+// typeDimension is the dimension of a type, and the display unit of a mass type.
+type typeDimension struct {
+	dimension   catalog.Dimension
+	displayUnit string
+}
+
+// fr2Dimensions are the dimensions of the examples of FR-2 of User preferences and profile, and of
+// every other type of the units kg and m, which have several: a nutrient is mass in the unit that the
+// Health app shows it in.
+var fr2Dimensions = map[string]typeDimension{
+	// kg
+	"body_mass":                   {"weight", ""},
+	"lean_body_mass":              {"weight", ""},
+	"dietary_protein":             {"mass", "g"},
+	"dietary_carbohydrates":       {"mass", "g"},
+	"dietary_sugar":               {"mass", "g"},
+	"dietary_fiber":               {"mass", "g"},
+	"dietary_fat_total":           {"mass", "g"},
+	"dietary_fat_saturated":       {"mass", "g"},
+	"dietary_fat_monounsaturated": {"mass", "g"},
+	"dietary_fat_polyunsaturated": {"mass", "g"},
+	"dietary_cholesterol":         {"mass", "mg"},
+	"dietary_sodium":              {"mass", "mg"},
+	"dietary_potassium":           {"mass", "mg"},
+	"dietary_calcium":             {"mass", "mg"},
+	"dietary_iron":                {"mass", "mg"},
+	"dietary_magnesium":           {"mass", "mg"},
+	"dietary_phosphorus":          {"mass", "mg"},
+	"dietary_zinc":                {"mass", "mg"},
+	"dietary_copper":              {"mass", "mg"},
+	"dietary_manganese":           {"mass", "mg"},
+	"dietary_selenium":            {"mass", "mcg"},
+	"dietary_iodine":              {"mass", "mcg"},
+	"dietary_chromium":            {"mass", "mcg"},
+	"dietary_molybdenum":          {"mass", "mcg"},
+	"dietary_chloride":            {"mass", "mg"},
+	"dietary_vitamin_a":           {"mass", "mcg"},
+	"dietary_thiamin":             {"mass", "mg"},
+	"dietary_riboflavin":          {"mass", "mg"},
+	"dietary_niacin":              {"mass", "mg"},
+	"dietary_pantothenic_acid":    {"mass", "mg"},
+	"dietary_vitamin_b6":          {"mass", "mg"},
+	"dietary_biotin":              {"mass", "mcg"},
+	"dietary_folate":              {"mass", "mcg"},
+	"dietary_vitamin_b12":         {"mass", "mcg"},
+	"dietary_vitamin_c":           {"mass", "mg"},
+	"dietary_vitamin_d":           {"mass", "mcg"},
+	"dietary_vitamin_e":           {"mass", "mg"},
+	"dietary_vitamin_k":           {"mass", "mcg"},
+	"dietary_caffeine":            {"mass", "mg"},
+	// m
+	"distance_walking_running":      {"distance", ""},
+	"distance_cycling":              {"distance", ""},
+	"distance_wheelchair":           {"distance", ""},
+	"distance_swimming":             {"distance", ""},
+	"distance_downhill_snow_sports": {"distance", ""},
+	"distance_cross_country_skiing": {"distance", ""},
+	"distance_paddle_sports":        {"distance", ""},
+	"distance_rowing":               {"distance", ""},
+	"distance_skating_sports":       {"distance", ""},
+	"six_minute_walk_test_distance": {"distance", ""},
+	"height":                        {"height", ""},
+	"waist_circumference":           {"length", ""},
+	"hip_circumference":             {"length", ""},
+	"walking_step_length":           {"length", ""},
+	"running_stride_length":         {"length", ""},
+	"running_vertical_oscillation":  {"length", ""},
+	"underwater_depth":              {"elevation", ""},
+	// Examples of the other units.
+	"active_energy_burned":       {"energy", ""},
+	"dietary_energy_consumed":    {"energy", ""},
+	"body_temperature":           {"temperature", ""},
+	"sleeping_wrist_temperature": {"temperature", ""},
+	"walking_speed":              {"speed", ""},
+	"running_speed":              {"speed", ""},
+}
+
+// Given the examples of FR-2 and the other types of the units kg and m, then each has its dimension,
+// and a mass type its display unit, such as body_mass weight, height height, underwater_depth
+// elevation, dietary_protein mass in g, dietary_iron in mg and dietary_vitamin_d in mcg.
+func TestShipped_ExamplesOfFR2_HaveTheirDimension(t *testing.T) {
+	t.Parallel()
+
+	c := shipped(t)
+
+	for key, want := range fr2Dimensions {
+		t.Run(key, func(t *testing.T) {
+			t.Parallel()
+
+			typ, ok := typeByKey(c, key)
+			require.True(t, ok, "%s is not in the catalog", key)
+			require.Equal(t, want, typeDimension{typ.Dimension, typ.DisplayUnit})
+		})
+	}
+
+	for _, typ := range c.Types() {
+		if typ.Unit == "kg" || typ.Unit == "m" {
+			require.Contains(t, fr2Dimensions, typ.Key, "%s of the unit %s has no expected dimension", typ.Key, typ.Unit)
+		}
+	}
+}
+
+// typeByKey returns the type of c whose key is key.
+func typeByKey(c *catalog.Catalog, key string) (catalog.Type, bool) {
+	for _, typ := range c.Types() {
+		if typ.Key == key {
+			return typ, true
+		}
+	}
+
+	return catalog.Type{}, false
+}
+
 // haeSymptoms are the symptoms of the supported data page of the help center of Health Auto Export,
 // as the page names them, with the key of the type of the catalog that each one is.
 var haeSymptoms = map[string]string{
