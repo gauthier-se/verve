@@ -3,17 +3,10 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
-import type { CurrentUser } from "@/api/generated";
 import { getAdminStatusQueryKey } from "@/api/generated/@tanstack/react-query.gen";
 import { answerWarnings } from "@/test/admin-status";
-import { admin, fakeAuth, member, server } from "@/test/server";
-import { renderRoute } from "@/test/render";
-
-/** Opens `path` with a session of `user`. */
-function openWithSession(path: string, user: CurrentUser = member) {
-  server.use(...fakeAuth({ user, signedIn: true }));
-  return renderRoute(path);
-}
+import { admin, member, server } from "@/test/server";
+import { renderWithSession } from "@/test/render";
 
 /** The More tab of the tab bar. Tests run without the stylesheet, so it is always in the page. */
 async function findMore(name: string | RegExp = "More") {
@@ -46,7 +39,7 @@ describe("MoreMenu", () => {
     "given $role, when they open More with the keyboard, then the menu lists the entries without a tab, then Sign out, and Escape closes it and gives the focus back to More",
     async ({ user: account, items }) => {
       const user = userEvent.setup();
-      openWithSession("/", account);
+      renderWithSession("/", account);
       const more = await findMore();
 
       more.focus();
@@ -77,7 +70,7 @@ describe("MoreMenu", () => {
 
   it("given the menu open, when the user moves to Settings with the arrow keys and presses Enter, then the account settings open and the menu closes", async () => {
     const user = userEvent.setup();
-    const { router } = openWithSession("/");
+    const { router } = renderWithSession("/");
     const more = await findMore();
 
     more.focus();
@@ -107,7 +100,7 @@ describe("MoreMenu", () => {
 
   it("given a page of an entry of More, then the More tab looks and reads as holding the current page, and the menu marks the entry as the current page", async () => {
     const user = userEvent.setup();
-    openWithSession("/settings/tokens");
+    renderWithSession("/settings/tokens");
     const more = await findMore();
 
     await waitFor(() => {
@@ -126,7 +119,7 @@ describe("MoreMenu", () => {
   });
 
   it("given Today, then the More tab neither looks nor reads as current", async () => {
-    openWithSession("/");
+    renderWithSession("/");
     const more = await findMore();
 
     expect(
@@ -139,7 +132,7 @@ describe("MoreMenu", () => {
   it("given an admin and a warning, then the More tab and the Admin entry of its menu carry the warning mark", async () => {
     const user = userEvent.setup();
     server.use(answerWarnings("public_url_missing"));
-    openWithSession("/", admin);
+    renderWithSession("/", admin);
 
     const more = await findMore(/^More/);
     expect(
@@ -164,7 +157,7 @@ describe("MoreMenu", () => {
   it("given an admin and no warning, then neither the More tab nor the Admin entry carries a mark", async () => {
     const user = userEvent.setup();
     server.use(answerWarnings());
-    const { queryClient } = openWithSession("/", admin);
+    const { queryClient } = renderWithSession("/", admin);
 
     const more = await findMore();
     await waitFor(() => {
@@ -186,7 +179,7 @@ describe("MoreMenu", () => {
 
   it("given a member, then the More tab carries no mark, and the menu has no Admin entry", async () => {
     const user = userEvent.setup();
-    openWithSession("/");
+    renderWithSession("/");
 
     const more = await findMore();
     expect(within(more).queryByRole("img")).not.toBeInTheDocument();
@@ -201,7 +194,7 @@ describe("MoreMenu", () => {
 
   it("given a session, when the user signs out from More, then the app shows the login page, and a protected route asks to log in again", async () => {
     const user = userEvent.setup();
-    const { router } = openWithSession("/");
+    const { router } = renderWithSession("/");
 
     await user.click(await findMore());
     await user.click(await screen.findByRole("menuitem", { name: "Sign out" }));
@@ -221,7 +214,7 @@ describe("MoreMenu", () => {
 
   it("given the sign out fails, when the user signs out from More, then the menu says so and the app stays on the page", async () => {
     const user = userEvent.setup();
-    const { router } = openWithSession("/");
+    const { router } = renderWithSession("/");
     server.use(http.post("/api/v1/auth/logout", () => HttpResponse.error()));
 
     await user.click(await findMore());

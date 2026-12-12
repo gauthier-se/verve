@@ -3,7 +3,6 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
-import type { CurrentUser } from "@/api/generated";
 import {
   getAdminStatusQueryKey,
   getMetaQueryKey,
@@ -12,14 +11,8 @@ import { initI18n } from "@/i18n";
 import { adminStatusPath, answerWarnings } from "@/test/admin-status";
 import { problemResponse } from "@/test/problem";
 import { admin, fakeAuth, member, meta, server } from "@/test/server";
-import { renderRoute } from "@/test/render";
+import { renderRoute, renderWithSession } from "@/test/render";
 import { recordRequests } from "@/test/requests";
-
-/** Opens `path` with a session of `user`. */
-function openWithSession(path: string, user: CurrentUser = member) {
-  server.use(...fakeAuth({ user, signedIn: true }));
-  return renderRoute(path);
-}
 
 /** The bottom tab bar of a phone. Tests run without the stylesheet, so it is always in the page. */
 function findTabBar() {
@@ -46,7 +39,7 @@ describe("AppLayout", () => {
           HttpResponse.json({ ...meta, version: "2.4.0" }),
         ),
       );
-      openWithSession("/");
+      renderWithSession("/");
 
       const footer = await screen.findByRole("contentinfo");
       expect(
@@ -55,7 +48,7 @@ describe("AppLayout", () => {
     });
 
     it("given the app loads, then a header shows the product name linking to the home page and the main area shows the current route", async () => {
-      openWithSession("/");
+      renderWithSession("/");
 
       const header = await screen.findByRole("banner");
       expect(
@@ -77,7 +70,7 @@ describe("AppLayout", () => {
           }),
         ),
       );
-      const { queryClient } = openWithSession("/");
+      const { queryClient } = renderWithSession("/");
 
       await waitFor(() => {
         expect(queryClient.getQueryState(getMetaQueryKey())?.status).toBe(
@@ -99,7 +92,7 @@ describe("AppLayout", () => {
 
   describe("tab bar", () => {
     it("given a session on a phone, then the tab bar holds Today and More, each with an icon and a label, and marks Today on the home page", async () => {
-      openWithSession("/");
+      renderWithSession("/");
 
       const tabBar = await findTabBar();
       const tabs = within(tabBar).getAllByRole("listitem");
@@ -115,7 +108,7 @@ describe("AppLayout", () => {
     });
 
     it("given a session on another page than Today, then the tab bar does not mark Today", async () => {
-      openWithSession("/imports");
+      renderWithSession("/imports");
 
       const tabBar = await findTabBar();
       expect(
@@ -127,7 +120,7 @@ describe("AppLayout", () => {
     });
 
     it("given a session, then the header shows the product name without the navigation or a user menu", async () => {
-      openWithSession("/");
+      renderWithSession("/");
 
       await findTabBar();
       const header = screen.getByRole("banner");
@@ -165,7 +158,7 @@ describe("AppLayout", () => {
     ])(
       "given $role on a wide screen, then the sidebar lists the pages in order, then the username above Sign out",
       async ({ user, links }) => {
-        openWithSession("/", user);
+        renderWithSession("/", user);
 
         const sidebar = await findSidebar();
         expect(
@@ -194,7 +187,7 @@ describe("AppLayout", () => {
     ])(
       "given an admin on $path, then the sidebar marks $current alone as the current page",
       async ({ path, current }) => {
-        openWithSession(path, admin);
+        renderWithSession(path, admin);
 
         const sidebar = await findSidebar();
         await waitFor(() => {
@@ -210,7 +203,7 @@ describe("AppLayout", () => {
 
     it("given a session, when the user chooses Settings in the sidebar, then the account settings open", async () => {
       const user = userEvent.setup();
-      const { router } = openWithSession("/");
+      const { router } = renderWithSession("/");
 
       const sidebar = await findSidebar();
       await user.click(within(sidebar).getByRole("link", { name: "Settings" }));
@@ -252,7 +245,7 @@ describe("AppLayout", () => {
         const i18n = await initI18n();
         await i18n.changeLanguage(lng);
         server.use(answerWarnings(...codes));
-        openWithSession("/", admin);
+        renderWithSession("/", admin);
 
         const sidebar = await screen.findByRole("navigation", { name });
         const link = within(sidebar).getByRole("link", {
@@ -268,7 +261,7 @@ describe("AppLayout", () => {
 
     it("given an admin and no warning, then the Admin link of the sidebar carries no mark", async () => {
       server.use(answerWarnings());
-      const { queryClient } = openWithSession("/", admin);
+      const { queryClient } = renderWithSession("/", admin);
 
       const sidebar = await findSidebar();
       await waitFor(() => {
@@ -286,7 +279,7 @@ describe("AppLayout", () => {
   describe("account", () => {
     it("given a session, then no user menu is left: the username shows in the sidebar and the More menu", async () => {
       const user = userEvent.setup();
-      openWithSession("/");
+      renderWithSession("/");
 
       const sidebar = await findSidebar();
       expect(within(sidebar).getByText("alice")).toBeInTheDocument();
@@ -306,7 +299,7 @@ describe("AppLayout", () => {
 
     it("given a session, when the user signs out from the sidebar, then the app shows the login page, and a protected route asks to log in again", async () => {
       const user = userEvent.setup();
-      const { router } = openWithSession("/");
+      const { router } = renderWithSession("/");
 
       const sidebar = await findSidebar();
       await user.click(
@@ -328,7 +321,7 @@ describe("AppLayout", () => {
 
     it("given the sign out fails, when the user signs out from the sidebar, then the sidebar says so and the app stays on the page", async () => {
       const user = userEvent.setup();
-      const { router } = openWithSession("/");
+      const { router } = renderWithSession("/");
       server.use(http.post("/api/v1/auth/logout", () => HttpResponse.error()));
 
       const sidebar = await findSidebar();
@@ -390,7 +383,7 @@ describe("AppLayout", () => {
         const i18n = await initI18n();
         await i18n.changeLanguage(lng);
         const user = userEvent.setup();
-        openWithSession("/", admin);
+        renderWithSession("/", admin);
 
         const bar = await screen.findByRole("navigation", { name: tabBar });
         expect(
@@ -460,7 +453,7 @@ describe("AppLayout", () => {
     it("given an admin and a warning, when they open an admin page, then the marks and the banner read one request", async () => {
       const requests = recordRequests();
       server.use(answerWarnings("public_url_missing"));
-      openWithSession("/admin/users", admin);
+      renderWithSession("/admin/users", admin);
 
       expect(
         await screen.findByRole("region", { name: "Configuration warnings" }),
@@ -477,7 +470,7 @@ describe("AppLayout", () => {
       "given a member, when they open %s, then the app never calls the status of the instance",
       async (path) => {
         const requests = recordRequests();
-        openWithSession(path);
+        renderWithSession(path);
 
         await findSidebar();
         // The import banner queries the imports on every page of a session.
