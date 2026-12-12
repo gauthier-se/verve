@@ -1,5 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { http } from "msw";
 import {
@@ -13,7 +13,7 @@ import {
 } from "vitest";
 
 import type { HaeAutomation } from "@/api/generated";
-import { fakeAutomations } from "@/test/hae-automations";
+import { fakeAutomations, metricsAutomation } from "@/test/hae-automations";
 import { problemResponse } from "@/test/problem";
 import { renderRoute } from "@/test/render";
 import { fakeAuth, member, server } from "@/test/server";
@@ -35,10 +35,10 @@ const stepHeadings = [
 
 /**
  * Opens the Health Auto Export page of `member` with `automations`, then the
- * wizard with its button, and returns the wizard.
+ * wizard with its button, and returns the wizard and the fake automations.
  */
 async function openWizard(user: UserEvent, automations: HaeAutomation[] = []) {
-  fakeAutomations(automations);
+  const fake = fakeAutomations(automations);
   server.use(...fakeAuth({ user: member, signedIn: true }));
   const rendered = renderRoute("/settings/health-auto-export");
   await user.click(
@@ -47,7 +47,7 @@ async function openWizard(user: UserEvent, automations: HaeAutomation[] = []) {
   const wizard = await screen.findByRole("dialog", {
     name: "Connect Health Auto Export",
   });
-  return { ...rendered, wizard };
+  return { ...rendered, wizard, automations: fake };
 }
 
 /** The heading of the current step of `wizard`, once it shows `name`. */
@@ -70,6 +70,40 @@ async function goToStep(user: UserEvent, wizard: HTMLElement, step: number) {
     await user.click(within(wizard).getByRole("button", { name: "Next" }));
     await findStep(wizard, stepHeadings[2]);
   }
+  if (step >= 4) {
+    await user.click(within(wizard).getByRole("button", { name: "Next" }));
+    await findStep(wizard, stepHeadings[3]);
+  }
+}
+
+/**
+ * Fakes the timers, which the polls of the wizard use, with timers that also
+ * advance on their own with real time, and returns a user that advances them.
+ */
+function useAdvancingTimers() {
+  vi.useRealTimers();
+  vi.useFakeTimers({
+    toFake: [
+      "setTimeout",
+      "clearTimeout",
+      "setInterval",
+      "clearInterval",
+      "Date",
+    ],
+    shouldAdvanceTime: true,
+  });
+  vi.setSystemTime(now);
+  return userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+}
+
+/** Advances the timers by `ms` milliseconds, with the updates they cause. */
+async function advance(ms: number) {
+  await act(() => vi.advanceTimersByTimeAsync(ms));
+}
+
+/** An ISO time `seconds` seconds after `now`. */
+function afterNow(seconds: number) {
+  return new Date(now.getTime() + seconds * 1000).toISOString();
 }
 
 /** The texts of the cells of each row of `table`, without its header. */
@@ -349,6 +383,134 @@ describe("Connect Health Auto Export wizard", () => {
     });
   });
 
+  describe("first sync", () => {
+    it("given the last step, then it waits for the first request and links to the imports page, whose report tells why an import failed", async () => {
+      const user = userEvent.setup();
+      fakeTokens();
+      const { wizard } = await openWizard(user);
+      await goToStep(user, wizard, 4);
+
+      expect(within(wizard).getByRole("status")).toHaveTextContent(
+        "Waiting for the first request",
+      );
+      expect(
+        within(wizard).getByText(
+          "Each request of the app becomes an import. If one fails, its report on the imports page tells why.",
+        ),
+      ).toBeInTheDocument();
+      expect(
+        within(wizard).getByRole("link", { name: "Open the imports page" }),
+      ).toHaveAttribute("href", "/imports");
+    });
+
+    it("given the last step, then the wizard fetches the automations every 5 seconds", async () => {
+      const user = useAdvancingTimers();
+      fakeTokens();
+      const { wizard, automations } = await openWizard(user);
+      await goToStep(user, wizard, 4);
+      await waitFor(() => {
+        expect(automations.lists.count).toBeGreaterThan(0);
+      });
+      const before = automations.lists.count;
+
+      await advance(4_000);
+      expect(automations.lists.count).toBe(before);
+      await advance(1_500);
+      await waitFor(() => {
+        expect(automations.lists.count).toBe(before + 1);
+      });
+      await advance(5_000);
+      await waitFor(() => {
+        expect(automations.lists.count).toBe(before + 2);
+      });
+    });
+
+    it("given an automation whose last request came before the wizard started, when the wizard fetches the automations again, then it still waits for the first request", async () => {
+      const user = useAdvancingTimers();
+      fakeTokens();
+      const { wizard, automations } = await openWizard(user, [
+        metricsAutomation,
+      ]);
+      await goToStep(user, wizard, 4);
+      const before = automations.lists.count;
+
+      await advance(5_500);
+
+      await waitFor(() => {
+        expect(automations.lists.count).toBeGreaterThan(before);
+      });
+      expect(within(wizard).getByRole("status")).toHaveTextContent(
+        "Waiting for the first request",
+      );
+    });
+
+    it("given the last step, when an automation sends its first request after the wizard started and then its first data, then the wizard says First request received, then First data received", async () => {
+      const user = useAdvancingTimers();
+      fakeTokens();
+      const { wizard, automations } = await openWizard(user, [
+        metricsAutomation,
+      ]);
+      await goToStep(user, wizard, 4);
+
+      // An empty payload: the request completes without data.
+      automations.replace([
+        {
+          ...metricsAutomation,
+          lastRequestAt: afterNow(60),
+          lastCompletedAt: afterNow(61),
+        },
+      ]);
+      await advance(5_500);
+      await waitFor(() => {
+        expect(within(wizard).getByRole("status")).toHaveTextContent(
+          "First request received",
+        );
+      });
+
+      automations.replace([
+        {
+          ...metricsAutomation,
+          lastRequestAt: afterNow(120),
+          lastCompletedAt: afterNow(122),
+          lastDataAt: afterNow(122),
+        },
+      ]);
+      await advance(5_500);
+      await waitFor(() => {
+        expect(within(wizard).getByRole("status")).toHaveTextContent(
+          "First data received",
+        );
+      });
+    });
+
+    it("given a first request that arrives while the page explains Health Auto Export, then the wizard stays open and the page lists the automation", async () => {
+      const user = useAdvancingTimers();
+      fakeTokens();
+      const { wizard, automations } = await openWizard(user);
+      await goToStep(user, wizard, 4);
+
+      automations.replace([
+        {
+          ...metricsAutomation,
+          lastRequestAt: afterNow(60),
+          lastCompletedAt: afterNow(61),
+          lastDataAt: afterNow(61),
+        },
+      ]);
+      await advance(5_500);
+
+      await waitFor(() => {
+        expect(within(wizard).getByRole("status")).toHaveTextContent(
+          "First data received",
+        );
+      });
+      await user.click(within(wizard).getByRole("button", { name: "Done" }));
+      expect(
+        await screen.findByRole("table", { name: "Health Auto Export" }),
+      ).toHaveTextContent("Verve metrics");
+    });
+  });
+
   describe("closing", () => {
     it.each([
       {
@@ -372,6 +534,17 @@ describe("Connect Health Auto Export wizard", () => {
         how: "chooses Close",
         close: (user: UserEvent, wizard: HTMLElement) =>
           user.click(within(wizard).getByRole("button", { name: "Close" })),
+      },
+      {
+        step: 4,
+        how: "presses Escape",
+        close: (user: UserEvent) => user.keyboard("{Escape}"),
+      },
+      {
+        step: 4,
+        how: "chooses Done",
+        close: (user: UserEvent, wizard: HTMLElement) =>
+          user.click(within(wizard).getByRole("button", { name: "Done" })),
       },
     ])(
       "given the wizard at step $step, when the user $how, then the token leaves memory and stays on the tokens page",
