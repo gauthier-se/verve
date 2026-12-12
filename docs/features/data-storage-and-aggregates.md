@@ -87,7 +87,7 @@ All quantity and category samples are stored generically, workouts and routes ha
 
     Any other statistic answers `422` with the stable message `statistic_unsupported`. The mean of a cumulative type is over the days with data of the bucket.
   - `auto` picks the smallest of `hour`, `day`, `week`, `month` and `year` that yields at most 400 points, and `year` when none does. An explicit bucket that yields more than 5,000 points answers `422` with the stable message `too_many_points`, and so does `auto` when even `year` does. A `to` before `from` answers `422` with the stable message `period_invalid`.
-  - Weeks start on Monday until the week start preference of [User preferences and profile](user-preferences-and-profile.md) (M2).
+  - Weeks start on the week start of the user ([User preferences and profile](user-preferences-and-profile.md) FR-4, M2), and on Monday for a user without one, as for every user in M1.
   - The answer holds the bucket used, the canonical unit, the points (start and value, empty buckets omitted) and `updating`, true when a range of `aggregate_dirty_ranges` of that user and type overlaps the period.
   - The start of a point is a UTC instant: the local hour, or the local midnight that starts its day, week, month or year. A week, month or year that starts before `from` or ends after `to` holds the days of the period only.
   - A curated type without samples of the user answers no points. An uncurated type without samples of the user answers `404`, as it is not listed to them (FR-2).

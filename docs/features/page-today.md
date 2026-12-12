@@ -31,18 +31,20 @@ The home page: a glanceable overview of the current day with the key metrics, ea
 
 - **FR-1**: Default cards, shown only when data exists:
 
-  | Card | Content |
-  |---|---|
-  | Steps | Total, progress to goal, hourly bars |
-  | Active energy | Total, hourly bars |
-  | Exercise minutes | Total, weekly progress to goal |
-  | Resting heart rate | Latest value |
-  | Heart rate variability | Latest value (SDNN) |
-  | Sleep | Last night: total sleep, time in bed, stage bar, bedtime and wake time |
-  | Weight | Latest weigh-in with its date, and the trend weight (M3) |
-  | Nutrition | Calories and macros consumed, against plan targets when a plan is active (targets in M3) |
-  | Last workout | Type, date, duration, distance, map thumbnail when a route exists |
-  | Plan (M3) | Days into the plan, trend weight versus trajectory, next check-in date |
+  | Card | Id | Content |
+  |---|---|---|
+  | Steps | `steps` | Total, progress to goal, hourly bars |
+  | Active energy | `active_energy` | Total, hourly bars |
+  | Exercise minutes | `exercise_minutes` | Total, weekly progress to goal |
+  | Resting heart rate | `resting_heart_rate` | Latest value |
+  | Heart rate variability | `heart_rate_variability` | Latest value (SDNN) |
+  | Sleep | `sleep` | Last night: total sleep, time in bed, stage bar, bedtime and wake time |
+  | Weight | `weight` | Latest weigh-in with its date, and the trend weight (M3) |
+  | Nutrition | `nutrition` | Calories and macros consumed, against plan targets when a plan is active (targets in M3) |
+  | Last workout | `last_workout` | Type, date, duration, distance, map thumbnail when a route exists |
+  | Plan (M3) | `plan` | Days into the plan, trend weight versus trajectory, next check-in date |
+
+  The id names the card in the Today layout ([User preferences and profile](user-preferences-and-profile.md) FR-13) and never changes, so that a stored layout survives a new version.
 
   In M2, the weight card shows the latest weigh-in with its date and the deltas of FR-2, and the nutrition card the calories and macros consumed, without targets. The trend weight joins the weight card with [Energy expenditure estimation](goals-energy-expenditure.md) (FR-2 there), and the targets and the plan card come with [Plans and weekly check-ins](goals-plans-and-check-ins.md), in M3.
 
@@ -50,7 +52,7 @@ The home page: a glanceable overview of the current day with the key metrics, ea
 - **FR-3**: For cumulative metrics on the current day, the comparison is made against the average at the same time of day, so that a morning is not compared to full days.
 - **FR-4**: Day navigation (previous, next, date picker) shows any past day with the same layout.
 - **FR-5**: A sync status line shows the last data received per origin, in warning color when older than the stale threshold of the user ([User preferences and profile](user-preferences-and-profile.md) FR-12, 24 hours by default), with a link to the import history.
-- **FR-6**: Users can hide cards and reorder them. The layout is stored server-side, as the Today layout preference ([User preferences and profile](user-preferences-and-profile.md) FR-13).
+- **FR-6**: Users can hide cards and reorder them. The layout is stored server-side, as the Today layout preference ([User preferences and profile](user-preferences-and-profile.md) FR-13), which names the cards by their id (FR-1).
 - **FR-7**: The page refreshes its data when the app regains focus and every 5 minutes while visible.
 
 ## UX notes

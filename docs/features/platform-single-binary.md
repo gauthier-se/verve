@@ -59,7 +59,7 @@ Verve ships as one executable named `verve`. It serves the REST API and the web 
 
 - When the SPA cannot reach the API (a network error, 502 or 504 from a reverse proxy, or a 503 that does not come from Verve, as a proxy answers when its backend is down), it shows a dedicated "server unreachable" screen with a retry button and retries automatically every 5 seconds. While the server applies its migrations (503 with the code `starting`), it shows a "Verve is starting" screen, retried the same way. The layout comes back without reload once the API answers.
 - The footer shows `Verve <version>` from `/api/v1/meta`.
-- The dark theme follows the system preference (`prefers-color-scheme`) until the theme preference arrives in M2.
+- The theme follows the system preference (`prefers-color-scheme`) in M1, and the theme preference of the user from M2 ([User preferences and profile](user-preferences-and-profile.md) FR-6). The preferences come from the API, so a reload would show the wrong theme until they load: the web app keeps the last theme of the session in `localStorage["verve.theme"]` (`light`, `dark` or `system`), written each time the preferences load or the theme changes, and applies it before the first render, from a small script that `index.html` loads in its `<head>` before the bundle, since the security policy allows no inline script ([Architecture](../architecture.md#security-baseline)). Without the entry, such as before the first login, the theme follows `prefers-color-scheme`. Logout removes it. The entry is only a cache: the preference stays the truth.
 
 ## Data and API notes
 
