@@ -134,7 +134,7 @@ SQLite allows one writer at a time. The database runs in WAL mode with two conne
 | Server state | TanStack Query 5 |
 | Tables | TanStack Table 9 |
 | Forms | TanStack Form 1 |
-| Charts | TanStack Charts 1.x behind wrapper components ([ADR 0003](decisions/0003-tanstack-charts-behind-wrappers.md)) |
+| Charts | TanStack Charts 1.x behind wrapper components ([ADR 0003](decisions/0003-tanstack-charts-behind-wrappers.md)), whose contract is [ADR 0016](decisions/0016-chart-wrapper-contract.md) |
 | Drag and drop | dnd-kit (`@dnd-kit/core` 6, `@dnd-kit/sortable` 10) behind one sortable list component, with its keyboard sensor and translated announcements |
 | API client | generated from the OpenAPI spec with Hey API (`@hey-api/openapi-ts`) and its TanStack Query plugin |
 | UI | Tailwind CSS 4 and shadcn/ui |

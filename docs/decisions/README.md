@@ -6,7 +6,7 @@ Short records of structural decisions: context, decision, consequences and rejec
 |---|---|---|
 | [0001](0001-sqlite-behind-storage-interface.md) | SQLite behind a storage interface | Accepted |
 | [0002](0002-tanstack-router-without-start.md) | TanStack Router without TanStack Start | Accepted |
-| [0003](0003-tanstack-charts-behind-wrappers.md) | TanStack Charts behind wrapper components | Accepted |
+| [0003](0003-tanstack-charts-behind-wrappers.md) | TanStack Charts behind wrapper components | Accepted, wrapper contract in 0016 |
 | [0004](0004-huma-code-first-openapi.md) | Huma for a code-first OpenAPI API | Accepted |
 | [0005](0005-server-side-sessions.md) | Server-side sessions for every login method | Accepted |
 | [0006](0006-agpl-license.md) | AGPL-3.0 license | Accepted |
@@ -19,3 +19,4 @@ Short records of structural decisions: context, decision, consequences and rejec
 | [0013](0013-case-folded-logins.md) | Case-insensitive logins through folded columns | Accepted |
 | [0014](0014-route-encoding.md) | Columnar, delta encoded routes compressed with zstd | Accepted |
 | [0015](0015-handwritten-tus-server.md) | A handwritten tus server for XML uploads | Accepted |
+| [0016](0016-chart-wrapper-contract.md) | The contract of the chart wrappers | Accepted |
