@@ -204,6 +204,59 @@ func TestListMetrics_ListsEveryCuratedType(t *testing.T) {
 	}, got["sleep_analysis"])
 }
 
+// Given curated types with a dimension, then each carries its dimension, and a mass type also its
+// display unit. Given a curated type without a dimension, or an uncurated type, even of the unit kg,
+// then both are left out.
+func TestListMetrics_CuratedTypeWithADimension_CarriesItsDimension(t *testing.T) {
+	t.Parallel()
+
+	m := newMetricsTest(t)
+	uncurated := m.mustEnsureUncurated(t, "HKQuantityTypeIdentifierFutureMass", "kg")
+	m.mustStoreSamples(t, m.alice, m.aliceSource, uncurated, time.Date(2025, 3, 1, 8, 0, 0, 0, time.UTC))
+
+	rec := getWith(t, m.handler, metricsPath, m.aliceCookie)
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+
+	var body struct {
+		Items []map[string]json.RawMessage `json:"items"`
+	}
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+
+	// dimensions holds, by key, the dimension and display unit fields that each type carries.
+	dimensions := make(map[string]map[string]string, len(body.Items))
+
+	for _, item := range body.Items {
+		var key string
+		require.NoError(t, json.Unmarshal(item["key"], &key))
+
+		fields := map[string]string{}
+
+		for _, field := range []string{"dimension", "displayUnit"} {
+			if raw, ok := item[field]; ok {
+				fields[field] = string(raw)
+			}
+		}
+
+		dimensions[key] = fields
+	}
+
+	for key, want := range map[string]map[string]string{
+		"body_mass":                {"dimension": `"weight"`},
+		"distance_walking_running": {"dimension": `"distance"`},
+		"underwater_depth":         {"dimension": `"elevation"`},
+		"walking_speed":            {"dimension": `"speed"`},
+		"dietary_protein":          {"dimension": `"mass"`, "displayUnit": `"g"`},
+		"dietary_iron":             {"dimension": `"mass"`, "displayUnit": `"mg"`},
+		"dietary_vitamin_d":        {"dimension": `"mass"`, "displayUnit": `"mcg"`},
+		"heart_rate":               {},
+		"sleep_analysis":           {},
+		uncurated.Key:              {},
+	} {
+		require.Contains(t, dimensions, key)
+		require.Equal(t, want, dimensions[key], key)
+	}
+}
+
 // Given samples of a type, then its availability holds the first and last start and the count of my
 // samples, in RFC 3339 UTC, whatever the samples of another user. Given none, then it is null.
 func TestListMetrics_AvailabilityCountsMySamples(t *testing.T) {
