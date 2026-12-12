@@ -343,6 +343,83 @@ describe("AppLayout", () => {
     });
   });
 
+  describe("translations", () => {
+    it.each([
+      {
+        lng: "en",
+        tabBar: "Tab bar",
+        tabs: ["Today", "More"],
+        moreTab: "More",
+        sidebar: "Main",
+        entries: ["Today", "Imports", "Settings", "Administration"],
+        more: ["Imports", "Settings", "Administration", "Sign out"],
+        signOut: "Sign out",
+      },
+      {
+        lng: "fr",
+        tabBar: "Barre d'onglets",
+        tabs: ["Aujourd'hui", "Plus"],
+        moreTab: "Plus",
+        sidebar: "Principale",
+        entries: [
+          "Aujourd'hui",
+          "Importations",
+          "Paramètres",
+          "Administration",
+        ],
+        more: [
+          "Importations",
+          "Paramètres",
+          "Administration",
+          "Se déconnecter",
+        ],
+        signOut: "Se déconnecter",
+      },
+    ])(
+      "given an admin in $lng, then the tab bar, the More menu and the sidebar are translated",
+      async ({
+        lng,
+        tabBar,
+        tabs,
+        moreTab,
+        sidebar,
+        entries,
+        more,
+        signOut,
+      }) => {
+        const i18n = await initI18n();
+        await i18n.changeLanguage(lng);
+        const user = userEvent.setup();
+        openWithSession("/", admin);
+
+        const bar = await screen.findByRole("navigation", { name: tabBar });
+        expect(
+          within(bar)
+            .getAllByRole("listitem")
+            .map((tab) => tab.textContent),
+        ).toEqual(tabs);
+        const side = screen.getByRole("navigation", { name: sidebar });
+        expect(
+          within(side)
+            .getAllByRole("link")
+            .map((link) => link.textContent),
+        ).toEqual(entries);
+        expect(
+          within(side).getByRole("button", { name: signOut }),
+        ).toBeInTheDocument();
+
+        await user.click(within(bar).getByRole("button", { name: moreTab }));
+
+        const menu = await screen.findByRole("menu");
+        expect(
+          within(menu)
+            .getAllByRole("menuitem")
+            .map((item) => item.textContent),
+        ).toEqual(more);
+      },
+    );
+  });
+
   describe("pages without a session", () => {
     it.each([
       { path: "/login", heading: "Log in", auth: { user: member } },
