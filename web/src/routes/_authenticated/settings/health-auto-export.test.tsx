@@ -244,6 +244,24 @@ describe("Health Auto Export page", () => {
       expect(screen.queryByRole("table")).not.toBeInTheDocument();
     });
 
+    it("given the automations cannot be loaded, then the page still offers the wizard", async () => {
+      server.use(
+        http.get(automationsPath, () =>
+          problemResponse({
+            title: "Internal Server Error",
+            status: 500,
+            code: "internal",
+          }),
+        ),
+      );
+      await openPage();
+
+      await screen.findByRole("alert");
+      expect(
+        screen.getByRole("button", { name: "Connect Health Auto Export" }),
+      ).toBeInTheDocument();
+    });
+
     it("given automations, then the page still offers the wizard", async () => {
       fakeAutomations();
       await openPage();

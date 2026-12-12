@@ -648,11 +648,13 @@ describe("Connect Health Auto Export wizard", () => {
       const wizard = await screen.findByRole("dialog", {
         name: "Connect Health Auto Export",
       });
-      await waitFor(() => {
-        expect(
-          within(wizard).getByRole("textbox", { name: "Token name" }),
-        ).toHaveFocus();
+      await waitFor(async () => {
+        expect(await findStep(wizard, stepHeadings[0])).toHaveFocus();
       });
+      await tabTo(
+        user,
+        within(wizard).getByRole("textbox", { name: "Token name" }),
+      );
       await user.keyboard("{Enter}");
 
       await waitFor(async () => {
