@@ -1,10 +1,13 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { errorMessage } from "@/api/errors";
+import type { HaeAutomation } from "@/api/generated";
 import {
   createTokenMutation,
+  listHealthAutoExportAutomationsOptions,
   listTokensQueryKey,
 } from "@/api/generated/@tanstack/react-query.gen";
 import { useAppForm } from "@/components/form/app-form";
@@ -32,12 +35,12 @@ import {
 import { docsLinks } from "@/lib/docs";
 
 /** The steps of the wizard, in order. */
-type Step = "token" | "connection" | "automations";
+const steps = ["token", "connection", "automations", "sync"] as const;
 
-const steps: Step[] = ["token", "connection", "automations"];
+type Step = (typeof steps)[number];
 
-/** The count of steps that the headings announce. */
-const stepCount = 4;
+/** How often the last step fetches the automations, in milliseconds. */
+const syncPollMs = 5_000;
 
 /** The name of the token by default: the name of the app, never translated. */
 const defaultTokenName = "Health Auto Export";
@@ -45,8 +48,9 @@ const defaultTokenName = "Health Auto Export";
 /**
  * The content of the "Connect Health Auto Export" dialog, which unmounts when
  * the dialog closes. It creates a token with the Health Auto Export preset,
- * shows the URL and the header to enter in the app, then the recommended
- * automations. The full token lives only in the result of its mutation,
+ * shows the URL and the header to enter in the app, the recommended
+ * automations, then waits for their first sync. The full token lives only in
+ * the result of its mutation,
  * which is never cached once nothing observes it, so the token leaves memory
  * with the wizard, while the list of tokens is fetched again with it.
  */
@@ -54,6 +58,8 @@ export function ConnectWizard() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [step, setStep] = useState<Step>("token");
+  // The first sync is the first request after this time.
+  const [startedAt] = useState(() => Date.now());
   const create = useMutation({
     ...createTokenMutation(),
     gcTime: 0,
@@ -96,6 +102,17 @@ export function ConnectWizard() {
           onBack={() => {
             setStep("connection");
           }}
+          onNext={() => {
+            setStep("sync");
+          }}
+        />
+      )}
+      {step === "sync" && (
+        <SyncStep
+          startedAt={startedAt}
+          onBack={() => {
+            setStep("automations");
+          }}
         />
       )}
     </div>
@@ -134,7 +151,7 @@ function StepSection({ step, title, children }: StepSectionProps) {
       >
         {t("healthAutoExport.connect.step", {
           current: steps.indexOf(step) + 1,
-          total: stepCount,
+          total: steps.length,
           title,
         })}
       </h3>
@@ -245,6 +262,7 @@ function ConnectionStep({ token, onNext }: ConnectionStepProps) {
 
 interface AutomationsStepProps {
   onBack: () => void;
+  onNext: () => void;
 }
 
 /**
@@ -252,7 +270,7 @@ interface AutomationsStepProps {
  * that they share, and a link to the guide. The guide opens apart from the
  * wizard, which would lose its token on leaving the page.
  */
-function AutomationsStep({ onBack }: AutomationsStepProps) {
+function AutomationsStep({ onBack, onNext }: AutomationsStepProps) {
   const { t } = useTranslation();
   const recommendedId = useId();
   const sharedId = useId();
@@ -406,6 +424,96 @@ function AutomationsStep({ onBack }: AutomationsStepProps) {
         >
           {t("healthAutoExport.connect.back")}
         </Button>
+        <Button size="lg" className="min-h-11" onClick={onNext}>
+          {t("healthAutoExport.connect.next")}
+        </Button>
+      </DialogFooter>
+    </StepSection>
+  );
+}
+
+/** How far the first sync of the app went. */
+type SyncStatus = "waiting" | "request" | "data";
+
+/**
+ * How far the first sync went after `startedAt`: no automation sent a
+ * request since, one did, or one of those also brought data since.
+ */
+function syncStatus(
+  automations: HaeAutomation[] | undefined,
+  startedAt: number,
+): SyncStatus {
+  const since = (time: string | undefined) =>
+    time !== undefined && Date.parse(time) > startedAt;
+  const requested = (automations ?? []).filter((automation) =>
+    since(automation.lastRequestAt),
+  );
+  if (requested.some((automation) => since(automation.lastDataAt))) {
+    return "data";
+  }
+  return requested.length > 0 ? "request" : "waiting";
+}
+
+interface SyncStepProps {
+  /** When the wizard started, in milliseconds since the epoch. */
+  startedAt: number;
+  onBack: () => void;
+}
+
+/**
+ * The last step: fetches the automations every 5 seconds and says how far
+ * the first sync went, with a link to the imports page, whose report tells
+ * why an import failed. The automations are those of the page, which lists
+ * them as they come.
+ */
+function SyncStep({ startedAt, onBack }: SyncStepProps) {
+  const { t, i18n } = useTranslation();
+  const automations = useQuery({
+    ...listHealthAutoExportAutomationsOptions(),
+    refetchInterval: syncPollMs,
+  });
+  const statusTexts: Record<SyncStatus, string> = {
+    waiting: t("healthAutoExport.connect.sync.waiting"),
+    request: t("healthAutoExport.connect.sync.request"),
+    data: t("healthAutoExport.connect.sync.data"),
+  };
+
+  return (
+    <StepSection step="sync" title={t("healthAutoExport.connect.sync.title")}>
+      <p className="text-muted-foreground">
+        {t("healthAutoExport.connect.sync.description")}
+      </p>
+      <p role="status" className="font-medium">
+        {statusTexts[syncStatus(automations.data?.items, startedAt)]}
+      </p>
+      {automations.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          {errorMessage(automations.error, i18n)}
+        </p>
+      )}
+      <p className="text-muted-foreground">
+        {t("healthAutoExport.connect.sync.imports")}
+      </p>
+      <Link
+        to="/imports"
+        className="inline-flex min-h-11 items-center self-start font-medium text-primary underline underline-offset-4"
+      >
+        {t("healthAutoExport.connect.sync.importsLink")}
+      </Link>
+      <DialogFooter>
+        <Button
+          variant="outline"
+          size="lg"
+          className="min-h-11"
+          onClick={onBack}
+        >
+          {t("healthAutoExport.connect.back")}
+        </Button>
+        <DialogClose asChild>
+          <Button type="button" size="lg" className="min-h-11">
+            {t("healthAutoExport.connect.done")}
+          </Button>
+        </DialogClose>
       </DialogFooter>
     </StepSection>
   );

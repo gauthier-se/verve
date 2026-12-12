@@ -460,6 +460,7 @@ export default interface Resources {
           "title": "Enter the URL and the header"
         },
         "description": "Four steps connect the app to Verve. If you close the wizard, a token already created stays on the API tokens page.",
+        "done": "Done",
         "next": "Next",
         "open": "Connect Health Auto Export",
         "shared": {
@@ -485,6 +486,15 @@ export default interface Resources {
           "version2": "Version 2"
         },
         "step": "Step {{current}} of {{total}}: {{title}}",
+        "sync": {
+          "data": "First data received",
+          "description": "Run an automation once by hand in Health Auto Export. Verve checks for its requests every 5 seconds.",
+          "imports": "Each request of the app becomes an import. If one fails, its report on the imports page tells why.",
+          "importsLink": "Open the imports page",
+          "request": "First request received",
+          "title": "Wait for the first sync",
+          "waiting": "Waiting for the first request"
+        },
         "title": "Connect Health Auto Export",
         "token": {
           "description": "Health Auto Export sends its requests with an API token that can send data to Verve but never read it.",

@@ -374,6 +374,7 @@
         "title": "Saisir l'URL et l'en-tête"
       },
       "description": "Quatre étapes connectent l'application à Verve. Si vous fermez l'assistant, un jeton déjà créé reste sur la page des jetons d'API.",
+      "done": "Terminé",
       "next": "Suivant",
       "open": "Connecter Health Auto Export",
       "shared": {
@@ -399,6 +400,15 @@
         "version2": "Version 2"
       },
       "step": "Étape {{current}} sur {{total}} : {{title}}",
+      "sync": {
+        "data": "Premières données reçues",
+        "description": "Lancez une automatisation une fois à la main dans Health Auto Export. Verve vérifie ses requêtes toutes les 5 secondes.",
+        "imports": "Chaque requête de l'application devient une importation. Si l'une d'elles échoue, son rapport sur la page des importations dit pourquoi.",
+        "importsLink": "Ouvrir la page des importations",
+        "request": "Première requête reçue",
+        "title": "Attendre la première synchronisation",
+        "waiting": "En attente de la première requête"
+      },
       "title": "Connecter Health Auto Export",
       "token": {
         "description": "Health Auto Export envoie ses requêtes avec un jeton d'API qui peut envoyer des données à Verve mais jamais les lire.",
