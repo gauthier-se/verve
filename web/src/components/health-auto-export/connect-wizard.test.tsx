@@ -847,7 +847,7 @@ describe("Connect Health Auto Export wizard", () => {
           sharedRows: [
             ["Automation Type", "REST API"],
             ["URL", url],
-            ["HTTP Headers", "Authorization: Bearer <jeton>"],
+            ["HTTP Headers", "Authorization: Bearer <token>"],
             ["Export Format", "JSON"],
             ["Export Version", "Version 2"],
             ["Date Range", "Since Last Sync"],

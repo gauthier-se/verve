@@ -388,7 +388,7 @@
         "enabled": "Enabled",
         "exportFormat": "Export Format",
         "exportVersion": "Export Version",
-        "header": "Authorization: Bearer <jeton>",
+        "header": "Authorization: Bearer <token>",
         "headers": "HTTP Headers",
         "json": "JSON",
         "on": "Activé",
