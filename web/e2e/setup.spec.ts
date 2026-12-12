@@ -1,11 +1,12 @@
 import { admin } from "./admin";
 import { expect, test } from "./fixtures";
+import { chooseInNavigation } from "./navigation";
 import { readSetupLink } from "./setup-link";
 
 // The wizard proposes the timezone of the browser.
 test.use({ timezoneId: "Asia/Tokyo" });
 
-test("given the built binary on an empty data directory, when the installer opens the setup link of its log and completes the wizard, then the admin can log out and log in", async ({
+test("given the built binary on an empty data directory, when the installer opens the setup link of its log and completes the wizard, then the admin can sign out and log in", async ({
   page,
   baseURL,
 }) => {
@@ -46,8 +47,7 @@ test("given the built binary on an empty data directory, when the installer open
     page.getByRole("heading", { level: 1, name: "Verve" }),
   ).toBeVisible();
 
-  await page.getByRole("banner").getByRole("button", { name: "admin" }).click();
-  await page.getByRole("menuitem", { name: "Log out" }).click();
+  await chooseInNavigation(page, "Sign out");
   await expect(
     page.getByRole("heading", { level: 1, name: "Log in" }),
   ).toBeVisible();

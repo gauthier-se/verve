@@ -219,7 +219,12 @@ describe("import banner", () => {
     // The page shows the upload itself.
     expect(queryBanner()).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("link", { name: "Home" }));
+    await user.click(
+      within(screen.getByRole("navigation", { name: "Main" })).getByRole(
+        "link",
+        { name: "Today" },
+      ),
+    );
 
     const banner = await findBanner();
     expect(banner).toHaveTextContent(/^Uploading export\.zip: 67%View upload$/);
@@ -246,7 +251,12 @@ describe("import banner", () => {
       exportFile(12 * MiB),
     );
     await screen.findByText("Uploading export.zip: 67%");
-    await user.click(screen.getByRole("link", { name: "Home" }));
+    await user.click(
+      within(screen.getByRole("navigation", { name: "Main" })).getByRole(
+        "link",
+        { name: "Today" },
+      ),
+    );
     await findBanner();
 
     uploads.fail("network");
@@ -277,7 +287,12 @@ describe("import banner", () => {
     );
     await screen.findByRole("progressbar");
 
-    await user.click(screen.getByRole("link", { name: "Accueil" }));
+    await user.click(
+      within(screen.getByRole("navigation", { name: "Principale" })).getByRole(
+        "link",
+        { name: "Aujourd'hui" },
+      ),
+    );
 
     const banner = await screen.findByRole("region", {
       name: "Importation en cours",

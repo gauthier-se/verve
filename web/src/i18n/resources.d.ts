@@ -691,9 +691,13 @@ export default interface Resources {
       "admin": "Administration",
       "adminWarnings_one": "{{count}} configuration warning",
       "adminWarnings_other": "{{count}} configuration warnings",
-      "home": "Home",
       "imports": "Imports",
-      "main": "Main"
+      "main": "Main",
+      "more": "More",
+      "settings": "Settings",
+      "signOut": "Sign out",
+      "tabBar": "Tab bar",
+      "today": "Today"
     },
     "notFound": {
       "description": "The page you are looking for does not exist.",
@@ -1045,10 +1049,6 @@ export default interface Resources {
       "retry": "Try again",
       "title": "Import an Apple Health export",
       "viewImports": "View imports"
-    },
-    "userMenu": {
-      "logout": "Log out",
-      "settings": "Settings"
     },
     "users": {
       "actions": {

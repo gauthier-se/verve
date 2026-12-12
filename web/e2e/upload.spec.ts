@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 
 import { admin } from "./admin";
 import { expect, test } from "./fixtures";
+import { chooseInNavigation } from "./navigation";
 
 /**
  * The synthetic export that `go run ./tools/synthexport` writes before the
@@ -22,7 +23,7 @@ test("given the built binary, when the admin uploads the fixture export, then th
     page.getByRole("heading", { level: 1, name: "Verve" }),
   ).toBeVisible();
 
-  await page.getByRole("link", { name: "Imports", exact: true }).click();
+  await chooseInNavigation(page, "Imports");
   await page
     .getByRole("link", { name: "Import an Apple Health export" })
     .click();

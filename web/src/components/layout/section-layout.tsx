@@ -31,8 +31,9 @@ interface SectionLayoutProps {
 /**
  * The frame of the pages of a section, such as the settings: a navigation
  * that lists the pages of the section and marks the current one, then the
- * page. The navigation is a side list on a wide screen, and a menu at the top
- * of the page on a phone, named after the current page. A page below one of
+ * page. The navigation is a side list on a large screen, and below it a menu
+ * at the top of the page, named after the current page, so that a tablet
+ * leaves the page its room beside the sidebar of the app. A page below one of
  * the pages marks that page.
  */
 export function SectionLayout({ label, pages, children }: SectionLayoutProps) {
@@ -42,14 +43,14 @@ export function SectionLayout({ label, pages, children }: SectionLayoutProps) {
   );
 
   return (
-    <div className="flex flex-col gap-6 md:flex-row md:items-start md:gap-8">
-      <nav aria-label={label} className="md:w-56 md:shrink-0">
+    <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8">
+      <nav aria-label={label} className="lg:w-56 lg:shrink-0">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
               variant="outline"
               size="lg"
-              className="min-h-11 w-full justify-between px-3 md:hidden"
+              className="min-h-11 w-full justify-between px-3 lg:hidden"
             >
               <span className="truncate">{current?.label ?? label}</span>
               <ChevronDownIcon aria-hidden />
@@ -67,7 +68,7 @@ export function SectionLayout({ label, pages, children }: SectionLayoutProps) {
             ))}
           </DropdownMenuContent>
         </DropdownMenu>
-        <ul className="hidden flex-col gap-1 md:flex">
+        <ul className="hidden flex-col gap-1 lg:flex">
           {pages.map((page) => (
             <li key={page.to}>
               <Link to={page.to} className={sideLinkClassName}>

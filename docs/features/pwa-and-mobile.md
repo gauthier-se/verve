@@ -29,14 +29,16 @@ Verve is designed mobile first, because most daily checks happen on the iPhone. 
 ## Functional requirements
 
 - **FR-1**: Every page works from 360 px wide upwards, with no horizontal scrolling of the page.
-- **FR-2**: Navigation: bottom tab bar on mobile (Today, Explore, Sleep, Workouts, More), sidebar on desktop.
+- **FR-2**: Navigation: bottom tab bar on mobile (Today, Explore, Sleep, Workouts, More), below the `md` breakpoint, sidebar on desktop, from it. Pages without a session, such as the login, setup, invitation and password reset pages, show neither.
   - Today lives at `/`, the [Metric explorer](page-metric-explorer.md) at `/explore`, the [Sleep page](page-sleep.md) at `/sleep` and [Workouts](page-workouts.md) at `/workouts`. Imports, settings and admin keep their paths of M1.
   - More opens a menu, not a page: Imports, Settings, Admin for admins, with the warning mark of [Accounts and administration](accounts-and-administration.md) (UX notes), and Sign out.
   - The sidebar lists the same entries, those of More included, and marks the current page, or the page that a page below it belongs to, as the settings navigation does.
+  - The More menu and the sidebar show the username above Sign out. The header keeps only the product name.
+  - Both are fed by one list of entries in `web/src/components/layout/`, where each entry is a tab or an item of More: a page of M2 joins it as a tab, after Today.
 - **FR-3**: Web app manifest with name, icons (including maskable and Apple touch icons), theme colors for light and dark, `display: standalone`, start URL `/`.
 - **FR-4**: A service worker caches only the app shell and static assets for fast startup. API responses are never cached by the service worker.
 - **FR-5**: When the API is unreachable, a dedicated screen explains it and retries automatically when the network returns.
-- **FR-6**: Safe area insets are respected in standalone mode on iPhone.
+- **FR-6**: Safe area insets are respected in standalone mode on iPhone. The page sets `viewport-fit=cover`: the tab bar keeps its tabs above the bottom inset, and the end of a page scrolls above the tab bar rather than behind it. The frame also keeps clear of the side insets in landscape. The top inset depends on the status bar of the standalone display, and comes with it.
 - **FR-7**: Since standalone mode on iOS has no pull to refresh, pages provide a refresh control and refresh on focus.
 - **FR-8**: Charts on touch devices: tap to show a tooltip, drag to scrub, pinch to zoom where zoom is supported.
 - **FR-9**: Tables switch to card lists on narrow screens.
