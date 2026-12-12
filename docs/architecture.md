@@ -54,7 +54,7 @@ internal/
   logging/                 slog setup, redaction, request logger in context
   httpapi/                 Huma operations, middleware, SPA handler
   auth/                    passwords, sessions, tokens, totp, oidc, proxy header
-  preferences/             user preferences: timezone and its UTC fallback
+  preferences/             user preferences and profile: timezone and its UTC fallback, effective heart rate values and zones
   ingest/                  pipeline
     xmlexport/             Apple Health export.zip adapter
     healthautoexport/      Health Auto Export JSON adapter
@@ -63,7 +63,7 @@ internal/
   aggregate/               hourly and daily aggregates, source selection
   deletion/                deletion of data: records in the request, the records of a scope as the job data.delete, and the changes of block rules
   sleep/                   night assembly, stages, statistics
-  workouts/                zones, splits, best efforts, duplicates
+  workouts/                time in zone, splits, best efforts, duplicates
   energy/                  expenditure estimation
   plans/                   plans, targets, check-ins
   notify/                  channels and events
@@ -187,7 +187,7 @@ Every user-owned row carries a `user_id`. All queries are scoped by user, and th
 |---|---|
 | `users` | Account, role (`admin`, `member`), status |
 | `invitations` | Single-use invitation and password reset links (hashed) |
-| `user_preferences`, `user_profile` | Units, timezone, language, theme, week start, sleep window, date of birth, sex, height, heart rate settings |
+| `user_preferences`, `user_profile` | Units, timezone, language, theme, week start, sleep window, stale threshold, goals, heart rate settings, Today layout; date of birth, sex and height with their origins |
 | `sessions` | Server-side sessions (hashed id, public id, method, expiry, last seen, IP, user agent) |
 | `api_tokens` | Hashed tokens with scopes and usage metadata |
 | `oidc_identities`, `totp_secrets`, `recovery_codes` | Advanced authentication |
