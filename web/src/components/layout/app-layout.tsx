@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 
 import type { CurrentUser } from "@/api/generated";
 import { metaQueryOptions } from "@/api/meta";
-import { useConfigWarnings } from "@/components/admin/config-warnings";
 import { Sidebar } from "@/components/layout/sidebar";
 import { TabBar } from "@/components/layout/tab-bar";
 import { cn } from "@/lib/utils";
@@ -26,7 +25,6 @@ interface AppLayoutProps {
  */
 export function AppLayout({ user, children }: AppLayoutProps) {
   const { data: meta } = useQuery(metaQueryOptions());
-  const warnings = useConfigWarnings(user?.role === "admin").length;
   // The sidebar takes its width from the frame, so that the page keeps the
   // width it has without it.
   const widthClassName = user ? "max-w-7xl" : "max-w-5xl";
@@ -58,7 +56,6 @@ export function AppLayout({ user, children }: AppLayoutProps) {
         {user && (
           <Sidebar
             user={user}
-            warnings={warnings}
             className="hidden py-6 md:sticky md:top-0 md:flex md:max-h-svh md:self-start md:overflow-y-auto"
           />
         )}
@@ -79,11 +76,7 @@ export function AppLayout({ user, children }: AppLayoutProps) {
       {user && (
         // Last in the frame and sticky, it stays at the bottom of the screen,
         // and the end of the page scrolls above it rather than behind it.
-        <TabBar
-          user={user}
-          warnings={warnings}
-          className="sticky bottom-0 md:hidden"
-        />
+        <TabBar user={user} className="sticky bottom-0 md:hidden" />
       )}
     </div>
   );

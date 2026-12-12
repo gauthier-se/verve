@@ -38,7 +38,7 @@ Verve is designed mobile first, because most daily checks happen on the iPhone. 
 - **FR-3**: Web app manifest with name, icons (including maskable and Apple touch icons), theme colors for light and dark, `display: standalone`, start URL `/`.
 - **FR-4**: A service worker caches only the app shell and static assets for fast startup. API responses are never cached by the service worker.
 - **FR-5**: When the API is unreachable, a dedicated screen explains it and retries automatically when the network returns.
-- **FR-6**: Safe area insets are respected in standalone mode on iPhone. The page sets `viewport-fit=cover`, the tab bar keeps its tabs above the bottom inset, the frame keeps clear of the side insets in landscape, and the end of a page scrolls above the tab bar rather than behind it.
+- **FR-6**: Safe area insets are respected in standalone mode on iPhone. The page sets `viewport-fit=cover`: the tab bar keeps its tabs above the bottom inset, and the end of a page scrolls above the tab bar rather than behind it. The frame also keeps clear of the side insets in landscape. The top inset depends on the status bar of the standalone display, and comes with it.
 - **FR-7**: Since standalone mode on iOS has no pull to refresh, pages provide a refresh control and refresh on focus.
 - **FR-8**: Charts on touch devices: tap to show a tooltip, drag to scrub, pinch to zoom where zoom is supported.
 - **FR-9**: Tables switch to card lists on narrow screens.

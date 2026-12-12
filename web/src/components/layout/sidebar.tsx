@@ -15,8 +15,6 @@ const entryClassName =
 
 interface SidebarProps {
   user: CurrentUser;
-  /** The number of configuration warnings, which an entry may carry. */
-  warnings: number;
   className?: string;
 }
 
@@ -24,7 +22,7 @@ interface SidebarProps {
  * The navigation of a wide screen: the entries of the user, which mark the
  * current page or the page it belongs to, then the username above Sign out.
  */
-export function Sidebar({ user, warnings, className }: SidebarProps) {
+export function Sidebar({ user, className }: SidebarProps) {
   const { t, i18n } = useTranslation();
   const signOut = useSignOut();
   const { sidebar } = arrangeNavigation(user.role);
@@ -44,7 +42,7 @@ export function Sidebar({ user, warnings, className }: SidebarProps) {
             >
               <entry.icon aria-hidden />
               {entry.label(t)}
-              {entry.warningMark && <WarningMark count={warnings} />}
+              {entry.warningMark && <WarningMark />}
             </Link>
           </li>
         ))}

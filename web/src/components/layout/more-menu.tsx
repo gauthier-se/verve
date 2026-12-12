@@ -20,43 +20,36 @@ interface MoreMenuProps {
   user: CurrentUser;
   /** The entries of the menu, in order. */
   entries: readonly NavigationEntry[];
-  /** The number of configuration warnings, which an entry may carry. */
-  warnings: number;
   /** The classes of the tab that opens the menu. */
   className?: string;
 }
 
 /**
  * The last tab of the tab bar, which opens a menu of the entries that have no
- * tab of their own, then the username above Sign out. The tab looks current
- * while the current page belongs to one of its entries, and carries the
- * warning mark of its entries.
+ * tab of their own, then the username above Sign out. The tab looks and reads
+ * as current while the current page belongs to one of its entries, and
+ * carries the warning mark of its entries.
  */
-export function MoreMenu({
-  user,
-  entries,
-  warnings,
-  className,
-}: MoreMenuProps) {
+export function MoreMenu({ user, entries, className }: MoreMenuProps) {
   const { t, i18n } = useTranslation();
   const signOut = useSignOut();
   const matchRoute = useMatchRoute();
   const holdsCurrentPage = entries.some(
     (entry) => matchRoute({ to: entry.to, fuzzy: true }) !== false,
   );
-  const marked = entries.some((entry) => entry.warningMark);
+  const carriesWarningMark = entries.some((entry) => entry.warningMark);
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         className={className}
         data-status={holdsCurrentPage ? "active" : undefined}
+        aria-current={holdsCurrentPage ? "true" : undefined}
       >
         <EllipsisIcon aria-hidden className="size-5" />
         <span className="max-w-full truncate">{t("nav.more")}</span>
-        {marked && (
+        {carriesWarningMark && (
           <WarningMark
-            count={warnings}
             // Beside the icon, as a badge.
             className="absolute top-1.5 left-1/2 ml-2 size-3.5"
           />
@@ -76,7 +69,7 @@ export function MoreMenu({
             <Link to={entry.to} activeOptions={{ exact: entry.exact ?? false }}>
               <entry.icon aria-hidden />
               {entry.label(t)}
-              {entry.warningMark && <WarningMark count={warnings} />}
+              {entry.warningMark && <WarningMark />}
             </Link>
           </DropdownMenuItem>
         ))}

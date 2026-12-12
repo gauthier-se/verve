@@ -11,8 +11,6 @@ const tabClassName =
 
 interface TabBarProps {
   user: CurrentUser;
-  /** The number of configuration warnings, which More may carry. */
-  warnings: number;
   className?: string;
 }
 
@@ -21,7 +19,7 @@ interface TabBarProps {
  * entry that has one, which marks the current page, then More, which opens
  * the other entries. It keeps clear of the bottom safe area of the screen.
  */
-export function TabBar({ user, warnings, className }: TabBarProps) {
+export function TabBar({ user, className }: TabBarProps) {
   const { t } = useTranslation();
   const { tabs, more } = arrangeNavigation(user.role);
 
@@ -47,12 +45,7 @@ export function TabBar({ user, warnings, className }: TabBarProps) {
           </li>
         ))}
         <li className="min-w-0 flex-1">
-          <MoreMenu
-            user={user}
-            entries={more}
-            warnings={warnings}
-            className={tabClassName}
-          />
+          <MoreMenu user={user} entries={more} className={tabClassName} />
         </li>
       </ul>
     </nav>

@@ -29,7 +29,10 @@ export interface NavigationEntry {
   exact?: boolean;
   /** Whether only an admin sees the entry. */
   adminOnly?: boolean;
-  /** Whether the entry carries the mark of the configuration warnings. */
+  /**
+   * Whether the entry carries the mark of the configuration warnings, which
+   * reads the status of the instance: for an entry for admins only.
+   */
   warningMark?: boolean;
 }
 
