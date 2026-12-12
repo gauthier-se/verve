@@ -426,6 +426,47 @@ func TestParse_BrokenRule_FailsNamingTheEntry(t *testing.T) {
 			want: `type "stand_hour" (HKCategoryTypeIdentifierAppleStandHour): value "stood" (HKCategoryValueAppleStandHourStood): hae name is missing`,
 		},
 		{
+			name: "dimension not in FR-2",
+			data: "types:\n  - {key: body_mass, identifier: HKQuantityTypeIdentifierBodyMass, kind: quantity, unit: kg, aggregation: discrete, group: body, dimension: volume}\n",
+			want: `type "body_mass" (HKQuantityTypeIdentifierBodyMass): dimension "volume" is not a dimension`,
+		},
+		{
+			name: "dimension of another unit",
+			data: "types:\n  - {key: body_mass, identifier: HKQuantityTypeIdentifierBodyMass, kind: quantity, unit: kg, aggregation: discrete, group: body, dimension: distance}\n",
+			want: `type "body_mass" (HKQuantityTypeIdentifierBodyMass): dimension "distance" does not match the unit "kg"`,
+		},
+		{
+			name: "dimension of a unit without dimensions",
+			data: "types:\n  - {key: heart_rate, identifier: HKQuantityTypeIdentifierHeartRate, kind: quantity, unit: count/min, aggregation: discrete, group: heart, dimension: speed}\n",
+			want: `type "heart_rate" (HKQuantityTypeIdentifierHeartRate): dimension "speed" does not match the unit "count/min"`,
+		},
+		{
+			name: "dimension of a category",
+			data: "types:\n  - {key: stand_hour, identifier: HKCategoryTypeIdentifierAppleStandHour, kind: category, unit: count, aggregation: discrete, group: activity, dimension: weight, values: [" +
+				"{key: stood, identifier: HKCategoryValueAppleStandHourStood}]}\n",
+			want: `type "stand_hour" (HKCategoryTypeIdentifierAppleStandHour): dimension "weight" does not match the unit "count"`,
+		},
+		{
+			name: "display unit of a type of another dimension",
+			data: "types:\n  - {key: body_mass, identifier: HKQuantityTypeIdentifierBodyMass, kind: quantity, unit: kg, aggregation: discrete, group: body, dimension: weight, display_unit: g}\n",
+			want: `type "body_mass" (HKQuantityTypeIdentifierBodyMass): display unit "g" is only for the dimension mass`,
+		},
+		{
+			name: "display unit of a type without dimension",
+			data: "types:\n  - {key: heart_rate, identifier: HKQuantityTypeIdentifierHeartRate, kind: quantity, unit: count/min, aggregation: discrete, group: heart, display_unit: mg}\n",
+			want: `type "heart_rate" (HKQuantityTypeIdentifierHeartRate): display unit "mg" is only for the dimension mass`,
+		},
+		{
+			name: "mass without display unit",
+			data: "types:\n  - {key: dietary_protein, identifier: HKQuantityTypeIdentifierDietaryProtein, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, dimension: mass}\n",
+			want: `type "dietary_protein" (HKQuantityTypeIdentifierDietaryProtein): a type of the dimension mass has a display unit`,
+		},
+		{
+			name: "mass with a display unit that is not g, mg or mcg",
+			data: "types:\n  - {key: dietary_protein, identifier: HKQuantityTypeIdentifierDietaryProtein, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, dimension: mass, display_unit: lb}\n",
+			want: `type "dietary_protein" (HKQuantityTypeIdentifierDietaryProtein): display unit "lb" is not g, mg or mcg`,
+		},
+		{
 			name: "unknown field",
 			data: "types:\n  - {key: heart_rate, identifier: HKQuantityTypeIdentifierHeartRate, kind: quantity, unit: count/min, aggregation: discrete, group: heart, name: Heart rate}\n",
 			want: "field name not found",
