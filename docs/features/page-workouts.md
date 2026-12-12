@@ -41,7 +41,7 @@ A filterable list of workouts, a detailed view per workout with map and synchron
   - Karvonen (`karvonen`): percentage of heart rate reserve using resting heart rate,
   - custom lower bounds in bpm (`custom`).
 
-  The lower bounds in bpm come from the function of `internal/preferences` that also answers `GET /api/v1/account/heart-rate`, so that the workout and the preferences page show the same zones. Zone 5 has no upper bound, and a heart rate below zone 1 counts in no zone. When the method needs a value the user lacks, such as a maximum without a date of birth, the workout shows no zones and links to the preferences page. Time in zone is time-weighted between consecutive heart rate samples, ignoring gaps longer than 2 minutes.
+  The lower bounds in bpm come from the function of `internal/preferences` that also answers `GET /api/v1/account/heart-rate`, so that the workout and the preferences page show the same zones, bounded as FR-8 there says. When the method needs a value the user lacks, such as a maximum without a date of birth, the workout shows no zones and links to the preferences page. Time in zone is time-weighted between consecutive heart rate samples, ignoring gaps longer than 2 minutes.
 - **FR-5**: Personal records per sport, recomputed in a background job after imports:
   - for running and walking: best efforts over 400 m, 1 km, 1 mile, 5 km, 10 km, half marathon and marathon, computed with a sliding window over the cumulative distance of every route (not only workouts of that exact length),
   - for all distance sports: longest distance, longest duration, largest elevation gain,

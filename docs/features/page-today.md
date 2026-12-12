@@ -57,7 +57,7 @@ The home page: a glanceable overview of the current day with the key metrics, ea
 
 ## UX notes
 
-- Mobile: single column, cards ordered by the user's ordering, sleep and plan cards near the top by default.
+- Mobile: single column, cards in the order of the Today layout (FR-6), the order of FR-1 by default.
 - Desktop: responsive grid.
 - Empty state for new users: guidance to import data, link to the Health Auto Export wizard.
 

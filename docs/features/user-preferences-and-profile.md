@@ -6,7 +6,7 @@
 
 ## Summary
 
-Per-user settings that drive display and calculations: language, units, timezone, theme, week start, sleep window, and a profile (date of birth, sex, height, heart rate settings) needed for zones, BMI and energy estimates. Profile values are prefilled from Apple Health when available.
+Per-user settings that drive display and calculations: language, units, timezone, theme, week start, sleep window, goals, heart rate settings, and a profile (date of birth, sex, height) needed for zones, BMI and energy estimates. Profile values are prefilled from Apple Health when available.
 
 ## User stories
 
@@ -65,14 +65,14 @@ Per-user settings that drive display and calculations: language, units, timezone
   - The server uses Monday for a user without one, such as a user who confirmed their timezone in M1, and the web app does the same, so that its weeks match the ones of the server.
 - **FR-5**: Sleep window: the start hour of the 24 hour window used to assign sleep to nights, a whole hour from 0 to 23 (18 by default, for 18:00), nights labeled by wake-up date. The sleep goal is a goal of FR-10.
 - **FR-6**: Theme: `light`, `dark` or `system`, `system` by default, which follows the system preference (`prefers-color-scheme`).
-- **FR-7**: Profile: date of birth, sex used for physiological formulas (`female`, `male`, `not_specified`), height. The date of birth is at least 13 years ago, and the height is from 0.5 to 2.5 m. When the sex is `not_specified` or unknown, formulas use the average of both variants and the UI says so.
+- **FR-7**: Profile: date of birth, sex used for physiological formulas (`female`, `male`, `not_specified`), height. The date of birth is from 1900-01-01 to 13 years ago, and the height is from 0.5 to 2.5 m. When the sex is `not_specified` or unknown, formulas use the average of both variants and the UI says so.
 - **FR-8**: Heart rate settings:
   - Maximum heart rate: a manual value from 100 to 240 bpm, or without one the Tanaka estimate `208 - 0.7 x age`, rounded to the nearest bpm, with the age in whole years from the date of birth (FR-7). Without a manual value or a date of birth, the maximum is unknown. When the highest heart rate of the last 12 months exceeds the maximum, or the maximum is unknown, it is offered as a suggestion, never applied by itself.
   - Resting heart rate: a manual value from 30 to 120 bpm, or without one the median of the daily means of `resting_heart_rate` over the last 30 days, unknown without a sample there.
   - Zone method: `percent_max`, a percentage of the maximum (by default), `karvonen`, a percentage of the heart rate reserve (the maximum minus the resting heart rate) added to the resting heart rate, or `custom`.
   - Zone bounds: the 5 lower bounds of the zones, strictly increasing, in percent for `percent_max` and `karvonen` (50, 60, 70, 80, 90 by default) and in bpm for `custom`. Zone 5 has no upper bound, and a heart rate below the lower bound of zone 1 is in no zone.
 
-  The server computes the effective values, since the time in zone of a workout needs them there ([Workouts](page-workouts.md) FR-4), and the page shows them rather than computing them again (Data and API notes). A method that needs an unknown value, such as `karvonen` without a resting heart rate, gives no zones.
+  The server computes the effective values, since the time in zone of a workout needs them there ([Workouts](page-workouts.md) FR-4): one function of `internal/preferences` computes them for the workouts and for `GET /api/v1/account/heart-rate`, which answers the maximum and the resting heart rate with their origins, the 5 zones in bpm and the suggestion (Data and API notes). The page shows them rather than computing them again. A method that needs an unknown value, such as `karvonen` without a resting heart rate, gives no zones.
 - **FR-9**: Prefill from Apple Health: each field of the profile has an origin, `user` or `apple_health`.
   - An XML import stores the date of birth and the sex of the `Me` element with the origin `apple_health` while the field has no `user` value, and a later import updates them on the same condition. `HKBiologicalSexFemale` and `HKBiologicalSexMale` give `female` and `male`, `HKBiologicalSexOther` gives `not_specified`, and `HKBiologicalSexNotSet` or an empty date of birth leaves the field as it is.
   - The height of the origin `apple_health` is read from the latest `height` sample of the user each time the profile is read, never copied, so that a new sample shows at once and no import has to update the profile.
@@ -105,12 +105,12 @@ Per-user settings that drive display and calculations: language, units, timezone
 
 - `user_preferences` and `user_profile` tables. A user has no `user_preferences` row until they set a preference, nor a `user_profile` row until they set a profile value or an import stores one, and the rows are deleted with them. The height of Apple Health is never stored there (FR-9).
 - Endpoints: `GET/PATCH /api/v1/account/preferences` (timezone only in M1, the preferences of FR-1, FR-2, FR-4 to FR-6, FR-8, FR-10, FR-12 and FR-13 joining it in M2), `GET/PATCH /api/v1/account/profile` and `GET /api/v1/account/heart-rate` (M2).
-- `GET /api/v1/account/preferences` answers every preference, each `null` until the user sets it, so that the web app can tell a default from a choice. The default applies on read, so that the defaults that depend on the browser stay live, and a later change of a default reaches the users who never chose. `PATCH` takes the preferences to change, keeps the ones left out, takes `null` to unset one, and answers as `GET` does. A value out of its list or range answers 422 with the code of its field, and a request with an invalid value changes nothing.
+- `GET /api/v1/account/preferences` answers every preference, each `null` until the user sets it, so that the web app can tell a default from a choice. The default applies on read, so that the defaults that depend on the browser stay live, and a later change of a default reaches the users who never chose. `PATCH` takes the preferences to change, keeps the ones left out, takes `null` to unset one, and answers as `GET` does. A value out of its list or range answers 422 with the code of its field, the one of the first in the order of the table when several are invalid, and a request with an invalid value changes nothing.
 
   | Field | Values | Without a value | Code |
   |---|---|---|---|
   | `timezone` | an IANA name (FR-3, M1) | UTC | `timezone_invalid` |
-  | `language` | `en`, `fr` | the order of FR-1 | `language_invalid` |
+  | `language` | `en`, `fr` | the order of FR-1 | `language_unsupported` |
   | `unitSystem` | `metric`, `imperial` | from the browser region (FR-2) | `unit_system_invalid` |
   | `units` | an object of overrides: `weight` (`kg`, `lb`, `st`), `distance` (`km`, `mi`), `height` (`cm`, `ftin`), `energy` (`kcal`, `kJ`), `temperature` (`degC`, `degF`), `elevation` (`m`, `ft`) | the unit of the system | `units_invalid` |
   | `theme` | `light`, `dark`, `system` | `system` | `theme_invalid` |
@@ -132,7 +132,7 @@ Per-user settings that drive display and calculations: language, units, timezone
     "sleepWindowStart": null,
     "staleThresholdHours": null,
     "goals": {"steps": 8000, "sleepMinutes": null, "exerciseMinutesPerWeek": null},
-    "heartRate": {"maxHeartRate": null, "restingHeartRate": 52, "zoneMethod": "karvonen", "zoneBounds": null},
+    "heartRate": {"maxHeartRate": null, "restingHeartRate": null, "zoneMethod": "karvonen", "zoneBounds": null},
     "todayLayout": null
   }
   ```
@@ -146,7 +146,7 @@ Per-user settings that drive display and calculations: language, units, timezone
 
   ```json
   {
-    "dateOfBirth": {"value": "1988-04-12", "origin": "apple_health"},
+    "dateOfBirth": {"value": "1989-04-12", "origin": "apple_health"},
     "sex": {"value": "female", "origin": "user"},
     "height": {"value": 1.72, "origin": "apple_health"}
   }
@@ -157,15 +157,15 @@ Per-user settings that drive display and calculations: language, units, timezone
 
   ```json
   {
-    "maxHeartRate": {"bpm": 182, "origin": "estimated"},
-    "restingHeartRate": {"bpm": 52, "origin": "median"},
+    "maxHeartRate": {"value": 182, "origin": "estimated"},
+    "restingHeartRate": {"value": 52, "origin": "median"},
     "zoneMethod": "karvonen",
     "zones": [117, 130, 143, 156, 169],
     "suggestedMaxHeartRate": 191
   }
   ```
 
-  - The origin of the maximum is `manual` or `estimated`, and the maximum is `null` without a manual value or a date of birth. The origin of the resting heart rate is `manual` or `median`, and it is `null` without a manual value or a sample in the last 30 days.
+  - Both values are in bpm, with the shape of the profile fields. The origin of the maximum is `manual` or `estimated`, and the maximum is `null` without a manual value or a date of birth. The origin of the resting heart rate is `manual` or `median`, and it is `null` without a manual value or a sample in the last 30 days.
   - `zones` holds the lower bounds of the 5 zones in bpm, rounded to the nearest bpm, and is `null` when the method needs an unknown value.
   - `suggestedMaxHeartRate` is the highest daily maximum of `heart_rate` over the last 12 months, read from the daily aggregates, when it exceeds the maximum or the maximum is unknown, and `null` otherwise.
   - One function of `internal/preferences` computes these values, for this endpoint and for the time in zone of the workouts ([Workouts](page-workouts.md) FR-4). The zones of every workout, past ones included, use the current values, since they are computed on read (FR-11).
