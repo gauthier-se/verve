@@ -108,15 +108,34 @@ test("given a phone screen, when the login page loads, then it fits without hori
   await expectTouchTarget(page.getByRole("button", { name: "Log in" }));
 });
 
-test("given a phone screen and a session, when a protected page loads, then the shell fits without horizontal scroll and its navigation is made of touch targets", async ({
+/** The tab bar of a phone. */
+function tabBar(page: Page) {
+  return page.getByRole("navigation", { name: "Tab bar" });
+}
+
+/** The sidebar of a wide screen. */
+function sidebar(page: Page) {
+  return page.getByRole("navigation", { name: "Main" });
+}
+
+/** The height of the viewport of `page`, in CSS pixels. */
+function viewportHeight(page: Page) {
+  const size = page.viewportSize();
+  if (size === null) {
+    throw new Error("the page has no viewport");
+  }
+  return size.height;
+}
+
+test("given a phone screen and a session, when a protected page loads, then the tab bar at the bottom of the screen and the More menu are made of touch targets, and the shell fits without horizontal scroll", async ({
   page,
 }) => {
   // The session is faked, so that the test passes whether the setup test has
-  // created the admin or not. A long username checks that the user menu cannot
-  // push the page wider.
+  // created the admin or not. A long username checks that the More menu
+  // cannot push the page wider.
   const username = "an-admin-with-a-username-longer-than-a-phone-screen";
   await fakeImports(page, [runningImport]);
-  // A warning puts its mark on the Admin link.
+  // A warning puts its mark on More and on the Admin entry.
   await fakeAdminStatus(page, "public_url_missing");
   await page.route("/api/v1/auth/me", (route) =>
     route.fulfill({
@@ -125,27 +144,100 @@ test("given a phone screen and a session, when a protected page loads, then the 
   );
 
   await page.goto("/");
-  const header = page.getByRole("banner");
-  const userMenu = header.getByRole("button", { name: username });
-  await expect(userMenu).toBeVisible();
+  const tabs = tabBar(page);
+  const today = tabs.getByRole("link", { name: "Today" });
+  const more = tabs.getByRole("button", { name: /^More/ });
+  await expect(today).toBeVisible();
+  await expect(
+    more.getByRole("img", { name: "1 configuration warning" }),
+  ).toBeVisible();
 
   await expectNoHorizontalScroll(page);
-  await expectTouchTarget(header.getByRole("link", { name: "Verve" }));
-  await expectTouchTarget(header.getByRole("link", { name: "Home" }));
-  await expectTouchTarget(header.getByRole("link", { name: "Imports" }));
-  const adminLink = header.getByRole("link", { name: "Administration" });
-  await expect(
-    adminLink.getByRole("img", { name: "1 configuration warning" }),
-  ).toBeVisible();
-  await expectTouchTarget(adminLink);
-  await expectTouchTarget(userMenu);
+  await expect(sidebar(page)).toBeHidden();
+  await expect(page.getByRole("banner").getByRole("navigation")).toHaveCount(0);
+  await expectTouchTarget(page.getByRole("link", { name: "Verve" }));
+  const tabBarBox = await visibleBounds(tabs);
+  expect(tabBarBox.y + tabBarBox.height).toBe(viewportHeight(page));
+  await expectTouchTarget(today);
+  await expect(today).toHaveAttribute("aria-current", "page");
+  await expectTouchTarget(more);
   const banner = page.getByRole("region", { name: "Import in progress" });
   await expect(banner).toBeVisible();
   await expectTouchTarget(banner.getByRole("link", { name: "View imports" }));
 
-  await userMenu.click();
-  await waitForAnimations(page.getByRole("menu"));
-  await expectTouchTarget(page.getByRole("menuitem", { name: "Log out" }));
+  await more.focus();
+  await page.keyboard.press("Enter");
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeVisible();
+  await waitForAnimations(menu);
+  await expect(menu.getByRole("menuitem")).toHaveText([
+    "Imports",
+    "Settings",
+    /^Administration/,
+    "Sign out",
+  ]);
+  await expect(menu.getByText(username)).toBeVisible();
+  for (const item of await menu.getByRole("menuitem").all()) {
+    await expectTouchTarget(item);
+  }
+  await expectNoHorizontalScroll(page);
+  // The menu opens above the tab bar.
+  const menuBox = await visibleBounds(menu);
+  expect(menuBox.y + menuBox.height).toBeLessThanOrEqual(tabBarBox.y);
+
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(more).toBeFocused();
+});
+
+test("given a phone in standalone mode with a bottom safe area, when a long page loads, then the tabs stay above the safe area, and the end of the page scrolls above the tab bar", async ({
+  page,
+  browserName,
+}) => {
+  test.skip(
+    browserName !== "chromium",
+    "only Chromium emulates the safe area of a screen, through the Chrome DevTools Protocol",
+  );
+  const inset = 34;
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setSafeAreaInsetsOverride", {
+    insets: { bottom: inset, bottomMax: inset },
+  });
+  await fakeAdminSession(page);
+
+  await page.goto("/");
+  const main = page.getByRole("main");
+  await expect(
+    main.getByRole("heading", { level: 1, name: "Verve" }),
+  ).toBeVisible();
+  // Safari gives a page its safe area only with viewport-fit=cover, which
+  // the emulation of Chromium does not need.
+  await expect(page.locator('meta[name="viewport"]')).toHaveAttribute(
+    "content",
+    /(^|,)\s*viewport-fit=cover\s*(,|$)/,
+  );
+  // A page longer than the screen, as Today will be.
+  await main.evaluate((element) => {
+    element.style.minHeight = "3000px";
+  });
+
+  const tabs = tabBar(page);
+  const today = tabs.getByRole("link", { name: "Today" });
+  const height = viewportHeight(page);
+  let tabBarBox = await visibleBounds(tabs);
+  expect(tabBarBox.y + tabBarBox.height).toBe(height);
+  const todayBox = await visibleBounds(today);
+  expect(todayBox.y + todayBox.height).toBeLessThanOrEqual(height - inset);
+  await expectTouchTarget(today);
+
+  await page.evaluate(() => {
+    window.scrollTo(0, document.documentElement.scrollHeight);
+  });
+
+  tabBarBox = await visibleBounds(tabs);
+  expect(tabBarBox.y + tabBarBox.height).toBe(height);
+  const footerBox = await visibleBounds(page.getByRole("contentinfo"));
+  expect(footerBox.y + footerBox.height).toBeLessThanOrEqual(tabBarBox.y);
   await expectNoHorizontalScroll(page);
 });
 
@@ -1015,8 +1107,112 @@ test("given a phone screen and no block rule, when the block rules page loads, t
   await expectTouchTarget(empty.getByRole("button", { name: "Create a rule" }));
 });
 
+test.describe("phone in landscape", () => {
+  test.use({ viewport: { width: 844, height: 390 } });
+
+  test("given a phone in landscape with safe areas on its sides, when a page loads, then the header, the sidebar and the page keep clear of them", async ({
+    page,
+    browserName,
+  }) => {
+    test.skip(
+      browserName !== "chromium",
+      "only Chromium emulates the safe area of a screen, through the Chrome DevTools Protocol",
+    );
+    const inset = 47;
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setSafeAreaInsetsOverride", {
+      insets: { left: inset, leftMax: inset, right: inset, rightMax: inset },
+    });
+    await fakeAdminSession(page);
+
+    await page.goto("/");
+    const main = page.getByRole("main");
+    await expect(
+      main.getByRole("heading", { level: 1, name: "Verve" }),
+    ).toBeVisible();
+
+    const width = 844;
+    const brandBox = await visibleBounds(
+      page.getByRole("banner").getByRole("link", { name: "Verve" }),
+    );
+    expect(brandBox.x).toBeGreaterThanOrEqual(inset);
+    expect((await visibleBounds(sidebar(page))).x).toBeGreaterThanOrEqual(
+      inset,
+    );
+    const mainBox = await visibleBounds(main);
+    expect(mainBox.x + mainBox.width).toBeLessThanOrEqual(width - inset);
+    await expectNoHorizontalScroll(page);
+  });
+});
+
+test.describe("tablet screen", () => {
+  test.use({ viewport: { width: 800, height: 1024 } });
+
+  test("given a tablet screen, when a settings page loads, then the sidebar shows beside the page, and the settings navigation is a menu at the top of a page that keeps the width of a phone at least", async ({
+    page,
+  }) => {
+    await fakeAdminSession(page);
+
+    await page.goto("/settings/account");
+    const main = page.getByRole("main");
+    const navigation = main.getByRole("navigation", { name: "Settings" });
+    const heading = main.getByRole("heading", { level: 1, name: "Account" });
+    await expect(heading).toBeVisible();
+    await expect(sidebar(page)).toBeVisible();
+    await expect(tabBar(page)).toBeHidden();
+    await expect(
+      navigation.getByRole("button", { name: "Account" }),
+    ).toBeVisible();
+    await expect(navigation.getByRole("link")).toHaveCount(0);
+    const sidebarBox = await visibleBounds(sidebar(page));
+    const headingBox = await visibleBounds(heading);
+    expect(sidebarBox.x + sidebarBox.width).toBeLessThanOrEqual(headingBox.x);
+    expect((await visibleBounds(main)).width).toBeGreaterThanOrEqual(360);
+    await expectNoHorizontalScroll(page);
+  });
+});
+
 test.describe("wide screen", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
+
+  test("given a wide screen and a session, when a page below Settings loads, then the sidebar beside the page lists the entries with their marks, marks Settings, and shows the username above Sign out, without the tab bar", async ({
+    page,
+  }) => {
+    await fakeAdminSession(page);
+
+    await page.goto("/settings/sessions");
+    const main = page.getByRole("main");
+    const heading = main.getByRole("heading", { level: 1, name: "Sessions" });
+    await expect(heading).toBeVisible();
+    const side = sidebar(page);
+    await expect(side.getByRole("link")).toHaveText([
+      "Today",
+      "Imports",
+      "Settings",
+      /^Administration/,
+    ]);
+    for (const link of await side.getByRole("link").all()) {
+      await expect(link).toBeVisible();
+      await expectTouchTarget(link);
+    }
+    await expect(side.getByRole("link", { name: "Settings" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await expect(
+      side
+        .getByRole("link", { name: /^Administration/ })
+        .getByRole("img", { name: "1 configuration warning" }),
+    ).toBeVisible();
+    await expect(side.getByText("admin", { exact: true })).toBeVisible();
+    await expectTouchTarget(side.getByRole("button", { name: "Sign out" }));
+    await expect(tabBar(page)).toBeHidden();
+    const sidebarBox = await visibleBounds(side);
+    expect(sidebarBox.x + sidebarBox.width).toBeLessThanOrEqual(
+      (await visibleBounds(main)).x,
+    );
+    await expectNoHorizontalScroll(page);
+  });
 
   test("given a wide screen, when a settings page loads, then its navigation is a side list next to the page", async ({
     page,
