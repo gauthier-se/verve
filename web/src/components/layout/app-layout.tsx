@@ -32,7 +32,9 @@ export function AppLayout({ user, children }: AppLayoutProps) {
   const widthClassName = user ? "max-w-7xl" : "max-w-5xl";
 
   return (
-    <div className="flex min-h-svh flex-col">
+    // The frame keeps clear of the safe areas on the sides of a phone in
+    // landscape, which the page covers with viewport-fit=cover.
+    <div className="flex min-h-svh flex-col pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
       <header className="border-b">
         <div
           className={cn(
