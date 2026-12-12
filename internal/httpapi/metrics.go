@@ -23,6 +23,8 @@ type Metric struct {
 	Group        string              `json:"group" enum:"activity,heart,body,sleep,nutrition,respiratory,vitals,mobility,hearing,cycle,symptoms,other" doc:"The display group of the type."`
 	Curated      bool                `json:"curated" doc:"False for a type that the catalog does not list, created when its data was first seen."`
 	Values       []string            `json:"values" nullable:"false" example:"[\"asleep_core\"]" doc:"The keys of the values of a category type that the catalog lists, in the order of the catalog. Empty for a quantity type and an uncurated type, whose samples keep the values as received."`
+	Dimension    string              `json:"dimension,omitempty" enum:"weight,distance,height,length,energy,temperature,elevation,speed,mass" doc:"How the values are shown in the units of the user, from the catalog. Left out for a type without one, uncurated types included, which shows its canonical unit."`
+	DisplayUnit  string              `json:"displayUnit,omitempty" enum:"g,mg,mcg" doc:"The unit that a type of the dimension mass is shown in, whatever the units of the user. Left out for the other types."`
 	Availability *MetricAvailability `json:"availability" doc:"The data of the current user for the type, or null when they have no sample of it."`
 }
 
@@ -43,7 +45,8 @@ type metricsOutput struct {
 }
 
 // registerMetrics registers GET /api/v1/metrics, which lists the metric types of deps.Store with the
-// data availability of the user of the request, and their category values from deps.Catalog.
+// data availability of the user of the request, and their category values and dimension from
+// deps.Catalog.
 func registerMetrics(api huma.API, deps APIDeps) {
 	huma.Register(api, huma.Operation{
 		OperationID: "list-metrics",
@@ -75,7 +78,8 @@ func registerMetrics(api huma.API, deps APIDeps) {
 }
 
 // listMetrics returns the metric types of repos that userID sees: every curated type, and the
-// uncurated types they have samples of, with their data availability and the values that c lists.
+// uncurated types they have samples of, with their data availability, and the values and dimension
+// that c lists.
 func listMetrics(ctx context.Context, repos store.Repositories, c *catalog.Catalog, userID int64) ([]Metric, error) {
 	types, err := repos.MetricTypes().List(ctx)
 	if err != nil {
@@ -100,6 +104,8 @@ func listMetrics(ctx context.Context, repos store.Repositories, c *catalog.Catal
 			continue
 		}
 
+		listed := catalogType(c, t)
+
 		metric := Metric{
 			Key:         t.Key,
 			Identifier:  t.Identifier,
@@ -108,7 +114,9 @@ func listMetrics(ctx context.Context, repos store.Repositories, c *catalog.Catal
 			Aggregation: string(t.Aggregation),
 			Group:       string(t.Group),
 			Curated:     t.Curated,
-			Values:      valueKeys(c, t),
+			Values:      valueKeys(listed),
+			Dimension:   string(listed.Dimension),
+			DisplayUnit: listed.DisplayUnit,
 		}
 
 		if hasSamples {
@@ -128,18 +136,23 @@ func listed(t store.MetricType, hasSamples bool) bool {
 	return t.Curated || hasSamples
 }
 
-// valueKeys returns the keys of the values that c lists for t, empty for an uncurated type.
-func valueKeys(c *catalog.Catalog, t store.MetricType) []string {
-	keys := []string{}
+// catalogType returns the type of c that t is, or a zero type for an uncurated type.
+func catalogType(c *catalog.Catalog, t store.MetricType) catalog.Type {
 	if !t.Curated {
-		return keys
+		return catalog.Type{}
 	}
 
 	listed, status := c.Lookup(t.Identifier)
 	if status != catalog.Known {
-		return keys
+		return catalog.Type{}
 	}
 
+	return listed
+}
+
+// valueKeys returns the keys of the values of listed, empty for a type without values.
+func valueKeys(listed catalog.Type) []string {
+	keys := make([]string, 0, len(listed.Values))
 	for _, v := range listed.Values {
 		keys = append(keys, v.Key)
 	}
