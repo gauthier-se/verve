@@ -5,4 +5,5 @@ const docsBase = "https://github.com/gauthier-se/verve/blob/main/docs";
 export const docsLinks = {
   dockerOffSiteCopies: `${docsBase}/deployment/docker.md#off-site-copies`,
   binaryOffSiteCopies: `${docsBase}/deployment/binary.md#off-site-copies`,
+  healthAutoExportGuide: `${docsBase}/guides/health-auto-export.md`,
 } as const;
