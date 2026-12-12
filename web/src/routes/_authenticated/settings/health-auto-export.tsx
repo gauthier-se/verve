@@ -113,15 +113,16 @@ function ConnectButton({ variant, onClick }: ConnectButtonProps) {
   );
 }
 
+interface EmptyStateProps {
+  /** Opens the wizard. */
+  onConnect: (event: MouseEvent<HTMLButtonElement>) => void;
+}
+
 /**
  * What Health Auto Export does, in place of the table while the user has no
  * automation, with the button that connects it.
  */
-function EmptyState({
-  onConnect,
-}: {
-  onConnect: (event: MouseEvent<HTMLButtonElement>) => void;
-}) {
+function EmptyState({ onConnect }: EmptyStateProps) {
   const { t } = useTranslation();
   const headingId = useId();
 

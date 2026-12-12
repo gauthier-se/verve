@@ -39,6 +39,10 @@ const steps = ["token", "connection", "automations", "sync"] as const;
 
 type Step = (typeof steps)[number];
 
+/** The look of the links of the wizard, as tall as a touch target. */
+const linkClass =
+  "inline-flex min-h-11 items-center self-start font-medium text-primary underline underline-offset-4";
+
 /** How often the last step fetches the automations, in milliseconds. */
 const syncPollMs = 5_000;
 
@@ -409,7 +413,7 @@ function AutomationsStep({ onBack, onNext }: AutomationsStepProps) {
         href={docsLinks.healthAutoExportGuide}
         target="_blank"
         rel="noreferrer"
-        className="inline-flex min-h-11 items-center self-start font-medium text-primary underline underline-offset-4"
+        className={linkClass}
       >
         {t("healthAutoExport.connect.automations.guide")}
       </a>
@@ -493,10 +497,7 @@ function SyncStep({ startedAt, onBack }: SyncStepProps) {
       <p className="text-muted-foreground">
         {t("healthAutoExport.connect.sync.imports")}
       </p>
-      <Link
-        to="/imports"
-        className="inline-flex min-h-11 items-center self-start font-medium text-primary underline underline-offset-4"
-      >
+      <Link to="/imports" className={linkClass}>
         {t("healthAutoExport.connect.sync.importsLink")}
       </Link>
       <DialogFooter>

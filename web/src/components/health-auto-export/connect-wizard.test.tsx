@@ -81,7 +81,7 @@ async function goToStep(user: UserEvent, wizard: HTMLElement, step: number) {
  * Fakes the timers, which the polls of the wizard use, with timers that also
  * advance on their own with real time, and returns a user that advances them.
  */
-function useAdvancingTimers() {
+function setUpAdvancingTimers() {
   vi.useRealTimers();
   vi.useFakeTimers({
     toFake: [
@@ -413,7 +413,7 @@ describe("Connect Health Auto Export wizard", () => {
     });
 
     it("given the last step, then the wizard fetches the automations every 5 seconds", async () => {
-      const user = useAdvancingTimers();
+      const user = setUpAdvancingTimers();
       fakeTokens();
       const { wizard, automations } = await openWizard(user);
       await goToStep(user, wizard, 4);
@@ -435,7 +435,7 @@ describe("Connect Health Auto Export wizard", () => {
     });
 
     it("given an automation whose last request came before the wizard started, when the wizard fetches the automations again, then it still waits for the first request", async () => {
-      const user = useAdvancingTimers();
+      const user = setUpAdvancingTimers();
       fakeTokens();
       const { wizard, automations } = await openWizard(user, [
         metricsAutomation,
@@ -454,7 +454,7 @@ describe("Connect Health Auto Export wizard", () => {
     });
 
     it("given the last step, when an automation sends its first request after the wizard started and then its first data, then the wizard says First request received, then First data received", async () => {
-      const user = useAdvancingTimers();
+      const user = setUpAdvancingTimers();
       fakeTokens();
       const { wizard, automations } = await openWizard(user, [
         metricsAutomation,
@@ -493,7 +493,7 @@ describe("Connect Health Auto Export wizard", () => {
     });
 
     it("given a first request that arrives while the page explains Health Auto Export, then the wizard stays open and the page lists the automation", async () => {
-      const user = useAdvancingTimers();
+      const user = setUpAdvancingTimers();
       fakeTokens();
       const { wizard, automations } = await openWizard(user);
       await goToStep(user, wizard, 4);
@@ -980,7 +980,7 @@ describe("Connect Health Auto Export wizard", () => {
       async ({ lng, title, steps, token, connection, sync }) => {
         const i18n = await initI18n();
         await i18n.changeLanguage(lng);
-        const user = useAdvancingTimers();
+        const user = setUpAdvancingTimers();
         fakeTokens();
         const fake = fakeAutomations([]);
         server.use(...fakeAuth({ user: member, signedIn: true }));
