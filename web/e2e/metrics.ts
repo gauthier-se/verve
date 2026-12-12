@@ -18,13 +18,21 @@ const bodyMass = {
 };
 
 /**
- * Answers the metric types with the body mass alone, and its priorities with
- * `priorities`: the server would answer 401 to a session it did not open.
+ * Answers the metric types with the body mass alone: the server would answer
+ * 401 to a session it did not open.
  */
-export async function fakeBodyMassPriorities(page: Page, priorities: unknown) {
+export async function fakeBodyMassType(page: Page) {
   await page.route("/api/v1/metrics", (route) =>
     route.fulfill({ json: { items: [bodyMass] } }),
   );
+}
+
+/**
+ * Answers the metric types with the body mass alone, and its priorities with
+ * `priorities`.
+ */
+export async function fakeBodyMassPriorities(page: Page, priorities: unknown) {
+  await fakeBodyMassType(page);
   await page.route("/api/v1/metrics/body_mass/sources", (route) =>
     route.fulfill({ json: priorities }),
   );
