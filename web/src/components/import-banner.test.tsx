@@ -287,7 +287,12 @@ describe("import banner", () => {
     );
     await screen.findByRole("progressbar");
 
-    await user.click(screen.getByRole("link", { name: "Accueil" }));
+    await user.click(
+      within(screen.getByRole("navigation", { name: "Principale" })).getByRole(
+        "link",
+        { name: "Aujourd'hui" },
+      ),
+    );
 
     const banner = await screen.findByRole("region", {
       name: "Importation en cours",
