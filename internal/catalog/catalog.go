@@ -85,6 +85,22 @@ const (
 	DimensionMass Dimension = "mass"
 )
 
+// dimensionUnits are the canonical units of the dimensions: a type has a dimension of its unit.
+var dimensionUnits = map[Dimension]string{
+	DimensionWeight:      "kg",
+	DimensionDistance:    "m",
+	DimensionHeight:      "m",
+	DimensionLength:      "m",
+	DimensionEnergy:      "kcal",
+	DimensionTemperature: "degC",
+	DimensionElevation:   "m",
+	DimensionSpeed:       "m/s",
+	DimensionMass:        "kg",
+}
+
+// massDisplayUnits are the units that a type of the dimension mass can be shown in.
+var massDisplayUnits = []string{"g", "mg", "mcg"}
+
 // Value is a value of a category type.
 type Value struct {
 	// Key is what a sample stores, such as asleep_core.
@@ -287,6 +303,10 @@ func (t Type) validate() error {
 		return errors.New("a quantity has no values")
 	}
 
+	if err := t.validateDimension(); err != nil {
+		return err
+	}
+
 	keys := make(map[string]bool, len(t.Values))
 	identifiers := make(map[string]bool, len(t.Values))
 	haeNames := make(map[string]bool)
@@ -308,6 +328,32 @@ func (t Type) validate() error {
 		}
 
 		keys[v.Key], identifiers[v.Identifier] = true, true
+	}
+
+	return nil
+}
+
+// validateDimension checks that the dimension of t, when it has one, matches its unit, and that only
+// a type of the dimension mass has a display unit, g, mg or mcg.
+func (t Type) validateDimension() error {
+	if t.Dimension != "" {
+		unit, ok := dimensionUnits[t.Dimension]
+
+		switch {
+		case !ok:
+			return fmt.Errorf("dimension %q is not a dimension", t.Dimension)
+		case unit != t.Unit:
+			return fmt.Errorf("dimension %q does not match the unit %q", t.Dimension, t.Unit)
+		}
+	}
+
+	switch {
+	case t.Dimension != DimensionMass && t.DisplayUnit != "":
+		return fmt.Errorf("display unit %q is only for the dimension mass", t.DisplayUnit)
+	case t.Dimension == DimensionMass && t.DisplayUnit == "":
+		return errors.New("a type of the dimension mass has a display unit")
+	case t.Dimension == DimensionMass && !slices.Contains(massDisplayUnits, t.DisplayUnit):
+		return fmt.Errorf("display unit %q is not g, mg or mcg", t.DisplayUnit)
 	}
 
 	return nil
