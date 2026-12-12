@@ -1,0 +1,450 @@
+import type { QueryClient } from "@tanstack/react-query";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
+import { http } from "msw";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
+
+import type { HaeAutomation } from "@/api/generated";
+import { fakeAutomations } from "@/test/hae-automations";
+import { problemResponse } from "@/test/problem";
+import { renderRoute } from "@/test/render";
+import { fakeAuth, member, server } from "@/test/server";
+import { createdSecret, fakeTokens, tokensPath } from "@/test/tokens";
+
+/** The current time of every test. */
+const now = new Date("2026-11-11T12:00:00Z");
+
+/** The URL that every automation of the app posts to. */
+const url = `${window.location.origin}/api/v1/ingest/health-auto-export`;
+
+/** The headings of the steps of the wizard, in order. */
+const stepHeadings = [
+  "Step 1 of 4: Create the token",
+  "Step 2 of 4: Enter the URL and the header",
+  "Step 3 of 4: Create the automations",
+  "Step 4 of 4: Wait for the first sync",
+];
+
+/**
+ * Opens the Health Auto Export page of `member` with `automations`, then the
+ * wizard with its button, and returns the wizard.
+ */
+async function openWizard(user: UserEvent, automations: HaeAutomation[] = []) {
+  fakeAutomations(automations);
+  server.use(...fakeAuth({ user: member, signedIn: true }));
+  const rendered = renderRoute("/settings/health-auto-export");
+  await user.click(
+    await screen.findByRole("button", { name: "Connect Health Auto Export" }),
+  );
+  const wizard = await screen.findByRole("dialog", {
+    name: "Connect Health Auto Export",
+  });
+  return { ...rendered, wizard };
+}
+
+/** The heading of the current step of `wizard`, once it shows `name`. */
+function findStep(wizard: HTMLElement, name: string) {
+  return within(wizard).findByRole("heading", { level: 3, name });
+}
+
+/**
+ * Moves `wizard` from its first step to step `step`, creating the token with
+ * its default name on the way.
+ */
+async function goToStep(user: UserEvent, wizard: HTMLElement, step: number) {
+  if (step >= 2) {
+    await user.click(
+      within(wizard).getByRole("button", { name: "Create token" }),
+    );
+    await findStep(wizard, stepHeadings[1] as string);
+  }
+  if (step >= 3) {
+    await user.click(within(wizard).getByRole("button", { name: "Next" }));
+    await findStep(wizard, stepHeadings[2] as string);
+  }
+}
+
+/** The texts of the cells of each row of `table`, without its header. */
+function rowTexts(table: HTMLElement) {
+  return within(table)
+    .getAllByRole("row")
+    .slice(1)
+    .map((row) =>
+      within(row)
+        .getAllByRole("cell")
+        .map((cell) => cell.textContent),
+    );
+}
+
+/** Everything that the query cache of the app holds. */
+function queryCacheContents(queryClient: QueryClient) {
+  return JSON.stringify(
+    queryClient
+      .getQueryCache()
+      .getAll()
+      .map((query) => query.state),
+  );
+}
+
+/** Everything that the mutation cache of the app holds. */
+function mutationCacheContents(queryClient: QueryClient) {
+  return JSON.stringify(
+    queryClient
+      .getMutationCache()
+      .getAll()
+      .map((mutation) => mutation.state),
+  );
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(now);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("Connect Health Auto Export wizard", () => {
+  describe("token", () => {
+    it("given the first step, when the user confirms the default name, then the app creates a token named Health Auto Export with the scopes of the Health Auto Export preset", async () => {
+      const user = userEvent.setup();
+      const { created } = fakeTokens();
+      const { wizard } = await openWizard(user);
+
+      expect(await findStep(wizard, stepHeadings[0] as string)).toBeVisible();
+      expect(
+        within(wizard).getByRole("textbox", { name: "Token name" }),
+      ).toHaveValue("Health Auto Export");
+      await user.click(
+        within(wizard).getByRole("button", { name: "Create token" }),
+      );
+
+      expect(await findStep(wizard, stepHeadings[1] as string)).toBeVisible();
+      expect(created).toEqual([
+        { name: "Health Auto Export", scopes: ["ingest"] },
+      ]);
+    });
+
+    it("given the first step, when the user changes the name and confirms it, then the token has that name", async () => {
+      const user = userEvent.setup();
+      const { created } = fakeTokens();
+      const { wizard } = await openWizard(user);
+      const name = within(wizard).getByRole("textbox", { name: "Token name" });
+
+      await user.clear(name);
+      await user.type(name, "Alice's iPhone{Enter}");
+
+      await findStep(wizard, stepHeadings[1] as string);
+      expect(created).toEqual([{ name: "Alice's iPhone", scopes: ["ingest"] }]);
+    });
+
+    it("given an empty name, when the user confirms it, then the field says that it is required and nothing is sent", async () => {
+      const user = userEvent.setup();
+      const { created } = fakeTokens();
+      const { wizard } = await openWizard(user);
+      const name = within(wizard).getByRole("textbox", { name: "Token name" });
+
+      await user.clear(name);
+      await user.click(
+        within(wizard).getByRole("button", { name: "Create token" }),
+      );
+
+      expect(name).toHaveAttribute("aria-invalid", "true");
+      expect(name).toHaveAccessibleDescription("Enter a name.");
+      expect(created).toEqual([]);
+    });
+
+    it("given a creation that fails, then the step says so and keeps the name", async () => {
+      const user = userEvent.setup();
+      fakeTokens();
+      server.use(
+        http.post(tokensPath, () =>
+          problemResponse({
+            title: "Internal Server Error",
+            status: 500,
+            code: "internal",
+          }),
+        ),
+      );
+      const { wizard } = await openWizard(user);
+
+      await user.click(
+        within(wizard).getByRole("button", { name: "Create token" }),
+      );
+
+      expect(await within(wizard).findByRole("alert")).toHaveTextContent(
+        "Something went wrong. Try again.",
+      );
+      expect(
+        within(wizard).getByRole("heading", { level: 3 }),
+      ).toHaveAccessibleName(stepHeadings[0]);
+      expect(
+        within(wizard).getByRole("textbox", { name: "Token name" }),
+      ).toHaveValue("Health Auto Export");
+    });
+  });
+
+  describe("URL and header", () => {
+    it("given the second step, then it shows the URL, the header key and its value with the token, each with a copy button, and says that the token is shown only once", async () => {
+      const user = userEvent.setup();
+      fakeTokens();
+      const { wizard } = await openWizard(user);
+      await goToStep(user, wizard, 2);
+
+      expect(
+        within(wizard).getByText(
+          "In each REST API automation of Health Auto Export, enter this URL and add this header. Copy the header value now: Verve shows the token only once.",
+        ),
+      ).toBeInTheDocument();
+      expect(within(wizard).getByRole("textbox", { name: "URL" })).toHaveValue(
+        url,
+      );
+      expect(
+        within(wizard).getByRole("textbox", { name: "Header key" }),
+      ).toHaveValue("Authorization");
+      expect(
+        within(wizard).getByRole("textbox", { name: "Header value" }),
+      ).toHaveValue(`Bearer ${createdSecret}`);
+
+      await user.click(within(wizard).getByRole("button", { name: "Copy URL" }));
+      expect(await navigator.clipboard.readText()).toBe(url);
+      await user.click(
+        within(wizard).getByRole("button", { name: "Copy header key" }),
+      );
+      expect(await navigator.clipboard.readText()).toBe("Authorization");
+      await user.click(
+        within(wizard).getByRole("button", { name: "Copy header value" }),
+      );
+      expect(await navigator.clipboard.readText()).toBe(
+        `Bearer ${createdSecret}`,
+      );
+    });
+
+    it("given a browser without a clipboard, as over plain HTTP, when the user copies the header value, then the wizard says to copy it by hand", async () => {
+      const user = userEvent.setup();
+      fakeTokens();
+      const { wizard } = await openWizard(user);
+      await goToStep(user, wizard, 2);
+      // The DOM types declare a clipboard in every context.
+      vi.spyOn(navigator, "clipboard", "get").mockReturnValue(
+        undefined as unknown as Clipboard,
+      );
+      onTestFinished(() => {
+        vi.restoreAllMocks();
+      });
+
+      await user.click(
+        within(wizard).getByRole("button", { name: "Copy header value" }),
+      );
+
+      expect(
+        await within(wizard).findByText(
+          "Copying failed. Select the text and copy it.",
+        ),
+      ).toBeInTheDocument();
+    });
+  });
+
+  describe("automations", () => {
+    it("given the third step, then it shows the four recommended automations of the guide", async () => {
+      const user = userEvent.setup();
+      fakeTokens();
+      const { wizard } = await openWizard(user);
+      await goToStep(user, wizard, 3);
+
+      const table = within(wizard).getByRole("table", {
+        name: "Recommended automations",
+      });
+      expect(
+        within(table)
+          .getAllByRole("columnheader")
+          .map((header) => header.textContent),
+      ).toEqual(["Automation", "Data Type", "Settings", "Sync Frequency"]);
+      expect(rowTexts(table)).toEqual([
+        [
+          "Verve metrics",
+          "Health Metrics: every metric except sleep analysis",
+          "Summarize Data on, Time Grouping hours",
+          "Every hour",
+        ],
+        [
+          "Verve sleep",
+          "Health Metrics: sleep analysis only",
+          "Summarize Data off",
+          "Daily, mid-morning, after you wake up",
+        ],
+        [
+          "Verve workouts",
+          "Workouts",
+          "Include Route Data on, Include Workout Metrics on, workout metrics Time Grouping minutes",
+          "Every few hours",
+        ],
+        [
+          "Verve events",
+          "Symptoms, Cycle Tracking, Heart Rate Notifications",
+          "Default",
+          "Daily",
+        ],
+      ]);
+    });
+
+    it("given the third step, then it shows the settings shared by every automation of the guide, and links to the guide", async () => {
+      const user = userEvent.setup();
+      fakeTokens();
+      const { wizard } = await openWizard(user);
+      await goToStep(user, wizard, 3);
+
+      const table = within(wizard).getByRole("table", {
+        name: "Settings shared by every automation",
+      });
+      expect(
+        within(table)
+          .getAllByRole("columnheader")
+          .map((header) => header.textContent),
+      ).toEqual(["Setting of the app", "Value"]);
+      expect(rowTexts(table)).toEqual([
+        ["Automation Type", "REST API"],
+        ["URL", url],
+        ["HTTP Headers", "Authorization: Bearer <token>"],
+        ["Export Format", "JSON"],
+        ["Export Version", "Version 2"],
+        ["Date Range", "Since Last Sync"],
+        ["Batch Requests", "On"],
+        ["Enabled", "On, once the rest is set"],
+      ]);
+      const guide = within(wizard).getByRole("link", {
+        name: "Read the setup guide",
+      });
+      expect(guide).toHaveAttribute(
+        "href",
+        "https://github.com/gauthier-se/verve/blob/main/docs/guides/health-auto-export.md",
+      );
+      // The guide opens apart from the wizard, which would lose its token.
+      expect(guide).toHaveAttribute("target", "_blank");
+    });
+
+    it("given the third step, when the user goes back, then the second step shows the token again", async () => {
+      const user = userEvent.setup();
+      fakeTokens();
+      const { wizard } = await openWizard(user);
+      await goToStep(user, wizard, 3);
+
+      await user.click(within(wizard).getByRole("button", { name: "Back" }));
+
+      await findStep(wizard, stepHeadings[1] as string);
+      expect(
+        within(wizard).getByRole("textbox", { name: "Header value" }),
+      ).toHaveValue(`Bearer ${createdSecret}`);
+    });
+  });
+
+  describe("closing", () => {
+    it.each([
+      {
+        step: 2,
+        how: "presses Escape",
+        close: (user: UserEvent) => user.keyboard("{Escape}"),
+      },
+      {
+        step: 2,
+        how: "chooses Close",
+        close: (user: UserEvent, wizard: HTMLElement) =>
+          user.click(within(wizard).getByRole("button", { name: "Close" })),
+      },
+      {
+        step: 3,
+        how: "presses Escape",
+        close: (user: UserEvent) => user.keyboard("{Escape}"),
+      },
+      {
+        step: 3,
+        how: "chooses Close",
+        close: (user: UserEvent, wizard: HTMLElement) =>
+          user.click(within(wizard).getByRole("button", { name: "Close" })),
+      },
+    ])(
+      "given the wizard at step $step, when the user $how, then the token leaves memory and stays on the tokens page",
+      async ({ step, close }) => {
+        const user = userEvent.setup();
+        fakeTokens();
+        const { wizard, queryClient } = await openWizard(user);
+        await goToStep(user, wizard, step);
+        expect(queryCacheContents(queryClient)).not.toContain(createdSecret);
+
+        await close(user, wizard);
+
+        await waitFor(() => {
+          expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+        });
+        await waitFor(() => {
+          expect(mutationCacheContents(queryClient)).not.toContain(
+            createdSecret,
+          );
+        });
+        expect(queryCacheContents(queryClient)).not.toContain(createdSecret);
+        expect(
+          screen.queryByDisplayValue(new RegExp(createdSecret)),
+        ).not.toBeInTheDocument();
+
+        const navigation = screen.getByRole("navigation", {
+          name: "Settings",
+        });
+        await user.click(
+          within(navigation).getByRole("link", { name: "API tokens" }),
+        );
+        const tokens = await screen.findByRole("table", {
+          name: "API tokens",
+        });
+        expect(
+          within(tokens).getByText("Health Auto Export"),
+        ).toBeInTheDocument();
+        expect(tokens).not.toHaveTextContent(createdSecret);
+      },
+    );
+
+    it("given the first step, when the user cancels, then no token is created", async () => {
+      const user = userEvent.setup();
+      const { created } = fakeTokens();
+      const { wizard } = await openWizard(user);
+
+      await user.click(within(wizard).getByRole("button", { name: "Cancel" }));
+
+      await waitFor(() => {
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      });
+      expect(created).toEqual([]);
+    });
+
+    it("given a wizard closed after its token was created, when the user opens it again, then it starts over at the first step with the default name", async () => {
+      const user = userEvent.setup();
+      fakeTokens();
+      const { wizard } = await openWizard(user);
+      await goToStep(user, wizard, 2);
+      await user.keyboard("{Escape}");
+      await waitFor(() => {
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      });
+
+      await user.click(
+        screen.getByRole("button", { name: "Connect Health Auto Export" }),
+      );
+
+      const reopened = await screen.findByRole("dialog", {
+        name: "Connect Health Auto Export",
+      });
+      expect(await findStep(reopened, stepHeadings[0] as string)).toBeVisible();
+      expect(
+        within(reopened).getByRole("textbox", { name: "Token name" }),
+      ).toHaveValue("Health Auto Export");
+    });
+  });
+});
