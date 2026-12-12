@@ -1,5 +1,6 @@
 import { admin } from "./admin";
 import { expect, test } from "./fixtures";
+import { chooseInNavigation } from "./navigation";
 import { readSetupLink } from "./setup-link";
 
 // The wizard proposes the timezone of the browser.
@@ -46,19 +47,7 @@ test("given the built binary on an empty data directory, when the installer open
     page.getByRole("heading", { level: 1, name: "Verve" }),
   ).toBeVisible();
 
-  // A phone signs out from More, a wide screen from the sidebar.
-  const more = page
-    .getByRole("navigation", { name: "Tab bar" })
-    .getByRole("button", { name: /^More/ });
-  if (await more.isVisible()) {
-    await more.click();
-    await page.getByRole("menuitem", { name: "Sign out" }).click();
-  } else {
-    await page
-      .getByRole("navigation", { name: "Main" })
-      .getByRole("button", { name: "Sign out" })
-      .click();
-  }
+  await chooseInNavigation(page, "Sign out");
   await expect(
     page.getByRole("heading", { level: 1, name: "Log in" }),
   ).toBeVisible();
