@@ -1,6 +1,6 @@
 # 0003. TanStack Charts behind wrapper components
 
-- **Status:** Accepted
+- **Status:** Accepted, wrapper contract in [ADR 0016](0016-chart-wrapper-contract.md)
 - **Date:** 2026-10-22
 
 ## Context

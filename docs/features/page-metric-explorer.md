@@ -2,7 +2,7 @@
 
 - **Status:** Planned
 - **Milestone:** M2
-- **Related:** [Storage and aggregates](data-storage-and-aggregates.md), [Deduplication and source priority](data-deduplication-and-source-priority.md), [Deletion and block rules](data-deletion-and-block-rules.md), [ADR 0003](../decisions/0003-tanstack-charts-behind-wrappers.md)
+- **Related:** [Storage and aggregates](data-storage-and-aggregates.md), [Deduplication and source priority](data-deduplication-and-source-priority.md), [Deletion and block rules](data-deletion-and-block-rules.md), [ADR 0003](../decisions/0003-tanstack-charts-behind-wrappers.md), [ADR 0016](../decisions/0016-chart-wrapper-contract.md)
 
 ## Summary
 
@@ -45,7 +45,7 @@ A generic page that displays any stored metric over any period. It is the backbo
 ## UX notes
 
 - Mobile: metric picker as a full-screen sheet, period presets as a segmented control, statistics below the chart.
-- Pinch and drag on the chart to zoom into a range, which updates the period.
+- Pinch on the chart, or zoom with the wheel or a trackpad, to zoom into a range, which updates the period. A drag scrubs the cursor ([PWA and mobile](pwa-and-mobile.md) FR-8, [ADR 0016](../decisions/0016-chart-wrapper-contract.md)).
 
 ## Data and API notes
 
