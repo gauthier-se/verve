@@ -119,7 +119,7 @@ Per-user settings that drive display and calculations: language, units, timezone
   | `staleThresholdHours` | a whole number of hours, 1 to 168 | 24 | `stale_threshold_hours_invalid` |
   | `goals` | an object of whole numbers: `steps` (1 to 100,000), `sleepMinutes` (60 to 960), `exerciseMinutesPerWeek` (1 to 3,000) | 10,000, 480, 150 | `goals_invalid` |
   | `heartRate` | an object: `maxHeartRate`, `restingHeartRate`, `zoneMethod`, `zoneBounds` (below) | FR-8 | `heart_rate_invalid` |
-  | `todayLayout` | a list of `{"card": "steps", "hidden": false}` (FR-13) | the order of [Today](page-today.md) FR-1, every card shown | `today_layout_invalid` |
+  | `todayLayout` | a list of `{"card": "steps", "hidden": false}` (FR-13) | the order of [Today](page-today.md) FR-1, no card hidden | `today_layout_invalid` |
 
   ```json
   {
