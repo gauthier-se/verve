@@ -27,7 +27,7 @@ Workout routes are displayed with MapLibre GL. The admin chooses the basemap: a 
 
 ## Functional requirements
 
-- **FR-1**: Basemap modes, configured by the admin (`VERVE_MAP_MODE` or admin UI):
+- **FR-1**: Basemap modes, configured by the admin with `VERVE_MAP_MODE` or the map group of the instance settings page ([Accounts and administration](accounts-and-administration.md) FR-14). As for every instance setting, a value of the environment wins and the page shows it read only, and a change from the page applies without restart. `VERVE_MAP_STYLE_URL` and `VERVE_MAP_PMTILES` follow the same rule:
 
   | Mode | Behavior |
   |---|---|

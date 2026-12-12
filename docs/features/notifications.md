@@ -43,7 +43,7 @@ Verve sends notifications through channels homelabbers already use: ntfy, a gene
 
   | Event | Trigger |
   |---|---|
-  | `sync.stale` | No data received from an origin or automation for longer than the user's threshold (default 24 hours), sent once per stale period. For a Health Auto Export automation, the last data received is its `lastDataAt` ([Health Auto Export endpoint](ingestion-health-auto-export.md) FR-13) |
+  | `sync.stale` | No data received from an origin or automation for longer than the stale threshold of the user ([User preferences and profile](user-preferences-and-profile.md) FR-12, 24 hours by default), sent once per stale period. For a Health Auto Export automation, the last data received is its `lastDataAt` ([Health Auto Export endpoint](ingestion-health-auto-export.md) FR-13) |
   | `import.completed`, `import.failed` | End of an import (XML imports by default, pushes only on failure by default) |
   | `plan.checkin_ready` | A weekly check-in is ready |
   | `plan.target_reached`, `plan.ended`, `plan.off_track` | Plan milestones |

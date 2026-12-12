@@ -56,6 +56,16 @@ First daily use.
 | [Maps](features/maps.md) | MapLibre, configurable or self-hosted tiles |
 | [PWA and mobile](features/pwa-and-mobile.md) | Mobile first, installable, no offline mode |
 
+### Scope of M2
+
+- **Pages**: Today lives at `/`, the metric explorer at `/explore`, sleep at `/sleep` and workouts at `/workouts`, reached from a bottom tab bar on a phone and a sidebar on wide screens ([PWA and mobile](features/pwa-and-mobile.md) FR-2). The preferences and the profile join the settings layout of M1, and the instance settings page, `/admin/settings`, joins the admin layout with its general and map groups ([Accounts and administration](features/accounts-and-administration.md) FR-14).
+- **Units**: each curated type of the catalog gains a dimension, which tells the web app how to show its values in the units of the user ([User preferences and profile](features/user-preferences-and-profile.md) FR-2).
+- **Deferred to M3**: the trend weight, the nutrition targets and the plan card of the Today page, which need [Energy expenditure estimation](features/goals-energy-expenditure.md) and [Plans and weekly check-ins](features/goals-plans-and-check-ins.md). The stale threshold ships in M2 for the Today page, and `sync.stale` of [Notifications](features/notifications.md) uses it in M3.
+- **Delete actions**: the actions that M1 left to M2 come with their pages, through the deletion API of M1 ([Deletion and block rules](features/data-deletion-and-block-rules.md)): on a sample row and on a metric in the explorer, on a workout in its detail.
+- **Dependencies**: TanStack Charts ([ADR 0003](decisions/0003-tanstack-charts-behind-wrappers.md)), MapLibre GL JS and `pmtiles`, and the tooling of the service worker. Each one is added by the first story that needs it, which names the package and its version, and is justified in its pull request.
+- **End-to-end tests**: an import of a synthetic export that ends on the Today page joins the tests of the setup and the upload ([Architecture](architecture.md), Testing strategy).
+- **Validation**: the hand checks of M1 that need a Raspberry Pi 4 or a real export run before the end of M2, together with those of M2: a night of a real export against the Health app, and Verve added to an iPhone home screen.
+
 ## M3: Goals
 
 Cut and bulk tracking.

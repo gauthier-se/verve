@@ -30,6 +30,9 @@ Verve is designed mobile first, because most daily checks happen on the iPhone. 
 
 - **FR-1**: Every page works from 360 px wide upwards, with no horizontal scrolling of the page.
 - **FR-2**: Navigation: bottom tab bar on mobile (Today, Explore, Sleep, Workouts, More), sidebar on desktop.
+  - Today lives at `/`, the [Metric explorer](page-metric-explorer.md) at `/explore`, the [Sleep page](page-sleep.md) at `/sleep` and [Workouts](page-workouts.md) at `/workouts`. Imports, settings and admin keep their paths of M1.
+  - More opens a menu, not a page: Imports, Settings, Admin for admins, with the warning mark of [Accounts and administration](accounts-and-administration.md) (UX notes), and Sign out.
+  - The sidebar lists the same entries, those of More included, and marks the current page, or the page that a page below it belongs to, as the settings navigation does.
 - **FR-3**: Web app manifest with name, icons (including maskable and Apple touch icons), theme colors for light and dark, `display: standalone`, start URL `/`.
 - **FR-4**: A service worker caches only the app shell and static assets for fast startup. API responses are never cached by the service worker.
 - **FR-5**: When the API is unreachable, a dedicated screen explains it and retries automatically when the network returns.
