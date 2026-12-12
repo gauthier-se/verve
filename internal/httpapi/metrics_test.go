@@ -128,6 +128,8 @@ type metricItem struct {
 	Group        string           `json:"group"`
 	Curated      bool             `json:"curated"`
 	Values       []string         `json:"values"`
+	Dimension    *string          `json:"dimension"`
+	DisplayUnit  *string          `json:"displayUnit"`
 	Availability *json.RawMessage `json:"availability"`
 }
 
@@ -202,6 +204,46 @@ func TestListMetrics_ListsEveryCuratedType(t *testing.T) {
 		Curated:     true,
 		Values:      []string{"in_bed", "awake", "asleep_core", "asleep_deep", "asleep_rem", "asleep_unspecified"},
 	}, got["sleep_analysis"])
+}
+
+// Given curated types with a dimension, then each carries its dimension, and a mass type also its
+// display unit. Given a curated type without a dimension, or an uncurated type, even of the unit kg,
+// then both are left out.
+func TestListMetrics_CuratedTypeWithADimension_CarriesItsDimension(t *testing.T) {
+	t.Parallel()
+
+	m := newMetricsTest(t)
+	uncurated := m.mustEnsureUncurated(t, "HKQuantityTypeIdentifierFutureMass", "kg")
+	m.mustStoreSamples(t, m.alice, m.aliceSource, uncurated, time.Date(2025, 3, 1, 8, 0, 0, 0, time.UTC))
+
+	got := m.mustListMetrics(t)
+
+	for key, want := range map[string]map[string]string{
+		"body_mass":                {"dimension": "weight"},
+		"distance_walking_running": {"dimension": "distance"},
+		"underwater_depth":         {"dimension": "elevation"},
+		"walking_speed":            {"dimension": "speed"},
+		"dietary_protein":          {"dimension": "mass", "displayUnit": "g"},
+		"dietary_iron":             {"dimension": "mass", "displayUnit": "mg"},
+		"dietary_vitamin_d":        {"dimension": "mass", "displayUnit": "mcg"},
+		"heart_rate":               {},
+		"sleep_analysis":           {},
+		uncurated.Key:              {},
+	} {
+		require.Contains(t, got, key)
+
+		// carried holds the fields that the type carries, a field left out or null being absent.
+		item, carried := got[key], map[string]string{}
+		if item.Dimension != nil {
+			carried["dimension"] = *item.Dimension
+		}
+
+		if item.DisplayUnit != nil {
+			carried["displayUnit"] = *item.DisplayUnit
+		}
+
+		require.Equal(t, want, carried, key)
+	}
 }
 
 // Given samples of a type, then its availability holds the first and last start and the count of my

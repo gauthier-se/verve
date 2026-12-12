@@ -8,6 +8,11 @@
 # - aggregation is the aggregation style of HealthKit: cumulative for cumulative types, discrete
 #   otherwise. A category type is discrete.
 # - group is a display group of FR-1.
+# - dimension tells how the values are shown in the units of the user (FR-2 of
+#   docs/features/user-preferences-and-profile.md): weight or mass for kg, distance, height, length or
+#   elevation for m, energy for kcal, temperature for degC and speed for m/s. A type of another unit,
+#   and a category type, has none. display_unit is the unit that a mass type is shown in, g, mg or
+#   mcg, the one of the Health app.
 # - hae lists the names that Health Auto Export gives a type or a category value (FR-5 of
 #   docs/features/ingestion-health-auto-export.md). The metric names are the health metrics of the
 #   supported data page of its help center, in snake case ("Walking + Running Distance" gives
@@ -25,20 +30,20 @@
 types:
   # Activity
   - {key: step_count, identifier: HKQuantityTypeIdentifierStepCount, kind: quantity, unit: count, aggregation: cumulative, group: activity, hae: [step_count]}
-  - {key: distance_walking_running, identifier: HKQuantityTypeIdentifierDistanceWalkingRunning, kind: quantity, unit: m, aggregation: cumulative, group: activity, hae: [walking_running_distance]}
-  - {key: distance_cycling, identifier: HKQuantityTypeIdentifierDistanceCycling, kind: quantity, unit: m, aggregation: cumulative, group: activity, hae: [cycling_distance]}
-  - {key: distance_wheelchair, identifier: HKQuantityTypeIdentifierDistanceWheelchair, kind: quantity, unit: m, aggregation: cumulative, group: activity, hae: [wheelchair_distance]}
-  - {key: distance_swimming, identifier: HKQuantityTypeIdentifierDistanceSwimming, kind: quantity, unit: m, aggregation: cumulative, group: activity, hae: [swimming_distance]}
-  - {key: distance_downhill_snow_sports, identifier: HKQuantityTypeIdentifierDistanceDownhillSnowSports, kind: quantity, unit: m, aggregation: cumulative, group: activity, hae: [distance_downhill_snow_sports]}
-  - {key: distance_cross_country_skiing, identifier: HKQuantityTypeIdentifierDistanceCrossCountrySkiing, kind: quantity, unit: m, aggregation: cumulative, group: activity}
-  - {key: distance_paddle_sports, identifier: HKQuantityTypeIdentifierDistancePaddleSports, kind: quantity, unit: m, aggregation: cumulative, group: activity}
-  - {key: distance_rowing, identifier: HKQuantityTypeIdentifierDistanceRowing, kind: quantity, unit: m, aggregation: cumulative, group: activity}
-  - {key: distance_skating_sports, identifier: HKQuantityTypeIdentifierDistanceSkatingSports, kind: quantity, unit: m, aggregation: cumulative, group: activity}
+  - {key: distance_walking_running, identifier: HKQuantityTypeIdentifierDistanceWalkingRunning, kind: quantity, unit: m, aggregation: cumulative, group: activity, dimension: distance, hae: [walking_running_distance]}
+  - {key: distance_cycling, identifier: HKQuantityTypeIdentifierDistanceCycling, kind: quantity, unit: m, aggregation: cumulative, group: activity, dimension: distance, hae: [cycling_distance]}
+  - {key: distance_wheelchair, identifier: HKQuantityTypeIdentifierDistanceWheelchair, kind: quantity, unit: m, aggregation: cumulative, group: activity, dimension: distance, hae: [wheelchair_distance]}
+  - {key: distance_swimming, identifier: HKQuantityTypeIdentifierDistanceSwimming, kind: quantity, unit: m, aggregation: cumulative, group: activity, dimension: distance, hae: [swimming_distance]}
+  - {key: distance_downhill_snow_sports, identifier: HKQuantityTypeIdentifierDistanceDownhillSnowSports, kind: quantity, unit: m, aggregation: cumulative, group: activity, dimension: distance, hae: [distance_downhill_snow_sports]}
+  - {key: distance_cross_country_skiing, identifier: HKQuantityTypeIdentifierDistanceCrossCountrySkiing, kind: quantity, unit: m, aggregation: cumulative, group: activity, dimension: distance}
+  - {key: distance_paddle_sports, identifier: HKQuantityTypeIdentifierDistancePaddleSports, kind: quantity, unit: m, aggregation: cumulative, group: activity, dimension: distance}
+  - {key: distance_rowing, identifier: HKQuantityTypeIdentifierDistanceRowing, kind: quantity, unit: m, aggregation: cumulative, group: activity, dimension: distance}
+  - {key: distance_skating_sports, identifier: HKQuantityTypeIdentifierDistanceSkatingSports, kind: quantity, unit: m, aggregation: cumulative, group: activity, dimension: distance}
   - {key: push_count, identifier: HKQuantityTypeIdentifierPushCount, kind: quantity, unit: count, aggregation: cumulative, group: activity, hae: [push_count_wheelchair]}
   - {key: swimming_stroke_count, identifier: HKQuantityTypeIdentifierSwimmingStrokeCount, kind: quantity, unit: count, aggregation: cumulative, group: activity, hae: [swimming_stroke_count]}
   - {key: flights_climbed, identifier: HKQuantityTypeIdentifierFlightsClimbed, kind: quantity, unit: count, aggregation: cumulative, group: activity, hae: [flights_climbed]}
-  - {key: active_energy_burned, identifier: HKQuantityTypeIdentifierActiveEnergyBurned, kind: quantity, unit: kcal, aggregation: cumulative, group: activity, hae: [active_energy]}
-  - {key: basal_energy_burned, identifier: HKQuantityTypeIdentifierBasalEnergyBurned, kind: quantity, unit: kcal, aggregation: cumulative, group: activity, hae: [basal_energy_burned]}
+  - {key: active_energy_burned, identifier: HKQuantityTypeIdentifierActiveEnergyBurned, kind: quantity, unit: kcal, aggregation: cumulative, group: activity, dimension: energy, hae: [active_energy]}
+  - {key: basal_energy_burned, identifier: HKQuantityTypeIdentifierBasalEnergyBurned, kind: quantity, unit: kcal, aggregation: cumulative, group: activity, dimension: energy, hae: [basal_energy_burned]}
   - {key: exercise_time, identifier: HKQuantityTypeIdentifierAppleExerciseTime, kind: quantity, unit: s, aggregation: cumulative, group: activity, hae: [apple_exercise_time]}
   - {key: move_time, identifier: HKQuantityTypeIdentifierAppleMoveTime, kind: quantity, unit: s, aggregation: cumulative, group: activity, hae: [apple_move_time]}
   - {key: stand_time, identifier: HKQuantityTypeIdentifierAppleStandTime, kind: quantity, unit: s, aggregation: cumulative, group: activity, hae: [apple_stand_time]}
@@ -46,20 +51,20 @@ types:
   - {key: physical_effort, identifier: HKQuantityTypeIdentifierPhysicalEffort, kind: quantity, unit: kcal/(kg.h), aggregation: discrete, group: activity, hae: [physical_effort]}
   - {key: workout_effort_score, identifier: HKQuantityTypeIdentifierWorkoutEffortScore, kind: quantity, unit: appleEffortScore, aggregation: discrete, group: activity}
   - {key: estimated_workout_effort_score, identifier: HKQuantityTypeIdentifierEstimatedWorkoutEffortScore, kind: quantity, unit: appleEffortScore, aggregation: discrete, group: activity}
-  - {key: running_speed, identifier: HKQuantityTypeIdentifierRunningSpeed, kind: quantity, unit: m/s, aggregation: discrete, group: activity, hae: [running_speed]}
+  - {key: running_speed, identifier: HKQuantityTypeIdentifierRunningSpeed, kind: quantity, unit: m/s, aggregation: discrete, group: activity, dimension: speed, hae: [running_speed]}
   - {key: running_power, identifier: HKQuantityTypeIdentifierRunningPower, kind: quantity, unit: W, aggregation: discrete, group: activity, hae: [running_power]}
-  - {key: running_stride_length, identifier: HKQuantityTypeIdentifierRunningStrideLength, kind: quantity, unit: m, aggregation: discrete, group: activity, hae: [running_stride_length]}
-  - {key: running_vertical_oscillation, identifier: HKQuantityTypeIdentifierRunningVerticalOscillation, kind: quantity, unit: m, aggregation: discrete, group: activity, hae: [running_vertical_oscillation]}
+  - {key: running_stride_length, identifier: HKQuantityTypeIdentifierRunningStrideLength, kind: quantity, unit: m, aggregation: discrete, group: activity, dimension: length, hae: [running_stride_length]}
+  - {key: running_vertical_oscillation, identifier: HKQuantityTypeIdentifierRunningVerticalOscillation, kind: quantity, unit: m, aggregation: discrete, group: activity, dimension: length, hae: [running_vertical_oscillation]}
   - {key: running_ground_contact_time, identifier: HKQuantityTypeIdentifierRunningGroundContactTime, kind: quantity, unit: ms, aggregation: discrete, group: activity, hae: [running_ground_contact_time]}
-  - {key: cycling_speed, identifier: HKQuantityTypeIdentifierCyclingSpeed, kind: quantity, unit: m/s, aggregation: discrete, group: activity, hae: [cycling_speed]}
+  - {key: cycling_speed, identifier: HKQuantityTypeIdentifierCyclingSpeed, kind: quantity, unit: m/s, aggregation: discrete, group: activity, dimension: speed, hae: [cycling_speed]}
   - {key: cycling_power, identifier: HKQuantityTypeIdentifierCyclingPower, kind: quantity, unit: W, aggregation: discrete, group: activity, hae: [cycling_power]}
   - {key: cycling_functional_threshold_power, identifier: HKQuantityTypeIdentifierCyclingFunctionalThresholdPower, kind: quantity, unit: W, aggregation: discrete, group: activity, hae: [cycling_functional_threshold_power]}
   - {key: cycling_cadence, identifier: HKQuantityTypeIdentifierCyclingCadence, kind: quantity, unit: count/min, aggregation: discrete, group: activity, hae: [cycling_cadence]}
-  - {key: cross_country_skiing_speed, identifier: HKQuantityTypeIdentifierCrossCountrySkiingSpeed, kind: quantity, unit: m/s, aggregation: discrete, group: activity}
+  - {key: cross_country_skiing_speed, identifier: HKQuantityTypeIdentifierCrossCountrySkiingSpeed, kind: quantity, unit: m/s, aggregation: discrete, group: activity, dimension: speed}
   # The Apple documentation calls this speed cumulative, unlike every other speed: a copy of the
   # text of the paddle sports distance. A speed does not add up, so it is discrete.
-  - {key: paddle_sports_speed, identifier: HKQuantityTypeIdentifierPaddleSportsSpeed, kind: quantity, unit: m/s, aggregation: discrete, group: activity}
-  - {key: rowing_speed, identifier: HKQuantityTypeIdentifierRowingSpeed, kind: quantity, unit: m/s, aggregation: discrete, group: activity}
+  - {key: paddle_sports_speed, identifier: HKQuantityTypeIdentifierPaddleSportsSpeed, kind: quantity, unit: m/s, aggregation: discrete, group: activity, dimension: speed}
+  - {key: rowing_speed, identifier: HKQuantityTypeIdentifierRowingSpeed, kind: quantity, unit: m/s, aggregation: discrete, group: activity, dimension: speed}
   - key: stand_hour
     identifier: HKCategoryTypeIdentifierAppleStandHour
     kind: category
@@ -101,14 +106,14 @@ types:
       - {key: low_fitness, identifier: HKCategoryValueLowCardioFitnessEventLowFitness}
 
   # Body
-  - {key: height, identifier: HKQuantityTypeIdentifierHeight, kind: quantity, unit: m, aggregation: discrete, group: body, hae: [height]}
-  - {key: body_mass, identifier: HKQuantityTypeIdentifierBodyMass, kind: quantity, unit: kg, aggregation: discrete, group: body, hae: [weight_body_mass]}
+  - {key: height, identifier: HKQuantityTypeIdentifierHeight, kind: quantity, unit: m, aggregation: discrete, group: body, dimension: height, hae: [height]}
+  - {key: body_mass, identifier: HKQuantityTypeIdentifierBodyMass, kind: quantity, unit: kg, aggregation: discrete, group: body, dimension: weight, hae: [weight_body_mass]}
   - {key: body_mass_index, identifier: HKQuantityTypeIdentifierBodyMassIndex, kind: quantity, unit: count, aggregation: discrete, group: body, hae: [body_mass_index]}
-  - {key: lean_body_mass, identifier: HKQuantityTypeIdentifierLeanBodyMass, kind: quantity, unit: kg, aggregation: discrete, group: body, hae: [lean_body_mass]}
+  - {key: lean_body_mass, identifier: HKQuantityTypeIdentifierLeanBodyMass, kind: quantity, unit: kg, aggregation: discrete, group: body, dimension: weight, hae: [lean_body_mass]}
   - {key: body_fat_percentage, identifier: HKQuantityTypeIdentifierBodyFatPercentage, kind: quantity, unit: fraction, aggregation: discrete, group: body, hae: [body_fat_percentage]}
-  - {key: waist_circumference, identifier: HKQuantityTypeIdentifierWaistCircumference, kind: quantity, unit: m, aggregation: discrete, group: body, hae: [waist_circumference]}
-  - {key: hip_circumference, identifier: HKQuantityTypeIdentifierHipCircumference, kind: quantity, unit: m, aggregation: discrete, group: body}
-  - {key: sleeping_wrist_temperature, identifier: HKQuantityTypeIdentifierAppleSleepingWristTemperature, kind: quantity, unit: degC, aggregation: discrete, group: body, hae: [apple_sleeping_wrist_temperature]}
+  - {key: waist_circumference, identifier: HKQuantityTypeIdentifierWaistCircumference, kind: quantity, unit: m, aggregation: discrete, group: body, dimension: length, hae: [waist_circumference]}
+  - {key: hip_circumference, identifier: HKQuantityTypeIdentifierHipCircumference, kind: quantity, unit: m, aggregation: discrete, group: body, dimension: length}
+  - {key: sleeping_wrist_temperature, identifier: HKQuantityTypeIdentifierAppleSleepingWristTemperature, kind: quantity, unit: degC, aggregation: discrete, group: body, dimension: temperature, hae: [apple_sleeping_wrist_temperature]}
 
   # Sleep
   - key: sleep_analysis
@@ -127,45 +132,45 @@ types:
       - {key: asleep_unspecified, identifier: HKCategoryValueSleepAnalysisAsleepUnspecified, hae: [Asleep, Unspecified]}
 
   # Nutrition
-  - {key: dietary_energy_consumed, identifier: HKQuantityTypeIdentifierDietaryEnergyConsumed, kind: quantity, unit: kcal, aggregation: cumulative, group: nutrition, hae: [dietary_energy]}
+  - {key: dietary_energy_consumed, identifier: HKQuantityTypeIdentifierDietaryEnergyConsumed, kind: quantity, unit: kcal, aggregation: cumulative, group: nutrition, dimension: energy, hae: [dietary_energy]}
   - {key: dietary_water, identifier: HKQuantityTypeIdentifierDietaryWater, kind: quantity, unit: L, aggregation: cumulative, group: nutrition, hae: [dietary_water]}
-  - {key: dietary_protein, identifier: HKQuantityTypeIdentifierDietaryProtein, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, hae: [protein]}
-  - {key: dietary_carbohydrates, identifier: HKQuantityTypeIdentifierDietaryCarbohydrates, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, hae: [carbohydrates]}
-  - {key: dietary_sugar, identifier: HKQuantityTypeIdentifierDietarySugar, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, hae: [dietary_sugar]}
-  - {key: dietary_fiber, identifier: HKQuantityTypeIdentifierDietaryFiber, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, hae: [fiber]}
-  - {key: dietary_fat_total, identifier: HKQuantityTypeIdentifierDietaryFatTotal, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, hae: [total_fat]}
-  - {key: dietary_fat_saturated, identifier: HKQuantityTypeIdentifierDietaryFatSaturated, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, hae: [saturated_fat]}
-  - {key: dietary_fat_monounsaturated, identifier: HKQuantityTypeIdentifierDietaryFatMonounsaturated, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, hae: [monounsaturated_fat]}
-  - {key: dietary_fat_polyunsaturated, identifier: HKQuantityTypeIdentifierDietaryFatPolyunsaturated, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, hae: [polyunsaturated_fat]}
-  - {key: dietary_cholesterol, identifier: HKQuantityTypeIdentifierDietaryCholesterol, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, hae: [cholesterol]}
-  - {key: dietary_sodium, identifier: HKQuantityTypeIdentifierDietarySodium, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, hae: [sodium]}
-  - {key: dietary_potassium, identifier: HKQuantityTypeIdentifierDietaryPotassium, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, hae: [potassium]}
-  - {key: dietary_calcium, identifier: HKQuantityTypeIdentifierDietaryCalcium, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, hae: [calcium]}
-  - {key: dietary_iron, identifier: HKQuantityTypeIdentifierDietaryIron, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, hae: [iron]}
-  - {key: dietary_magnesium, identifier: HKQuantityTypeIdentifierDietaryMagnesium, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, hae: [magnesium]}
-  - {key: dietary_phosphorus, identifier: HKQuantityTypeIdentifierDietaryPhosphorus, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, hae: [phosphorus]}
-  - {key: dietary_zinc, identifier: HKQuantityTypeIdentifierDietaryZinc, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, hae: [zinc]}
-  - {key: dietary_copper, identifier: HKQuantityTypeIdentifierDietaryCopper, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, hae: [copper]}
-  - {key: dietary_manganese, identifier: HKQuantityTypeIdentifierDietaryManganese, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, hae: [manganese]}
-  - {key: dietary_selenium, identifier: HKQuantityTypeIdentifierDietarySelenium, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, hae: [selenium]}
-  - {key: dietary_iodine, identifier: HKQuantityTypeIdentifierDietaryIodine, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, hae: [iodine]}
-  - {key: dietary_chromium, identifier: HKQuantityTypeIdentifierDietaryChromium, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, hae: [chromium]}
-  - {key: dietary_molybdenum, identifier: HKQuantityTypeIdentifierDietaryMolybdenum, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, hae: [molybdenum]}
-  - {key: dietary_chloride, identifier: HKQuantityTypeIdentifierDietaryChloride, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, hae: [chloride]}
-  - {key: dietary_vitamin_a, identifier: HKQuantityTypeIdentifierDietaryVitaminA, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, hae: [vitamin_a]}
-  - {key: dietary_thiamin, identifier: HKQuantityTypeIdentifierDietaryThiamin, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, hae: [thiamin]}
-  - {key: dietary_riboflavin, identifier: HKQuantityTypeIdentifierDietaryRiboflavin, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, hae: [riboflavin]}
-  - {key: dietary_niacin, identifier: HKQuantityTypeIdentifierDietaryNiacin, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, hae: [niacin]}
-  - {key: dietary_pantothenic_acid, identifier: HKQuantityTypeIdentifierDietaryPantothenicAcid, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, hae: [pantothenic_acid]}
-  - {key: dietary_vitamin_b6, identifier: HKQuantityTypeIdentifierDietaryVitaminB6, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, hae: [vitamin_b6]}
-  - {key: dietary_biotin, identifier: HKQuantityTypeIdentifierDietaryBiotin, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, hae: [biotin]}
-  - {key: dietary_folate, identifier: HKQuantityTypeIdentifierDietaryFolate, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, hae: [folate]}
-  - {key: dietary_vitamin_b12, identifier: HKQuantityTypeIdentifierDietaryVitaminB12, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, hae: [vitamin_b12]}
-  - {key: dietary_vitamin_c, identifier: HKQuantityTypeIdentifierDietaryVitaminC, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, hae: [vitamin_c]}
-  - {key: dietary_vitamin_d, identifier: HKQuantityTypeIdentifierDietaryVitaminD, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, hae: [vitamin_d]}
-  - {key: dietary_vitamin_e, identifier: HKQuantityTypeIdentifierDietaryVitaminE, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, hae: [vitamin_e]}
-  - {key: dietary_vitamin_k, identifier: HKQuantityTypeIdentifierDietaryVitaminK, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, hae: [vitamin_k]}
-  - {key: dietary_caffeine, identifier: HKQuantityTypeIdentifierDietaryCaffeine, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, hae: [caffeine]}
+  - {key: dietary_protein, identifier: HKQuantityTypeIdentifierDietaryProtein, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, dimension: mass, display_unit: g, hae: [protein]}
+  - {key: dietary_carbohydrates, identifier: HKQuantityTypeIdentifierDietaryCarbohydrates, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, dimension: mass, display_unit: g, hae: [carbohydrates]}
+  - {key: dietary_sugar, identifier: HKQuantityTypeIdentifierDietarySugar, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, dimension: mass, display_unit: g, hae: [dietary_sugar]}
+  - {key: dietary_fiber, identifier: HKQuantityTypeIdentifierDietaryFiber, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, dimension: mass, display_unit: g, hae: [fiber]}
+  - {key: dietary_fat_total, identifier: HKQuantityTypeIdentifierDietaryFatTotal, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, dimension: mass, display_unit: g, hae: [total_fat]}
+  - {key: dietary_fat_saturated, identifier: HKQuantityTypeIdentifierDietaryFatSaturated, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, dimension: mass, display_unit: g, hae: [saturated_fat]}
+  - {key: dietary_fat_monounsaturated, identifier: HKQuantityTypeIdentifierDietaryFatMonounsaturated, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, dimension: mass, display_unit: g, hae: [monounsaturated_fat]}
+  - {key: dietary_fat_polyunsaturated, identifier: HKQuantityTypeIdentifierDietaryFatPolyunsaturated, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, dimension: mass, display_unit: g, hae: [polyunsaturated_fat]}
+  - {key: dietary_cholesterol, identifier: HKQuantityTypeIdentifierDietaryCholesterol, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, dimension: mass, display_unit: mg, hae: [cholesterol]}
+  - {key: dietary_sodium, identifier: HKQuantityTypeIdentifierDietarySodium, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, dimension: mass, display_unit: mg, hae: [sodium]}
+  - {key: dietary_potassium, identifier: HKQuantityTypeIdentifierDietaryPotassium, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, dimension: mass, display_unit: mg, hae: [potassium]}
+  - {key: dietary_calcium, identifier: HKQuantityTypeIdentifierDietaryCalcium, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, dimension: mass, display_unit: mg, hae: [calcium]}
+  - {key: dietary_iron, identifier: HKQuantityTypeIdentifierDietaryIron, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, dimension: mass, display_unit: mg, hae: [iron]}
+  - {key: dietary_magnesium, identifier: HKQuantityTypeIdentifierDietaryMagnesium, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, dimension: mass, display_unit: mg, hae: [magnesium]}
+  - {key: dietary_phosphorus, identifier: HKQuantityTypeIdentifierDietaryPhosphorus, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, dimension: mass, display_unit: mg, hae: [phosphorus]}
+  - {key: dietary_zinc, identifier: HKQuantityTypeIdentifierDietaryZinc, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, dimension: mass, display_unit: mg, hae: [zinc]}
+  - {key: dietary_copper, identifier: HKQuantityTypeIdentifierDietaryCopper, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, dimension: mass, display_unit: mg, hae: [copper]}
+  - {key: dietary_manganese, identifier: HKQuantityTypeIdentifierDietaryManganese, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, dimension: mass, display_unit: mg, hae: [manganese]}
+  - {key: dietary_selenium, identifier: HKQuantityTypeIdentifierDietarySelenium, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, dimension: mass, display_unit: mcg, hae: [selenium]}
+  - {key: dietary_iodine, identifier: HKQuantityTypeIdentifierDietaryIodine, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, dimension: mass, display_unit: mcg, hae: [iodine]}
+  - {key: dietary_chromium, identifier: HKQuantityTypeIdentifierDietaryChromium, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, dimension: mass, display_unit: mcg, hae: [chromium]}
+  - {key: dietary_molybdenum, identifier: HKQuantityTypeIdentifierDietaryMolybdenum, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, dimension: mass, display_unit: mcg, hae: [molybdenum]}
+  - {key: dietary_chloride, identifier: HKQuantityTypeIdentifierDietaryChloride, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, dimension: mass, display_unit: mg, hae: [chloride]}
+  - {key: dietary_vitamin_a, identifier: HKQuantityTypeIdentifierDietaryVitaminA, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, dimension: mass, display_unit: mcg, hae: [vitamin_a]}
+  - {key: dietary_thiamin, identifier: HKQuantityTypeIdentifierDietaryThiamin, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, dimension: mass, display_unit: mg, hae: [thiamin]}
+  - {key: dietary_riboflavin, identifier: HKQuantityTypeIdentifierDietaryRiboflavin, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, dimension: mass, display_unit: mg, hae: [riboflavin]}
+  - {key: dietary_niacin, identifier: HKQuantityTypeIdentifierDietaryNiacin, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, dimension: mass, display_unit: mg, hae: [niacin]}
+  - {key: dietary_pantothenic_acid, identifier: HKQuantityTypeIdentifierDietaryPantothenicAcid, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, dimension: mass, display_unit: mg, hae: [pantothenic_acid]}
+  - {key: dietary_vitamin_b6, identifier: HKQuantityTypeIdentifierDietaryVitaminB6, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, dimension: mass, display_unit: mg, hae: [vitamin_b6]}
+  - {key: dietary_biotin, identifier: HKQuantityTypeIdentifierDietaryBiotin, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, dimension: mass, display_unit: mcg, hae: [biotin]}
+  - {key: dietary_folate, identifier: HKQuantityTypeIdentifierDietaryFolate, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, dimension: mass, display_unit: mcg, hae: [folate]}
+  - {key: dietary_vitamin_b12, identifier: HKQuantityTypeIdentifierDietaryVitaminB12, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, dimension: mass, display_unit: mcg, hae: [vitamin_b12]}
+  - {key: dietary_vitamin_c, identifier: HKQuantityTypeIdentifierDietaryVitaminC, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, dimension: mass, display_unit: mg, hae: [vitamin_c]}
+  - {key: dietary_vitamin_d, identifier: HKQuantityTypeIdentifierDietaryVitaminD, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, dimension: mass, display_unit: mcg, hae: [vitamin_d]}
+  - {key: dietary_vitamin_e, identifier: HKQuantityTypeIdentifierDietaryVitaminE, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, dimension: mass, display_unit: mg, hae: [vitamin_e]}
+  - {key: dietary_vitamin_k, identifier: HKQuantityTypeIdentifierDietaryVitaminK, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, dimension: mass, display_unit: mcg, hae: [vitamin_k]}
+  - {key: dietary_caffeine, identifier: HKQuantityTypeIdentifierDietaryCaffeine, kind: quantity, unit: kg, aggregation: cumulative, group: nutrition, dimension: mass, display_unit: mg, hae: [caffeine]}
   - {key: number_of_alcoholic_beverages, identifier: HKQuantityTypeIdentifierNumberOfAlcoholicBeverages, kind: quantity, unit: count, aggregation: cumulative, group: nutrition, hae: [alcohol_consumption]}
 
   # Respiratory
@@ -179,21 +184,21 @@ types:
   - {<<: *event, key: sleep_apnea_event, identifier: HKCategoryTypeIdentifierSleepApneaEvent, group: respiratory, hae: []}
 
   # Vitals
-  - {key: body_temperature, identifier: HKQuantityTypeIdentifierBodyTemperature, kind: quantity, unit: degC, aggregation: discrete, group: vitals, hae: [body_temperature]}
+  - {key: body_temperature, identifier: HKQuantityTypeIdentifierBodyTemperature, kind: quantity, unit: degC, aggregation: discrete, group: vitals, dimension: temperature, hae: [body_temperature]}
   - {key: blood_pressure_systolic, identifier: HKQuantityTypeIdentifierBloodPressureSystolic, kind: quantity, unit: mmHg, aggregation: discrete, group: vitals}
   - {key: blood_pressure_diastolic, identifier: HKQuantityTypeIdentifierBloodPressureDiastolic, kind: quantity, unit: mmHg, aggregation: discrete, group: vitals}
   - {key: blood_glucose, identifier: HKQuantityTypeIdentifierBloodGlucose, kind: quantity, unit: mg/dL, aggregation: discrete, group: vitals, hae: [blood_glucose]}
   - {key: peripheral_perfusion_index, identifier: HKQuantityTypeIdentifierPeripheralPerfusionIndex, kind: quantity, unit: fraction, aggregation: discrete, group: vitals, hae: [peripheral_perfusion_index]}
 
   # Mobility
-  - {key: walking_speed, identifier: HKQuantityTypeIdentifierWalkingSpeed, kind: quantity, unit: m/s, aggregation: discrete, group: mobility, hae: [walking_speed]}
-  - {key: walking_step_length, identifier: HKQuantityTypeIdentifierWalkingStepLength, kind: quantity, unit: m, aggregation: discrete, group: mobility, hae: [walking_step_length]}
+  - {key: walking_speed, identifier: HKQuantityTypeIdentifierWalkingSpeed, kind: quantity, unit: m/s, aggregation: discrete, group: mobility, dimension: speed, hae: [walking_speed]}
+  - {key: walking_step_length, identifier: HKQuantityTypeIdentifierWalkingStepLength, kind: quantity, unit: m, aggregation: discrete, group: mobility, dimension: length, hae: [walking_step_length]}
   - {key: walking_asymmetry_percentage, identifier: HKQuantityTypeIdentifierWalkingAsymmetryPercentage, kind: quantity, unit: fraction, aggregation: discrete, group: mobility, hae: [walking_asymmetry_percentage]}
   - {key: walking_double_support_percentage, identifier: HKQuantityTypeIdentifierWalkingDoubleSupportPercentage, kind: quantity, unit: fraction, aggregation: discrete, group: mobility, hae: [walking_double_support_percentage]}
   - {key: walking_steadiness, identifier: HKQuantityTypeIdentifierAppleWalkingSteadiness, kind: quantity, unit: fraction, aggregation: discrete, group: mobility}
-  - {key: stair_ascent_speed, identifier: HKQuantityTypeIdentifierStairAscentSpeed, kind: quantity, unit: m/s, aggregation: discrete, group: mobility, hae: [stair_speed_up]}
-  - {key: stair_descent_speed, identifier: HKQuantityTypeIdentifierStairDescentSpeed, kind: quantity, unit: m/s, aggregation: discrete, group: mobility, hae: [stair_speed_down]}
-  - {key: six_minute_walk_test_distance, identifier: HKQuantityTypeIdentifierSixMinuteWalkTestDistance, kind: quantity, unit: m, aggregation: discrete, group: mobility, hae: [six_minute_walking_test_distance]}
+  - {key: stair_ascent_speed, identifier: HKQuantityTypeIdentifierStairAscentSpeed, kind: quantity, unit: m/s, aggregation: discrete, group: mobility, dimension: speed, hae: [stair_speed_up]}
+  - {key: stair_descent_speed, identifier: HKQuantityTypeIdentifierStairDescentSpeed, kind: quantity, unit: m/s, aggregation: discrete, group: mobility, dimension: speed, hae: [stair_speed_down]}
+  - {key: six_minute_walk_test_distance, identifier: HKQuantityTypeIdentifierSixMinuteWalkTestDistance, kind: quantity, unit: m, aggregation: discrete, group: mobility, dimension: distance, hae: [six_minute_walking_test_distance]}
   - key: walking_steadiness_event
     identifier: HKCategoryTypeIdentifierAppleWalkingSteadinessEvent
     kind: category
@@ -232,7 +237,7 @@ types:
       - {key: loud_environment, identifier: HKCategoryValueAudioExposureEventLoudEnvironment}
 
   # Cycle
-  - {key: basal_body_temperature, identifier: HKQuantityTypeIdentifierBasalBodyTemperature, kind: quantity, unit: degC, aggregation: discrete, group: cycle, hae: [basal_body_temperature]}
+  - {key: basal_body_temperature, identifier: HKQuantityTypeIdentifierBasalBodyTemperature, kind: quantity, unit: degC, aggregation: discrete, group: cycle, dimension: temperature, hae: [basal_body_temperature]}
   # Menstrual flow takes the values of HKCategoryValueVaginalBleeding, which replaced those of
   # HKCategoryValueMenstrualFlow in iOS 18.
   - &cycle
@@ -391,8 +396,8 @@ types:
   - {key: number_of_times_fallen, identifier: HKQuantityTypeIdentifierNumberOfTimesFallen, kind: quantity, unit: count, aggregation: cumulative, group: other, hae: [number_of_times_fallen]}
   - {key: uv_exposure, identifier: HKQuantityTypeIdentifierUVExposure, kind: quantity, unit: count, aggregation: discrete, group: other, hae: [uv_exposure]}
   - {key: time_in_daylight, identifier: HKQuantityTypeIdentifierTimeInDaylight, kind: quantity, unit: s, aggregation: cumulative, group: other, hae: [time_in_daylight]}
-  - {key: underwater_depth, identifier: HKQuantityTypeIdentifierUnderwaterDepth, kind: quantity, unit: m, aggregation: discrete, group: other, hae: [underwater_depth]}
-  - {key: water_temperature, identifier: HKQuantityTypeIdentifierWaterTemperature, kind: quantity, unit: degC, aggregation: discrete, group: other, hae: [underwater_temperature]}
+  - {key: underwater_depth, identifier: HKQuantityTypeIdentifierUnderwaterDepth, kind: quantity, unit: m, aggregation: discrete, group: other, dimension: elevation, hae: [underwater_depth]}
+  - {key: water_temperature, identifier: HKQuantityTypeIdentifierWaterTemperature, kind: quantity, unit: degC, aggregation: discrete, group: other, dimension: temperature, hae: [underwater_temperature]}
   - &other_event
     key: mindful_session
     identifier: HKCategoryTypeIdentifierMindfulSession

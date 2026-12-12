@@ -895,6 +895,14 @@ export type Metric = {
      */
     curated: boolean;
     /**
+     * How the values are shown in the units of the user, from the catalog. Left out for a type without one, uncurated types included, which shows its canonical unit.
+     */
+    dimension?: 'weight' | 'distance' | 'height' | 'length' | 'energy' | 'temperature' | 'elevation' | 'speed' | 'mass';
+    /**
+     * The unit that a type of the dimension mass is shown in, whatever the units of the user. Left out for the other types.
+     */
+    displayUnit?: 'g' | 'mg' | 'mcg';
+    /**
      * The display group of the type.
      */
     group: 'activity' | 'heart' | 'body' | 'sleep' | 'nutrition' | 'respiratory' | 'vitals' | 'mobility' | 'hearing' | 'cycle' | 'symptoms' | 'other';

@@ -1785,6 +1785,30 @@
             "description": "False for a type that the catalog does not list, created when its data was first seen.",
             "type": "boolean"
           },
+          "dimension": {
+            "description": "How the values are shown in the units of the user, from the catalog. Left out for a type without one, uncurated types included, which shows its canonical unit.",
+            "enum": [
+              "weight",
+              "distance",
+              "height",
+              "length",
+              "energy",
+              "temperature",
+              "elevation",
+              "speed",
+              "mass"
+            ],
+            "type": "string"
+          },
+          "displayUnit": {
+            "description": "The unit that a type of the dimension mass is shown in, whatever the units of the user. Left out for the other types.",
+            "enum": [
+              "g",
+              "mg",
+              "mcg"
+            ],
+            "type": "string"
+          },
           "group": {
             "description": "The display group of the type.",
             "enum": [
