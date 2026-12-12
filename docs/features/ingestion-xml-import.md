@@ -58,7 +58,7 @@ Import the full Apple Health export (the `export.zip` produced by the Health app
   | Element | Handling |
   |---|---|
   | `ExportDate` | Skipped |
-  | `Me` | From M2, with the profile: date of birth, biological sex, blood type and skin type are offered to prefill the profile (never overwriting values set by the user). Skipped in M1 |
+  | `Me` | From M2, with the profile: date of birth and biological sex are offered to prefill the profile (never overwriting values set by the user), the height coming from the latest height sample ([User preferences and profile](user-preferences-and-profile.md) FR-9). Blood type and skin type are skipped, since no page uses them. Skipped in M1 |
   | `Record` with a `unit` attribute | Quantity sample: type, value, unit, start and end dates, source, metadata |
   | `Record` without a `unit` attribute | Category sample, whose `value` is the category value identifier (for example `HKCategoryValueSleepAnalysisAsleepCore`), with type, start and end dates, source, metadata |
   | `MetadataEntry` | A metadata key of its record or workout, with its value as a string, as received, units included (`101.325 kPa`) |
