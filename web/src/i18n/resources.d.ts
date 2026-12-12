@@ -468,7 +468,8 @@ export default interface Resources {
           "batchRequests": "Batch Requests",
           "columns": {
             "setting": "Setting of the app",
-            "value": "Value"
+            "value": "Value",
+            "why": "Why"
           },
           "dateRange": "Date Range",
           "enabled": "Enabled",
@@ -483,7 +484,16 @@ export default interface Resources {
           "sinceLastSync": "Since Last Sync",
           "title": "Settings shared by every automation",
           "url": "URL",
-          "version2": "Version 2"
+          "version2": "Version 2",
+          "why": {
+            "endpoint": "The endpoint of Verve for the app",
+            "noVersion1": "Verve does not read version 1",
+            "receivesPushes": "Verve receives pushes over HTTP",
+            "refusesCsv": "Verve answers 415 to CSV and Markdown",
+            "refusesWithoutToken": "Verve refuses a request without a valid token",
+            "skippedRunLosesNothing": "Each run sends what the previous one missed, so a skipped run loses nothing",
+            "splitsLargeExports": "Splits a large export across several requests, each well under the size limit of Verve"
+          }
         },
         "step": "Step {{current}} of {{total}}: {{title}}",
         "sync": {

@@ -382,7 +382,8 @@
         "batchRequests": "Batch Requests",
         "columns": {
           "setting": "Réglage de l'application",
-          "value": "Valeur"
+          "value": "Valeur",
+          "why": "Pourquoi"
         },
         "dateRange": "Date Range",
         "enabled": "Enabled",
@@ -397,7 +398,16 @@
         "sinceLastSync": "Since Last Sync",
         "title": "Réglages communs à toutes les automatisations",
         "url": "URL",
-        "version2": "Version 2"
+        "version2": "Version 2",
+        "why": {
+          "endpoint": "Le point d'accès de Verve pour l'application",
+          "noVersion1": "Verve ne lit pas la version 1",
+          "receivesPushes": "Verve reçoit les envois de l'application par HTTP",
+          "refusesCsv": "Verve répond 415 au CSV et au Markdown",
+          "refusesWithoutToken": "Verve refuse une requête sans jeton valide",
+          "skippedRunLosesNothing": "Chaque exécution envoie ce que la précédente a manqué : une exécution sautée ne perd rien",
+          "splitsLargeExports": "Répartit un gros export sur plusieurs requêtes, chacune bien en dessous de la limite de taille de Verve"
+        }
       },
       "step": "Étape {{current}} sur {{total}} : {{title}}",
       "sync": {

@@ -270,8 +270,9 @@ interface AutomationsStepProps {
 
 /**
  * The third step: the automations that the guide recommends, the settings
- * that they share, and a link to the guide. The guide opens apart from the
- * wizard, which would lose its token on leaving the page.
+ * that they share with the reason of each, and a link to the guide. The
+ * guide opens apart from the wizard, which would lose its token on leaving
+ * the page.
  */
 function AutomationsStep({ onBack, onNext }: AutomationsStepProps) {
   const { t } = useTranslation();
@@ -308,30 +309,37 @@ function AutomationsStep({ onBack, onNext }: AutomationsStepProps) {
     {
       setting: t("healthAutoExport.connect.shared.automationType"),
       value: t("healthAutoExport.connect.shared.restApi"),
+      why: t("healthAutoExport.connect.shared.why.receivesPushes"),
     },
     {
       setting: t("healthAutoExport.connect.shared.url"),
       value: healthAutoExportUrl(),
+      why: t("healthAutoExport.connect.shared.why.endpoint"),
     },
     {
       setting: t("healthAutoExport.connect.shared.headers"),
       value: t("healthAutoExport.connect.shared.header"),
+      why: t("healthAutoExport.connect.shared.why.refusesWithoutToken"),
     },
     {
       setting: t("healthAutoExport.connect.shared.exportFormat"),
       value: t("healthAutoExport.connect.shared.json"),
+      why: t("healthAutoExport.connect.shared.why.refusesCsv"),
     },
     {
       setting: t("healthAutoExport.connect.shared.exportVersion"),
       value: t("healthAutoExport.connect.shared.version2"),
+      why: t("healthAutoExport.connect.shared.why.noVersion1"),
     },
     {
       setting: t("healthAutoExport.connect.shared.dateRange"),
       value: t("healthAutoExport.connect.shared.sinceLastSync"),
+      why: t("healthAutoExport.connect.shared.why.skippedRunLosesNothing"),
     },
     {
       setting: t("healthAutoExport.connect.shared.batchRequests"),
       value: t("healthAutoExport.connect.shared.on"),
+      why: t("healthAutoExport.connect.shared.why.splitsLargeExports"),
     },
     {
       setting: t("healthAutoExport.connect.shared.enabled"),
@@ -396,15 +404,19 @@ function AutomationsStep({ onBack, onNext }: AutomationsStepProps) {
             <TableHead>
               {t("healthAutoExport.connect.shared.columns.value")}
             </TableHead>
+            <TableHead>
+              {t("healthAutoExport.connect.shared.columns.why")}
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
-          {shared.map(({ setting, value }) => (
+          {shared.map(({ setting, value, why }) => (
             <TableRow key={setting}>
               <TableCell className="font-medium">{setting}</TableCell>
-              <TableCell className="whitespace-normal break-all">
+              <TableCell className="whitespace-normal wrap-anywhere">
                 {value}
               </TableCell>
+              <TableCell className="whitespace-normal">{why}</TableCell>
             </TableRow>
           ))}
         </TableBody>
