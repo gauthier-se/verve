@@ -31,7 +31,7 @@ const stepHeadings = [
   "Step 2 of 4: Enter the URL and the header",
   "Step 3 of 4: Create the automations",
   "Step 4 of 4: Wait for the first sync",
-];
+] as const;
 
 /**
  * Opens the Health Auto Export page of `member` with `automations`, then the
@@ -64,11 +64,11 @@ async function goToStep(user: UserEvent, wizard: HTMLElement, step: number) {
     await user.click(
       within(wizard).getByRole("button", { name: "Create token" }),
     );
-    await findStep(wizard, stepHeadings[1] as string);
+    await findStep(wizard, stepHeadings[1]);
   }
   if (step >= 3) {
     await user.click(within(wizard).getByRole("button", { name: "Next" }));
-    await findStep(wizard, stepHeadings[2] as string);
+    await findStep(wizard, stepHeadings[2]);
   }
 }
 
@@ -120,7 +120,7 @@ describe("Connect Health Auto Export wizard", () => {
       const { created } = fakeTokens();
       const { wizard } = await openWizard(user);
 
-      expect(await findStep(wizard, stepHeadings[0] as string)).toBeVisible();
+      expect(await findStep(wizard, stepHeadings[0])).toBeVisible();
       expect(
         within(wizard).getByRole("textbox", { name: "Token name" }),
       ).toHaveValue("Health Auto Export");
@@ -128,7 +128,7 @@ describe("Connect Health Auto Export wizard", () => {
         within(wizard).getByRole("button", { name: "Create token" }),
       );
 
-      expect(await findStep(wizard, stepHeadings[1] as string)).toBeVisible();
+      expect(await findStep(wizard, stepHeadings[1])).toBeVisible();
       expect(created).toEqual([
         { name: "Health Auto Export", scopes: ["ingest"] },
       ]);
@@ -143,7 +143,7 @@ describe("Connect Health Auto Export wizard", () => {
       await user.clear(name);
       await user.type(name, "Alice's iPhone{Enter}");
 
-      await findStep(wizard, stepHeadings[1] as string);
+      await findStep(wizard, stepHeadings[1]);
       expect(created).toEqual([{ name: "Alice's iPhone", scopes: ["ingest"] }]);
     });
 
@@ -215,7 +215,9 @@ describe("Connect Health Auto Export wizard", () => {
         within(wizard).getByRole("textbox", { name: "Header value" }),
       ).toHaveValue(`Bearer ${createdSecret}`);
 
-      await user.click(within(wizard).getByRole("button", { name: "Copy URL" }));
+      await user.click(
+        within(wizard).getByRole("button", { name: "Copy URL" }),
+      );
       expect(await navigator.clipboard.readText()).toBe(url);
       await user.click(
         within(wizard).getByRole("button", { name: "Copy header key" }),
@@ -340,7 +342,7 @@ describe("Connect Health Auto Export wizard", () => {
 
       await user.click(within(wizard).getByRole("button", { name: "Back" }));
 
-      await findStep(wizard, stepHeadings[1] as string);
+      await findStep(wizard, stepHeadings[1]);
       expect(
         within(wizard).getByRole("textbox", { name: "Header value" }),
       ).toHaveValue(`Bearer ${createdSecret}`);
@@ -441,7 +443,7 @@ describe("Connect Health Auto Export wizard", () => {
       const reopened = await screen.findByRole("dialog", {
         name: "Connect Health Auto Export",
       });
-      expect(await findStep(reopened, stepHeadings[0] as string)).toBeVisible();
+      expect(await findStep(reopened, stepHeadings[0])).toBeVisible();
       expect(
         within(reopened).getByRole("textbox", { name: "Token name" }),
       ).toHaveValue("Health Auto Export");

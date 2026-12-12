@@ -53,9 +53,7 @@ export function AutomationsTable({
         timeZone: timeZone ?? undefined,
       });
     const nameOf = (automation: HaeAutomation) =>
-      automation.name === ""
-        ? t("healthAutoExport.unnamed")
-        : automation.name;
+      automation.name === "" ? t("healthAutoExport.unnamed") : automation.name;
 
     return columnHelper.columns([
       columnHelper.display({

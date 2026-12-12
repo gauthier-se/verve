@@ -108,12 +108,10 @@ describe("Health Auto Export page", () => {
       fakeAutomations([{ ...metricsAutomation, name: "" }]);
       await openPage();
 
-      const [row] = await automationRows();
-      expect(row && cellTexts(row)[0]).toBe("Unnamed automation");
+      const row = await findAutomationRow("Unnamed automation");
+      expect(cellTexts(row)[0]).toBe("Unnamed automation");
       expect(
-        within(row as HTMLElement).getByRole("button", {
-          name: "Forget Unnamed automation",
-        }),
+        within(row).getByRole("button", { name: "Forget Unnamed automation" }),
       ).toBeInTheDocument();
     });
 

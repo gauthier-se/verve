@@ -3,7 +3,7 @@ import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { errorMessage } from "@/api/errors";
-import type { ApiToken, CreatedApiToken } from "@/api/generated";
+import type { CreatedApiToken } from "@/api/generated";
 import {
   createTokenMutation,
   listTokensQueryKey,
@@ -11,6 +11,13 @@ import {
 import { CopyField } from "@/components/copy-field";
 import { useAppForm } from "@/components/form/app-form";
 import { Choice } from "@/components/form/choice";
+import { ConnectionFields } from "@/components/health-auto-export/connection-fields";
+import {
+  allScopes,
+  presetScopes,
+  type Scope,
+  tokenNameError,
+} from "@/components/tokens/new-token";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -23,24 +30,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 
-type Scope = ApiToken["scopes"][number];
-
-/** Every scope, in the order the dialog lists and sends them. */
-const allScopes: Scope[] = ["ingest", "read"];
-
-type Preset = "healthAutoExport" | "readOnly" | "custom";
-
-/** The scopes of the presets that choose them. */
-const presetScopes: Record<Exclude<Preset, "custom">, Scope[]> = {
-  healthAutoExport: ["ingest"],
-  readOnly: ["read"],
-};
-
-/** The path of the ingestion endpoint of Health Auto Export. */
-const healthAutoExportPath = "/api/v1/ingest/health-auto-export";
-
-/** The longest name of a token, in characters. */
-const maxNameLength = 64;
+type Preset = keyof typeof presetScopes | "custom";
 
 interface CreateTokenValues {
   name: string;
@@ -167,15 +157,7 @@ function CreateToken({ onDone }: { onDone: () => void }) {
       <form.AppField
         name="name"
         validators={{
-          onChange: ({ value }) => {
-            if (value.trim() === "") {
-              return t("tokens.create.nameRequired");
-            }
-            // The server counts characters, not UTF-16 code units.
-            return Array.from(value.trim()).length > maxNameLength
-              ? t("tokens.create.nameTooLong", { max: maxNameLength })
-              : undefined;
-          },
+          onChange: ({ value }) => tokenNameError(t, value),
         }}
       >
         {(field) => (
@@ -347,10 +329,7 @@ function CreatedToken({
   );
 }
 
-/**
- * The URL and the header to enter in a REST API automation of Health Auto
- * Export. The URL is the origin of the page, the one that the phone reaches.
- */
+/** The URL and the header to enter in a REST API automation of Health Auto Export. */
 function HealthAutoExportSetup({ token }: { token: string }) {
   const { t } = useTranslation();
   const headingId = useId();
@@ -365,21 +344,7 @@ function HealthAutoExportSetup({ token }: { token: string }) {
           {t("tokens.healthAutoExport.description")}
         </p>
       </div>
-      <CopyField
-        label={t("tokens.healthAutoExport.url")}
-        value={`${window.location.origin}${healthAutoExportPath}`}
-        copyLabel={t("tokens.healthAutoExport.copyUrl")}
-      />
-      <CopyField
-        label={t("tokens.healthAutoExport.headerKey")}
-        value="Authorization"
-        copyLabel={t("tokens.healthAutoExport.copyHeaderKey")}
-      />
-      <CopyField
-        label={t("tokens.healthAutoExport.headerValue")}
-        value={`Bearer ${token}`}
-        copyLabel={t("tokens.healthAutoExport.copyHeaderValue")}
-      />
+      <ConnectionFields token={token} />
     </section>
   );
 }

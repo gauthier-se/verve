@@ -330,7 +330,90 @@
       "lastRequest": "Dernière requête"
     },
     "connect": {
-      "open": "Connecter Health Auto Export"
+      "automations": {
+        "columns": {
+          "automation": "Automatisation",
+          "data": "Data Type",
+          "frequency": "Sync Frequency",
+          "settings": "Réglages"
+        },
+        "description": "Dans Health Auto Export, créez ces quatre automatisations de type REST API. Chaque nom est une suggestion : la page des importations affiche celui que chaque automatisation envoie.",
+        "events": {
+          "data": "Symptoms, Cycle Tracking, Heart Rate Notifications",
+          "frequency": "Chaque jour",
+          "name": "Verve events",
+          "settings": "Par défaut"
+        },
+        "guide": "Lire le guide d'installation",
+        "metrics": {
+          "data": "Health Metrics : toutes les mesures sauf l'analyse du sommeil",
+          "frequency": "Toutes les heures",
+          "name": "Verve metrics",
+          "settings": "Summarize Data activé, Time Grouping en heures"
+        },
+        "recommended": "Automatisations recommandées",
+        "sleep": {
+          "data": "Health Metrics : l'analyse du sommeil seulement",
+          "frequency": "Chaque jour, en milieu de matinée, après votre réveil",
+          "name": "Verve sleep",
+          "settings": "Summarize Data désactivé"
+        },
+        "title": "Créer les automatisations",
+        "workouts": {
+          "data": "Workouts",
+          "frequency": "Toutes les quelques heures",
+          "name": "Verve workouts",
+          "settings": "Include Route Data activé, Include Workout Metrics activé, Time Grouping des mesures d'entraînement en minutes"
+        }
+      },
+      "back": "Retour",
+      "cancel": "Annuler",
+      "close": "Fermer",
+      "connection": {
+        "description": "Dans chaque automatisation REST API de Health Auto Export, saisissez cette URL et ajoutez cet en-tête. Copiez la valeur de l'en-tête maintenant : Verve n'affiche le jeton qu'une fois.",
+        "title": "Saisir l'URL et l'en-tête"
+      },
+      "description": "Quatre étapes connectent l'application à Verve. Si vous fermez l'assistant, un jeton déjà créé reste sur la page des jetons d'API.",
+      "next": "Suivant",
+      "open": "Connecter Health Auto Export",
+      "shared": {
+        "automationType": "Automation Type",
+        "batchRequests": "Batch Requests",
+        "columns": {
+          "setting": "Réglage de l'application",
+          "value": "Valeur"
+        },
+        "dateRange": "Date Range",
+        "enabled": "Enabled",
+        "exportFormat": "Export Format",
+        "exportVersion": "Export Version",
+        "header": "Authorization: Bearer <jeton>",
+        "headers": "HTTP Headers",
+        "json": "JSON",
+        "on": "Activé",
+        "onOnceSet": "Activé, une fois le reste réglé",
+        "restApi": "REST API",
+        "sinceLastSync": "Since Last Sync",
+        "title": "Réglages communs à toutes les automatisations",
+        "url": "URL",
+        "version2": "Version 2"
+      },
+      "step": "Étape {{current}} sur {{total}} : {{title}}",
+      "title": "Connecter Health Auto Export",
+      "token": {
+        "description": "Health Auto Export envoie ses requêtes avec un jeton d'API qui peut envoyer des données à Verve mais jamais les lire.",
+        "name": "Nom du jeton",
+        "submit": "Créer le jeton",
+        "title": "Créer le jeton"
+      }
+    },
+    "connection": {
+      "copyHeaderKey": "Copier la clé de l'en-tête",
+      "copyHeaderValue": "Copier la valeur de l'en-tête",
+      "copyUrl": "Copier l'URL",
+      "headerKey": "Clé de l'en-tête",
+      "headerValue": "Valeur de l'en-tête",
+      "url": "URL"
     },
     "description": "Les automatisations de Health Auto Export qui ont envoyé une requête à Verve, avec leur dernière requête et la dernière qui a apporté des données.",
     "empty": {
@@ -795,14 +878,8 @@
     },
     "expired": "Expiré",
     "healthAutoExport": {
-      "copyHeaderKey": "Copier la clé de l'en-tête",
-      "copyHeaderValue": "Copier la valeur de l'en-tête",
-      "copyUrl": "Copier l'URL",
       "description": "Dans une automatisation REST API de Health Auto Export, saisissez cette URL et ajoutez cet en-tête.",
-      "headerKey": "Clé de l'en-tête",
-      "headerValue": "Valeur de l'en-tête",
-      "title": "Configurer Health Auto Export",
-      "url": "URL"
+      "title": "Configurer Health Auto Export"
     },
     "never": "Jamais",
     "presets": {

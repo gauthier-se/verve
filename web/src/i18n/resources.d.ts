@@ -416,7 +416,90 @@ export default interface Resources {
         "lastRequest": "Last request"
       },
       "connect": {
-        "open": "Connect Health Auto Export"
+        "automations": {
+          "columns": {
+            "automation": "Automation",
+            "data": "Data Type",
+            "frequency": "Sync Frequency",
+            "settings": "Settings"
+          },
+          "description": "In Health Auto Export, create these four automations of type REST API. Each name is a suggestion: the imports page shows the one each automation sends.",
+          "events": {
+            "data": "Symptoms, Cycle Tracking, Heart Rate Notifications",
+            "frequency": "Daily",
+            "name": "Verve events",
+            "settings": "Default"
+          },
+          "guide": "Read the setup guide",
+          "metrics": {
+            "data": "Health Metrics: every metric except sleep analysis",
+            "frequency": "Every hour",
+            "name": "Verve metrics",
+            "settings": "Summarize Data on, Time Grouping hours"
+          },
+          "recommended": "Recommended automations",
+          "sleep": {
+            "data": "Health Metrics: sleep analysis only",
+            "frequency": "Daily, mid-morning, after you wake up",
+            "name": "Verve sleep",
+            "settings": "Summarize Data off"
+          },
+          "title": "Create the automations",
+          "workouts": {
+            "data": "Workouts",
+            "frequency": "Every few hours",
+            "name": "Verve workouts",
+            "settings": "Include Route Data on, Include Workout Metrics on, workout metrics Time Grouping minutes"
+          }
+        },
+        "back": "Back",
+        "cancel": "Cancel",
+        "close": "Close",
+        "connection": {
+          "description": "In each REST API automation of Health Auto Export, enter this URL and add this header. Copy the header value now: Verve shows the token only once.",
+          "title": "Enter the URL and the header"
+        },
+        "description": "Four steps connect the app to Verve. If you close the wizard, a token already created stays on the API tokens page.",
+        "next": "Next",
+        "open": "Connect Health Auto Export",
+        "shared": {
+          "automationType": "Automation Type",
+          "batchRequests": "Batch Requests",
+          "columns": {
+            "setting": "Setting of the app",
+            "value": "Value"
+          },
+          "dateRange": "Date Range",
+          "enabled": "Enabled",
+          "exportFormat": "Export Format",
+          "exportVersion": "Export Version",
+          "header": "Authorization: Bearer <token>",
+          "headers": "HTTP Headers",
+          "json": "JSON",
+          "on": "On",
+          "onOnceSet": "On, once the rest is set",
+          "restApi": "REST API",
+          "sinceLastSync": "Since Last Sync",
+          "title": "Settings shared by every automation",
+          "url": "URL",
+          "version2": "Version 2"
+        },
+        "step": "Step {{current}} of {{total}}: {{title}}",
+        "title": "Connect Health Auto Export",
+        "token": {
+          "description": "Health Auto Export sends its requests with an API token that can send data to Verve but never read it.",
+          "name": "Token name",
+          "submit": "Create token",
+          "title": "Create the token"
+        }
+      },
+      "connection": {
+        "copyHeaderKey": "Copy header key",
+        "copyHeaderValue": "Copy header value",
+        "copyUrl": "Copy URL",
+        "headerKey": "Header key",
+        "headerValue": "Header value",
+        "url": "URL"
       },
       "description": "The automations of Health Auto Export that sent a request to Verve, with their last request and the last one that brought data.",
       "empty": {
@@ -872,14 +955,8 @@ export default interface Resources {
       },
       "expired": "Expired",
       "healthAutoExport": {
-        "copyHeaderKey": "Copy header key",
-        "copyHeaderValue": "Copy header value",
-        "copyUrl": "Copy URL",
         "description": "In a REST API automation of Health Auto Export, enter this URL and add this header.",
-        "headerKey": "Header key",
-        "headerValue": "Header value",
-        "title": "Configure Health Auto Export",
-        "url": "URL"
+        "title": "Configure Health Auto Export"
       },
       "never": "Never",
       "presets": {
