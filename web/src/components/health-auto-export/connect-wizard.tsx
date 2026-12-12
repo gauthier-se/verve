@@ -127,7 +127,7 @@ interface StepSectionProps {
 
 /**
  * A step of the wizard, named by its heading, which announces its position
- * and takes the focus when the step shows after another one.
+ * and takes the focus when the step shows, so that a screen reader reads it.
  */
 function StepSection({ step, title, children }: StepSectionProps) {
   const { t } = useTranslation();
@@ -135,10 +135,9 @@ function StepSection({ step, title, children }: StepSectionProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
-    // The first step keeps the focus that the dialog gives on open.
-    if (step !== "token") {
-      headingRef.current?.focus();
-    }
+    // Before the dialog moves the focus on open, which leaves a focus that
+    // is already inside it.
+    headingRef.current?.focus();
   }, [step]);
 
   return (

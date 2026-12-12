@@ -57,7 +57,7 @@ function HealthAutoExport() {
             {t("healthAutoExport.description")}
           </p>
         </div>
-        {items !== undefined && !empty && (
+        {(automations.isError || (items !== undefined && !empty)) && (
           <ConnectButton onClick={openConnection} />
         )}
       </div>
