@@ -409,7 +409,31 @@ export default interface Resources {
       "title": "Failed jobs"
     },
     "healthAutoExport": {
-      "title": "Health Auto Export"
+      "columns": {
+        "actions": "Actions",
+        "automation": "Automation",
+        "lastData": "Last data",
+        "lastRequest": "Last request"
+      },
+      "connect": {
+        "open": "Connect Health Auto Export"
+      },
+      "description": "The automations of Health Auto Export that sent a request to Verve, with their last request and the last one that brought data.",
+      "empty": {
+        "description": "Health Auto Export is an iPhone app whose automations send your Apple Health data to Verve on a schedule, so that your dashboard stays up to date without manual exports. Connect it in a few steps: Verve creates its token and shows what to enter in the app.",
+        "title": "No automation yet"
+      },
+      "forget": {
+        "action": "Forget",
+        "cancel": "Cancel",
+        "confirm": "Forget automation",
+        "description": "Verve stops listing this automation. If it is still active in Health Auto Export, it comes back with its next request.",
+        "label": "Forget {{name}}",
+        "title": "Forget {{name}}?"
+      },
+      "noData": "No data yet",
+      "title": "Health Auto Export",
+      "unnamed": "Unnamed automation"
     },
     "home": {
       "tagline": "Your health data, on your server."

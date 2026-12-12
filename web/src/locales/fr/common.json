@@ -323,7 +323,31 @@
     "title": "Tâches en échec"
   },
   "healthAutoExport": {
-    "title": "Health Auto Export"
+    "columns": {
+      "actions": "Actions",
+      "automation": "Automatisation",
+      "lastData": "Dernières données",
+      "lastRequest": "Dernière requête"
+    },
+    "connect": {
+      "open": "Connecter Health Auto Export"
+    },
+    "description": "Les automatisations de Health Auto Export qui ont envoyé une requête à Verve, avec leur dernière requête et la dernière qui a apporté des données.",
+    "empty": {
+      "description": "Health Auto Export est une application iPhone dont les automatisations envoient vos données Apple Santé à Verve selon un calendrier, pour que votre tableau de bord reste à jour sans export manuel. Connectez-la en quelques étapes : Verve crée son jeton et affiche ce qu'il faut saisir dans l'application.",
+      "title": "Aucune automatisation pour l'instant"
+    },
+    "forget": {
+      "action": "Oublier",
+      "cancel": "Annuler",
+      "confirm": "Oublier l'automatisation",
+      "description": "Verve cesse de lister cette automatisation. Si elle est toujours active dans Health Auto Export, elle revient avec sa prochaine requête.",
+      "label": "Oublier {{name}}",
+      "title": "Oublier {{name}} ?"
+    },
+    "noData": "Aucune donnée pour l'instant",
+    "title": "Health Auto Export",
+    "unnamed": "Automatisation sans nom"
   },
   "home": {
     "tagline": "Vos données de santé, sur votre serveur."
