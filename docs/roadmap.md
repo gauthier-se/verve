@@ -40,7 +40,7 @@ All of your Apple Health data in Verve, deduplicated and backed up.
   - Some operations are CLI-only by design and have no screen: creating the first admin without the setup page (`verve user create --admin`), setting a password directly (`verve user reset-password`, while the admin screens create reset links), restoring a backup (`verve restore`) and applying migrations by hand (`verve migrate`).
   - Pending invitations are neither listed nor revoked in M1: the link is shown once and expires after 72 hours.
 - **Deferred requirements**: a requirement that depends on a later feature carries its milestone in the spec: password reset by email and notifications (M3), disabling local login (M5), computations derived from data such as sleep nights, records and energy estimates (M2, M3).
-- **Validation**: CI checks memory and time on a synthetic export. Acceptance criteria that need a Raspberry Pi 4 or a real export are checked by hand at the end of the milestone. Real data stays out of the repository.
+- **Validation**: CI checks memory and time on a synthetic export. Acceptance criteria that need a Raspberry Pi 4 or a real export are checked by hand before the end of M2, when Verve starts being used daily with real data: M1 closes without them. Real data stays out of the repository.
 
 ## M2: Dashboard
 
