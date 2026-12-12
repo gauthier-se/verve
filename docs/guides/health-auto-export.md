@@ -11,6 +11,8 @@ Verve needs two things before the app can send it data:
 1. **An address that your iPhone reaches over HTTPS.** Verve serves plain HTTP and has no built-in TLS, so put it behind a reverse proxy: follow the [reverse proxy guide](../deployment/reverse-proxy.md). Do not use `localhost` or an address that only the server knows: the app runs on the phone. Do not put `/api/v1/ingest/*` behind forward-auth, since the app cannot pass a login page.
 2. **An API token with the `ingest` scope.** In Verve, open **API tokens** in the settings, create a token with the **Health Auto Export** preset, and copy it: Verve shows it once. A token with only the `ingest` scope can send data but never read it ([API tokens](../features/api-tokens.md)).
 
+The quickest way through this guide is the wizard of Verve: open **Health Auto Export** in the settings and choose **Connect Health Auto Export**. It creates the token, shows the URL and the header with copy buttons, lists the automations below, and waits for the first sync. The rest of this guide explains its choices.
+
 Every automation then uses:
 
 | Setting of the app | Value |
@@ -158,20 +160,9 @@ HealthKit cannot be read while the iPhone is locked. An automation that runs the
 
 ### An automation was removed from the app
 
-Verve tracks when each automation last sent data, so that a silent sync is noticed. An automation that you deleted in the app keeps its row and looks stale for good. Forget it in Verve: it accepts a signed-in browser session only, through `DELETE /api/v1/ingest/health-auto-export/automations/{id}`, where `{id}` is the `id` that `GET /api/v1/ingest/health-auto-export/automations` lists for it. For example, in the developer console of a browser tab signed in to Verve:
+Verve tracks when each automation last sent data, so that a silent sync is noticed. An automation that you deleted in the app keeps its row and looks stale for good. Forget it in Verve: open **Health Auto Export** in the settings, which lists each automation with its last request and its last data, and choose **Forget** on its row. If the automation sends again later, Verve tracks it again.
 
-```js
-const { items } = await (await fetch("/api/v1/ingest/health-auto-export/automations")).json();
-console.table(items.map(({ id, name, lastDataAt }) => ({ id, name, lastDataAt })));
-
-// Then, with the id of the automation to forget:
-await fetch(`/api/v1/ingest/health-auto-export/automations/${encodeURIComponent("<id>")}`, {
-  method: "DELETE",
-  headers: { "Verve-Csrf": "1" },
-});
-```
-
-The request answers `204`. If the automation sends again later, Verve tracks it again.
+The page calls `DELETE /api/v1/ingest/health-auto-export/automations/{id}`, where `{id}` is the `id` that `GET /api/v1/ingest/health-auto-export/automations` lists for it. It accepts a signed-in browser session only, and answers `204`.
 
 ## Report a problem with the format
 

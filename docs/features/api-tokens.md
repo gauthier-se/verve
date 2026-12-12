@@ -51,6 +51,7 @@ Personal, scoped Bearer tokens for machine clients: Health Auto Export, the futu
 - The creation dialog asks for a name (1 to 64 characters) and a preset (FR-10), "Health Auto Export" by default. "Custom" asks for one or more scopes. The dialog has no expiry field yet: tokens created from the page never expire.
 - The created token is shown once, in the dialog, with a copy button, and leaves memory when the dialog closes: it is never put in the query cache, the list of tokens is fetched again instead. Where the browser gives no clipboard, as over plain HTTP, the dialog says to copy it by hand, and focusing a value selects it.
 - For a "Health Auto Export" token (FR-11), the dialog also shows the URL, the origin of the page followed by `/api/v1/ingest/health-auto-export`, the header key `Authorization` and its value `Bearer <token>`, each with a copy button.
+- The "Connect Health Auto Export" wizard of the Health Auto Export page ([Health Auto Export endpoint](ingestion-health-auto-export.md), UX notes) creates a token with the same preset and name rules, and shows the same URL and header.
 
 ## Data and API notes
 
