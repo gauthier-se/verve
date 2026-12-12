@@ -4,9 +4,9 @@ import { useTranslation } from "react-i18next";
 
 import { errorMessage } from "@/api/errors";
 import type { CurrentUser } from "@/api/generated";
+import { EntryContent } from "@/components/layout/entry-content";
 import { arrangeNavigation } from "@/components/layout/navigation";
 import { useSignOut } from "@/components/layout/sign-out";
-import { WarningMark } from "@/components/layout/warning-mark";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -40,9 +40,7 @@ export function Sidebar({ user, className }: SidebarProps) {
               activeOptions={{ exact: entry.exact ?? false }}
               className={entryClassName}
             >
-              <entry.icon aria-hidden />
-              {entry.label(t)}
-              {entry.warningMark && <WarningMark />}
+              <EntryContent entry={entry} />
             </Link>
           </li>
         ))}

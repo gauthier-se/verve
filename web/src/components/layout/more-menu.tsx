@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { errorMessage } from "@/api/errors";
 import type { CurrentUser } from "@/api/generated";
+import { EntryContent } from "@/components/layout/entry-content";
 import type { NavigationEntry } from "@/components/layout/navigation";
 import { useSignOut } from "@/components/layout/sign-out";
 import { WarningMark } from "@/components/layout/warning-mark";
@@ -67,9 +68,7 @@ export function MoreMenu({ user, entries, className }: MoreMenuProps) {
             className="min-h-11 data-[status=active]:font-semibold"
           >
             <Link to={entry.to} activeOptions={{ exact: entry.exact ?? false }}>
-              <entry.icon aria-hidden />
-              {entry.label(t)}
-              {entry.warningMark && <WarningMark />}
+              <EntryContent entry={entry} />
             </Link>
           </DropdownMenuItem>
         ))}
