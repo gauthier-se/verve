@@ -13,6 +13,7 @@ import {
 } from "vitest";
 
 import type { HaeAutomation } from "@/api/generated";
+import { initI18n } from "@/i18n";
 import { fakeAutomations, metricsAutomation } from "@/test/hae-automations";
 import { problemResponse } from "@/test/problem";
 import { renderRoute } from "@/test/render";
@@ -104,6 +105,14 @@ async function advance(ms: number) {
 /** An ISO time `seconds` seconds after `now`. */
 function afterNow(seconds: number) {
   return new Date(now.getTime() + seconds * 1000).toISOString();
+}
+
+/** Moves the focus with Tab until it reaches `target`. */
+async function tabTo(user: UserEvent, target: HTMLElement) {
+  for (let i = 0; i < 40 && document.activeElement !== target; i++) {
+    await user.tab();
+  }
+  expect(target).toHaveFocus();
 }
 
 /** The texts of the cells of each row of `table`, without its header. */
@@ -621,5 +630,408 @@ describe("Connect Health Auto Export wizard", () => {
         within(reopened).getByRole("textbox", { name: "Token name" }),
       ).toHaveValue("Health Auto Export");
     });
+  });
+
+  describe("keyboard", () => {
+    it("given the keyboard only, when the user goes through every step, then each step works, takes the focus with its heading, and closing gives the focus back to the button", async () => {
+      const user = userEvent.setup();
+      const { created } = fakeTokens();
+      fakeAutomations([]);
+      server.use(...fakeAuth({ user: member, signedIn: true }));
+      renderRoute("/settings/health-auto-export");
+      const connect = await screen.findByRole("button", {
+        name: "Connect Health Auto Export",
+      });
+
+      await tabTo(user, connect);
+      await user.keyboard("{Enter}");
+      const wizard = await screen.findByRole("dialog", {
+        name: "Connect Health Auto Export",
+      });
+      await waitFor(() => {
+        expect(
+          within(wizard).getByRole("textbox", { name: "Token name" }),
+        ).toHaveFocus();
+      });
+      await user.keyboard("{Enter}");
+
+      await waitFor(async () => {
+        expect(await findStep(wizard, stepHeadings[1])).toHaveFocus();
+      });
+      expect(created).toEqual([
+        { name: "Health Auto Export", scopes: ["ingest"] },
+      ]);
+      await tabTo(
+        user,
+        within(wizard).getByRole("button", { name: "Copy header value" }),
+      );
+      await user.keyboard("{Enter}");
+      expect(await navigator.clipboard.readText()).toBe(
+        `Bearer ${createdSecret}`,
+      );
+      await tabTo(user, within(wizard).getByRole("button", { name: "Next" }));
+      await user.keyboard("{Enter}");
+
+      await waitFor(async () => {
+        expect(await findStep(wizard, stepHeadings[2])).toHaveFocus();
+      });
+      await tabTo(user, within(wizard).getByRole("button", { name: "Next" }));
+      await user.keyboard("{Enter}");
+
+      await waitFor(async () => {
+        expect(await findStep(wizard, stepHeadings[3])).toHaveFocus();
+      });
+      await tabTo(user, within(wizard).getByRole("button", { name: "Back" }));
+      await user.keyboard("{Enter}");
+      await waitFor(async () => {
+        expect(await findStep(wizard, stepHeadings[2])).toHaveFocus();
+      });
+
+      await user.keyboard("{Escape}");
+      await waitFor(() => {
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      });
+      expect(connect).toHaveFocus();
+    });
+  });
+
+  describe("translation", () => {
+    const languages = [
+      {
+        lng: "en",
+        title: "Connect Health Auto Export",
+        description:
+          "Four steps connect the app to Verve. If you close the wizard, a token already created stays on the API tokens page.",
+        steps: stepHeadings,
+        token: {
+          description:
+            "Health Auto Export sends its requests with an API token that can send data to Verve but never read it.",
+          name: "Token name",
+          cancel: "Cancel",
+          submit: "Create token",
+        },
+        connection: {
+          description:
+            "In each REST API automation of Health Auto Export, enter this URL and add this header. Copy the header value now: Verve shows the token only once.",
+          fields: ["URL", "Header key", "Header value"],
+          copy: ["Copy URL", "Copy header key", "Copy header value"],
+          close: "Close",
+          next: "Next",
+        },
+        automations: {
+          description:
+            "In Health Auto Export, create these four automations of type REST API. Each name is a suggestion: the imports page shows the one each automation sends.",
+          recommended: "Recommended automations",
+          columns: ["Automation", "Data Type", "Settings", "Sync Frequency"],
+          rows: [
+            [
+              "Verve metrics",
+              "Health Metrics: every metric except sleep analysis",
+              "Summarize Data on, Time Grouping hours",
+              "Every hour",
+            ],
+            [
+              "Verve sleep",
+              "Health Metrics: sleep analysis only",
+              "Summarize Data off",
+              "Daily, mid-morning, after you wake up",
+            ],
+            [
+              "Verve workouts",
+              "Workouts",
+              "Include Route Data on, Include Workout Metrics on, workout metrics Time Grouping minutes",
+              "Every few hours",
+            ],
+            [
+              "Verve events",
+              "Symptoms, Cycle Tracking, Heart Rate Notifications",
+              "Default",
+              "Daily",
+            ],
+          ],
+          shared: "Settings shared by every automation",
+          sharedColumns: ["Setting of the app", "Value"],
+          sharedRows: [
+            ["Automation Type", "REST API"],
+            ["URL", url],
+            ["HTTP Headers", "Authorization: Bearer <token>"],
+            ["Export Format", "JSON"],
+            ["Export Version", "Version 2"],
+            ["Date Range", "Since Last Sync"],
+            ["Batch Requests", "On"],
+            ["Enabled", "On, once the rest is set"],
+          ],
+          guide: "Read the setup guide",
+          back: "Back",
+        },
+        sync: {
+          description:
+            "Run an automation once by hand in Health Auto Export. Verve checks for its requests every 5 seconds.",
+          waiting: "Waiting for the first request",
+          request: "First request received",
+          data: "First data received",
+          imports:
+            "Each request of the app becomes an import. If one fails, its report on the imports page tells why.",
+          importsLink: "Open the imports page",
+          done: "Done",
+        },
+      },
+      {
+        lng: "fr",
+        title: "Connecter Health Auto Export",
+        description:
+          "Quatre étapes connectent l'application à Verve. Si vous fermez l'assistant, un jeton déjà créé reste sur la page des jetons d'API.",
+        steps: [
+          "Étape 1 sur 4 : Créer le jeton",
+          "Étape 2 sur 4 : Saisir l'URL et l'en-tête",
+          "Étape 3 sur 4 : Créer les automatisations",
+          "Étape 4 sur 4 : Attendre la première synchronisation",
+        ],
+        token: {
+          description:
+            "Health Auto Export envoie ses requêtes avec un jeton d'API qui peut envoyer des données à Verve mais jamais les lire.",
+          name: "Nom du jeton",
+          cancel: "Annuler",
+          submit: "Créer le jeton",
+        },
+        connection: {
+          description:
+            "Dans chaque automatisation REST API de Health Auto Export, saisissez cette URL et ajoutez cet en-tête. Copiez la valeur de l'en-tête maintenant : Verve n'affiche le jeton qu'une fois.",
+          fields: ["URL", "Clé de l'en-tête", "Valeur de l'en-tête"],
+          copy: [
+            "Copier l'URL",
+            "Copier la clé de l'en-tête",
+            "Copier la valeur de l'en-tête",
+          ],
+          close: "Fermer",
+          next: "Suivant",
+        },
+        automations: {
+          description:
+            "Dans Health Auto Export, créez ces quatre automatisations de type REST API. Chaque nom est une suggestion : la page des importations affiche celui que chaque automatisation envoie.",
+          recommended: "Automatisations recommandées",
+          columns: [
+            "Automatisation",
+            "Data Type",
+            "Réglages",
+            "Sync Frequency",
+          ],
+          rows: [
+            [
+              "Verve metrics",
+              "Health Metrics : toutes les mesures sauf l'analyse du sommeil",
+              "Summarize Data activé, Time Grouping en heures",
+              "Toutes les heures",
+            ],
+            [
+              "Verve sleep",
+              "Health Metrics : l'analyse du sommeil seulement",
+              "Summarize Data désactivé",
+              "Chaque jour, en milieu de matinée, après votre réveil",
+            ],
+            [
+              "Verve workouts",
+              "Workouts",
+              "Include Route Data activé, Include Workout Metrics activé, Time Grouping des mesures d'entraînement en minutes",
+              "Toutes les quelques heures",
+            ],
+            [
+              "Verve events",
+              "Symptoms, Cycle Tracking, Heart Rate Notifications",
+              "Par défaut",
+              "Chaque jour",
+            ],
+          ],
+          shared: "Réglages communs à toutes les automatisations",
+          sharedColumns: ["Réglage de l'application", "Valeur"],
+          sharedRows: [
+            ["Automation Type", "REST API"],
+            ["URL", url],
+            ["HTTP Headers", "Authorization: Bearer <jeton>"],
+            ["Export Format", "JSON"],
+            ["Export Version", "Version 2"],
+            ["Date Range", "Since Last Sync"],
+            ["Batch Requests", "Activé"],
+            ["Enabled", "Activé, une fois le reste réglé"],
+          ],
+          guide: "Lire le guide d'installation",
+          back: "Retour",
+        },
+        sync: {
+          description:
+            "Lancez une automatisation une fois à la main dans Health Auto Export. Verve vérifie ses requêtes toutes les 5 secondes.",
+          waiting: "En attente de la première requête",
+          request: "Première requête reçue",
+          data: "Premières données reçues",
+          imports:
+            "Chaque requête de l'application devient une importation. Si l'une d'elles échoue, son rapport sur la page des importations dit pourquoi.",
+          importsLink: "Ouvrir la page des importations",
+          done: "Terminé",
+        },
+      },
+    ];
+
+    /** The texts of the column headers of `table`. */
+    function columnTexts(table: HTMLElement) {
+      return within(table)
+        .getAllByRole("columnheader")
+        .map((header) => header.textContent);
+    }
+
+    it.each(languages)(
+      "given the app in $lng, then every step of the wizard, its fields, its tables and its buttons are translated",
+      async ({
+        lng,
+        title,
+        description,
+        steps,
+        token,
+        connection,
+        automations,
+        sync,
+      }) => {
+        const i18n = await initI18n();
+        await i18n.changeLanguage(lng);
+        const user = userEvent.setup();
+        fakeTokens();
+        fakeAutomations([]);
+        server.use(...fakeAuth({ user: member, signedIn: true }));
+        renderRoute("/settings/health-auto-export");
+        await user.click(await screen.findByRole("button", { name: title }));
+        const wizard = await screen.findByRole("dialog", { name: title });
+        expect(wizard).toHaveAccessibleDescription(description);
+
+        await findStep(wizard, steps[0]);
+        expect(within(wizard).getByText(token.description)).toBeInTheDocument();
+        expect(
+          within(wizard).getByRole("textbox", { name: token.name }),
+        ).toHaveValue("Health Auto Export");
+        expect(
+          within(wizard).getByRole("button", { name: token.cancel }),
+        ).toBeInTheDocument();
+        await user.click(
+          within(wizard).getByRole("button", { name: token.submit }),
+        );
+
+        await findStep(wizard, steps[1]);
+        expect(
+          within(wizard).getByText(connection.description),
+        ).toBeInTheDocument();
+        for (const field of connection.fields) {
+          expect(
+            within(wizard).getByRole("textbox", { name: field }),
+          ).toBeInTheDocument();
+        }
+        for (const copy of connection.copy) {
+          expect(
+            within(wizard).getByRole("button", { name: copy }),
+          ).toBeInTheDocument();
+        }
+        expect(
+          within(wizard).getByRole("button", { name: connection.close }),
+        ).toBeInTheDocument();
+        await user.click(
+          within(wizard).getByRole("button", { name: connection.next }),
+        );
+
+        await findStep(wizard, steps[2]);
+        expect(
+          within(wizard).getByText(automations.description),
+        ).toBeInTheDocument();
+        const recommended = within(wizard).getByRole("table", {
+          name: automations.recommended,
+        });
+        expect(columnTexts(recommended)).toEqual(automations.columns);
+        expect(rowTexts(recommended)).toEqual(automations.rows);
+        const shared = within(wizard).getByRole("table", {
+          name: automations.shared,
+        });
+        expect(columnTexts(shared)).toEqual(automations.sharedColumns);
+        expect(rowTexts(shared)).toEqual(automations.sharedRows);
+        expect(
+          within(wizard).getByRole("link", { name: automations.guide }),
+        ).toBeInTheDocument();
+        expect(
+          within(wizard).getByRole("button", { name: automations.back }),
+        ).toBeInTheDocument();
+        await user.click(
+          within(wizard).getByRole("button", { name: connection.next }),
+        );
+
+        await findStep(wizard, steps[3]);
+        expect(within(wizard).getByText(sync.description)).toBeInTheDocument();
+        expect(within(wizard).getByRole("status")).toHaveTextContent(
+          sync.waiting,
+        );
+        expect(within(wizard).getByText(sync.imports)).toBeInTheDocument();
+        expect(
+          within(wizard).getByRole("link", { name: sync.importsLink }),
+        ).toBeInTheDocument();
+        expect(
+          within(wizard).getByRole("button", { name: sync.done }),
+        ).toBeInTheDocument();
+      },
+    );
+
+    it.each(languages)(
+      "given the app in $lng, when the first request and then the first data arrive, then the statuses are translated",
+      async ({ lng, title, steps, token, connection, sync }) => {
+        const i18n = await initI18n();
+        await i18n.changeLanguage(lng);
+        const user = useAdvancingTimers();
+        fakeTokens();
+        const fake = fakeAutomations([]);
+        server.use(...fakeAuth({ user: member, signedIn: true }));
+        renderRoute("/settings/health-auto-export");
+        await user.click(await screen.findByRole("button", { name: title }));
+        const wizard = await screen.findByRole("dialog", { name: title });
+        await user.click(
+          within(wizard).getByRole("button", { name: token.submit }),
+        );
+        await findStep(wizard, steps[1]);
+        await user.click(
+          within(wizard).getByRole("button", { name: connection.next }),
+        );
+        await findStep(wizard, steps[2]);
+        await user.click(
+          within(wizard).getByRole("button", { name: connection.next }),
+        );
+        await findStep(wizard, steps[3]);
+        await waitFor(() => {
+          expect(within(wizard).getByRole("status")).toHaveTextContent(
+            sync.waiting,
+          );
+        });
+
+        fake.replace([
+          {
+            ...metricsAutomation,
+            lastRequestAt: afterNow(60),
+            lastCompletedAt: afterNow(61),
+          },
+        ]);
+        await advance(5_500);
+        await waitFor(() => {
+          expect(within(wizard).getByRole("status")).toHaveTextContent(
+            sync.request,
+          );
+        });
+
+        fake.replace([
+          {
+            ...metricsAutomation,
+            lastRequestAt: afterNow(120),
+            lastCompletedAt: afterNow(122),
+            lastDataAt: afterNow(122),
+          },
+        ]);
+        await advance(5_500);
+        await waitFor(() => {
+          expect(within(wizard).getByRole("status")).toHaveTextContent(
+            sync.data,
+          );
+        });
+      },
+    );
   });
 });
