@@ -59,6 +59,32 @@ const (
 	GroupOther       Group = "other"
 )
 
+// Dimension tells how the values of a type are shown in the units of the user (FR-2 of User
+// preferences and profile).
+type Dimension string
+
+// The dimensions of FR-2 of User preferences and profile.
+const (
+	// DimensionWeight is a body weight, in kg: shown in the Weight unit.
+	DimensionWeight Dimension = "weight"
+	// DimensionDistance is a distance, in m: shown in the Distance unit.
+	DimensionDistance Dimension = "distance"
+	// DimensionHeight is the height of a person, in m: shown in the Height unit.
+	DimensionHeight Dimension = "height"
+	// DimensionLength is a short length, in m, such as a circumference: shown in cm or in.
+	DimensionLength Dimension = "length"
+	// DimensionEnergy is an energy, in kcal: shown in the Energy unit.
+	DimensionEnergy Dimension = "energy"
+	// DimensionTemperature is a temperature, in degC: shown in the Temperature unit.
+	DimensionTemperature Dimension = "temperature"
+	// DimensionElevation is an elevation or a depth, in m: shown in the Elevation unit.
+	DimensionElevation Dimension = "elevation"
+	// DimensionSpeed is a speed, in m/s: shown in km/h or mph.
+	DimensionSpeed Dimension = "speed"
+	// DimensionMass is the mass of a nutrient, in kg: shown in the display unit of its type.
+	DimensionMass Dimension = "mass"
+)
+
 // Value is a value of a category type.
 type Value struct {
 	// Key is what a sample stores, such as asleep_core.
@@ -81,6 +107,12 @@ type Type struct {
 	Unit        string      `yaml:"unit"`
 	Aggregation Aggregation `yaml:"aggregation"`
 	Group       Group       `yaml:"group"`
+	// Dimension tells how the values are shown in the units of the user. A type without one, such as a
+	// category type, shows its canonical unit.
+	Dimension Dimension `yaml:"dimension"`
+	// DisplayUnit is the unit that a type of the dimension mass is shown in, g, mg or mcg, the one of
+	// the Health app. A type of another dimension has none.
+	DisplayUnit string `yaml:"display_unit"`
 	// Values lists the values of a category type. A quantity type has none.
 	Values []Value `yaml:"values"`
 	// HAE lists the names that Health Auto Export gives the type, such as step_count (FR-5 of Health
