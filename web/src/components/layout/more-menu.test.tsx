@@ -105,7 +105,7 @@ describe("MoreMenu", () => {
     });
   });
 
-  it("given a page of an entry of More, then the More tab looks current, and the menu marks the entry as the current page", async () => {
+  it("given a page of an entry of More, then the More tab looks and reads as holding the current page, and the menu marks the entry as the current page", async () => {
     const user = userEvent.setup();
     openWithSession("/settings/tokens");
     const more = await findMore();
@@ -113,6 +113,7 @@ describe("MoreMenu", () => {
     await waitFor(() => {
       expect(more).toHaveAttribute("data-status", "active");
     });
+    expect(more).toHaveAttribute("aria-current", "true");
     await user.click(more);
 
     const menu = await screen.findByRole("menu");
@@ -124,7 +125,7 @@ describe("MoreMenu", () => {
     ).toEqual(["Settings"]);
   });
 
-  it("given Today, then the More tab does not look current", async () => {
+  it("given Today, then the More tab neither looks nor reads as current", async () => {
     openWithSession("/");
     const more = await findMore();
 
@@ -132,6 +133,7 @@ describe("MoreMenu", () => {
       await screen.findByRole("heading", { level: 1, name: "Verve" }),
     ).toBeInTheDocument();
     expect(more).not.toHaveAttribute("data-status");
+    expect(more).not.toHaveAttribute("aria-current");
   });
 
   it("given an admin and a warning, then the More tab and the Admin entry of its menu carry the warning mark", async () => {
