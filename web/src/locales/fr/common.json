@@ -610,9 +610,13 @@
     "adminWarnings_one": "{{count}} avertissement de configuration",
     "adminWarnings_many": "{{count}} avertissements de configuration",
     "adminWarnings_other": "{{count}} avertissements de configuration",
-    "home": "Accueil",
     "imports": "Importations",
-    "main": "Principale"
+    "main": "Principale",
+    "more": "Plus",
+    "settings": "Paramètres",
+    "signOut": "Se déconnecter",
+    "tabBar": "Barre d'onglets",
+    "today": "Aujourd'hui"
   },
   "notFound": {
     "description": "La page que vous cherchez n'existe pas.",
@@ -968,10 +972,6 @@
     "retry": "Réessayer",
     "title": "Importer un export Apple Health",
     "viewImports": "Voir les importations"
-  },
-  "userMenu": {
-    "logout": "Se déconnecter",
-    "settings": "Paramètres"
   },
   "users": {
     "actions": {

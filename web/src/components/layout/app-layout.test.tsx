@@ -328,8 +328,8 @@ describe("AppLayout", () => {
 
     it("given the sign out fails, when the user signs out from the sidebar, then the sidebar says so and the app stays on the page", async () => {
       const user = userEvent.setup();
-      server.use(http.post("/api/v1/auth/logout", () => HttpResponse.error()));
       const { router } = openWithSession("/");
+      server.use(http.post("/api/v1/auth/logout", () => HttpResponse.error()));
 
       const sidebar = await findSidebar();
       await user.click(
@@ -345,14 +345,19 @@ describe("AppLayout", () => {
 
   describe("pages without a session", () => {
     it.each([
-      { path: "/login", heading: "Log in", account: member },
-      { path: "/setup", heading: "Set up Verve", account: undefined },
-      { path: "/invite", heading: "Join Verve", account: member },
-      { path: "/reset-password", heading: undefined, account: member },
+      { path: "/login", heading: "Log in", auth: { user: member } },
+      // Without an account, the instance asks for its setup.
+      { path: "/setup", heading: "Set up Verve", auth: {} },
+      { path: "/invite", heading: "Join Verve", auth: { user: member } },
+      {
+        path: "/reset-password",
+        heading: "Reset your password",
+        auth: { user: member },
+      },
     ])(
       "given $path, then it shows neither the tab bar nor the sidebar, and the footer stays visible",
-      async ({ path, heading, account }) => {
-        server.use(...fakeAuth({ user: account }));
+      async ({ path, heading, auth }) => {
+        server.use(...fakeAuth(auth));
         renderRoute(path);
 
         expect(
