@@ -347,12 +347,18 @@ func (t Type) validateDimension() error {
 		}
 	}
 
+	if t.Dimension != DimensionMass {
+		if t.DisplayUnit != "" {
+			return fmt.Errorf("display unit %q is only for the dimension mass", t.DisplayUnit)
+		}
+
+		return nil
+	}
+
 	switch {
-	case t.Dimension != DimensionMass && t.DisplayUnit != "":
-		return fmt.Errorf("display unit %q is only for the dimension mass", t.DisplayUnit)
-	case t.Dimension == DimensionMass && t.DisplayUnit == "":
+	case t.DisplayUnit == "":
 		return errors.New("a type of the dimension mass has a display unit")
-	case t.Dimension == DimensionMass && !slices.Contains(massDisplayUnits, t.DisplayUnit):
+	case !slices.Contains(massDisplayUnits, t.DisplayUnit):
 		return fmt.Errorf("display unit %q is not g, mg or mcg", t.DisplayUnit)
 	}
 

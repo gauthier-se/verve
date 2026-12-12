@@ -104,7 +104,7 @@ func listMetrics(ctx context.Context, repos store.Repositories, c *catalog.Catal
 			continue
 		}
 
-		listed := catalogType(c, t)
+		entry := catalogEntry(c, t)
 
 		metric := Metric{
 			Key:         t.Key,
@@ -114,9 +114,9 @@ func listMetrics(ctx context.Context, repos store.Repositories, c *catalog.Catal
 			Aggregation: string(t.Aggregation),
 			Group:       string(t.Group),
 			Curated:     t.Curated,
-			Values:      valueKeys(listed),
-			Dimension:   string(listed.Dimension),
-			DisplayUnit: listed.DisplayUnit,
+			Values:      valueKeys(entry),
+			Dimension:   string(entry.Dimension),
+			DisplayUnit: entry.DisplayUnit,
 		}
 
 		if hasSamples {
@@ -136,24 +136,24 @@ func listed(t store.MetricType, hasSamples bool) bool {
 	return t.Curated || hasSamples
 }
 
-// catalogType returns the type of c that t is, or a zero type for an uncurated type.
-func catalogType(c *catalog.Catalog, t store.MetricType) catalog.Type {
+// catalogEntry returns the entry of c for t, or a zero type for an uncurated type.
+func catalogEntry(c *catalog.Catalog, t store.MetricType) catalog.Type {
 	if !t.Curated {
 		return catalog.Type{}
 	}
 
-	listed, status := c.Lookup(t.Identifier)
+	entry, status := c.Lookup(t.Identifier)
 	if status != catalog.Known {
 		return catalog.Type{}
 	}
 
-	return listed
+	return entry
 }
 
-// valueKeys returns the keys of the values of listed, empty for a type without values.
-func valueKeys(listed catalog.Type) []string {
-	keys := make([]string, 0, len(listed.Values))
-	for _, v := range listed.Values {
+// valueKeys returns the keys of the values of entry, empty for a type without values.
+func valueKeys(entry catalog.Type) []string {
+	keys := make([]string, 0, len(entry.Values))
+	for _, v := range entry.Values {
 		keys = append(keys, v.Key)
 	}
 
