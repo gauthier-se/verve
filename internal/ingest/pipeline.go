@@ -318,7 +318,7 @@ func (b *batchRun) prefillProfile(ctx context.Context, characteristics *Characte
 
 	values := preferences.AppleHealthValues{DateOfBirth: characteristics.DateOfBirth, Sex: characteristics.Sex}
 	if err := preferences.PrefillProfile(ctx, b.tx, b.imp.UserID, b.imp.CreatedAt, values); err != nil {
-		return fmt.Errorf("prefill profile: %w", err)
+		return fmt.Errorf("store characteristics: %w", err)
 	}
 
 	return nil
