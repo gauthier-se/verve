@@ -75,6 +75,41 @@ func (r profiles) Set(ctx context.Context, userID int64, profile store.Profile) 
 	return stored, nil
 }
 
+func (r profiles) Prefill(ctx context.Context, userID int64, prefill store.ProfilePrefill) error {
+	// A user has no row of their profile until a value is stored.
+	if prefill.DateOfBirth == nil && prefill.Sex == nil {
+		return nil
+	}
+
+	origin := string(store.ProfileAppleHealth)
+	params := sqlcgen.PrefillProfileParams{UserID: userID, Sex: nullString(prefill.Sex)}
+
+	if dob := prefill.DateOfBirth; dob != nil {
+		params.DateOfBirth = sql.NullString{String: dob.Format(time.DateOnly), Valid: true}
+		params.DateOfBirthOrigin = nullString(&origin)
+	}
+
+	if prefill.Sex != nil {
+		params.SexOrigin = nullString(&origin)
+	}
+
+	err := r.q.write(ctx, func(q *sqlcgen.Queries) error {
+		err := q.PrefillProfile(ctx, params)
+
+		// The only foreign key of the profile is its user.
+		if isForeignKeyError(err) {
+			return store.ErrNotFound
+		}
+
+		return err
+	})
+	if err != nil {
+		return fmt.Errorf("prefill profile of user %d: %w", userID, err)
+	}
+
+	return nil
+}
+
 // profileOf returns the profile of row.
 func profileOf(row sqlcgen.UserProfile) (store.Profile, error) {
 	profile := store.Profile{Height: fromNullFloat(row.Height)}

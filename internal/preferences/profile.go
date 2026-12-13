@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/gauthier-se/verve/internal/clock"
@@ -170,6 +171,42 @@ func UpdateProfile(ctx context.Context, st store.Store, clk clock.Clock, userID 
 	}
 
 	return profile, nil
+}
+
+// AppleHealthValues are the values of the profile that an import reads from Apple Health, each empty
+// when the import has none.
+type AppleHealthValues struct {
+	// DateOfBirth is a date as YYYY-MM-DD, as received.
+	DateOfBirth string
+	// Sex is female, male or not_specified.
+	Sex string
+}
+
+// PrefillProfile stores values, read by an import created at createdAt, through repos with the
+// origin apple_health in the profile of the user of userID, each while its field has no value of
+// the user (FR-9). A date of birth that FR-7 refuses, today being the date of createdAt in the
+// timezone of the user so that a resumed import stores what an uninterrupted one does, a sex out of
+// its list and an empty value leave their field as it is. It returns store.ErrNotFound when no user
+// has userID.
+func PrefillProfile(ctx context.Context, repos store.Repositories, userID int64, createdAt time.Time, values AppleHealthValues) error {
+	var prefill store.ProfilePrefill
+
+	if values.DateOfBirth != "" {
+		loc, err := Location(ctx, repos.Preferences(), userID)
+		if err != nil {
+			return err
+		}
+
+		if date, ok := parseDateOfBirth(values.DateOfBirth, createdAt.In(loc)); ok {
+			prefill.DateOfBirth = &date
+		}
+	}
+
+	if slices.Contains(sexes, values.Sex) {
+		prefill.Sex = &values.Sex
+	}
+
+	return repos.Profiles().Prefill(ctx, userID, prefill)
 }
 
 // apply returns profile with the values that p sets, dateOfBirth being the date of birth of p,

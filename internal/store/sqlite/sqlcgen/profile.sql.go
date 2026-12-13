@@ -48,6 +48,50 @@ func (q *Queries) GetProfile(ctx context.Context, id int64) (GetProfileRow, erro
 	return i, err
 }
 
+const prefillProfile = `-- name: PrefillProfile :exec
+INSERT INTO user_profile (user_id, date_of_birth, date_of_birth_origin, sex, sex_origin)
+VALUES (?, ?, ?, ?, ?)
+ON CONFLICT (user_id) DO UPDATE SET
+    date_of_birth = CASE
+        WHEN excluded.date_of_birth IS NULL OR user_profile.date_of_birth_origin IS 'user' THEN user_profile.date_of_birth
+        ELSE excluded.date_of_birth
+    END,
+    date_of_birth_origin = CASE
+        WHEN excluded.date_of_birth IS NULL OR user_profile.date_of_birth_origin IS 'user' THEN user_profile.date_of_birth_origin
+        ELSE excluded.date_of_birth_origin
+    END,
+    sex = CASE
+        WHEN excluded.sex IS NULL OR user_profile.sex_origin IS 'user' THEN user_profile.sex
+        ELSE excluded.sex
+    END,
+    sex_origin = CASE
+        WHEN excluded.sex IS NULL OR user_profile.sex_origin IS 'user' THEN user_profile.sex_origin
+        ELSE excluded.sex_origin
+    END
+`
+
+type PrefillProfileParams struct {
+	UserID            int64
+	DateOfBirth       sql.NullString
+	DateOfBirthOrigin sql.NullString
+	Sex               sql.NullString
+	SexOrigin         sql.NullString
+}
+
+// Stores each value given, NULL for none, with its origin, in place of the value of its field
+// unless that value has the origin user, in one statement, so that a value that the user sets during
+// an import is never overwritten. The expressions of DO UPDATE read the row as it was.
+func (q *Queries) PrefillProfile(ctx context.Context, arg PrefillProfileParams) error {
+	_, err := q.db.ExecContext(ctx, prefillProfile,
+		arg.UserID,
+		arg.DateOfBirth,
+		arg.DateOfBirthOrigin,
+		arg.Sex,
+		arg.SexOrigin,
+	)
+	return err
+}
+
 const setProfile = `-- name: SetProfile :one
 INSERT INTO user_profile (user_id, date_of_birth, date_of_birth_origin, sex, sex_origin, height)
 VALUES (?, ?, ?, ?, ?, ?)

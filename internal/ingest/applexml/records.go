@@ -76,8 +76,9 @@ func readRecords(ctx context.Context, r io.Reader, routes *routes, yield func(in
 var unsupportedElements = []string{"ActivitySummary", "ClinicalRecord", "Audiogram", "VisionPrescription"}
 
 // records reads the elements under the root element and yields their records, until the document
-// ends, yield returns false or ctx is done, which it checks at each of them. Elements of no record,
-// such as ExportDate and Me, are skipped with their children.
+// ends, yield returns false or ctx is done, which it checks at each of them. Me yields the
+// characteristics of the user. Elements of no record, such as ExportDate, are skipped with their
+// children.
 func (t *tokenizer) records(ctx context.Context, yield func(ingest.Record) bool) error {
 	for {
 		tok, err := t.next()
@@ -111,6 +112,13 @@ func (t *tokenizer) records(ctx context.Context, yield func(ingest.Record) bool)
 			more, err = t.correlation(yield)
 		case name == "Workout":
 			more, err = t.workout(start, yield)
+		case name == "Me":
+			record := newCharacteristics(start.Attr)
+			record.Position = t.start
+
+			if err = t.skip(); err == nil {
+				more = yield(record)
+			}
 		case slices.Contains(unsupportedElements, name):
 			position := t.start
 

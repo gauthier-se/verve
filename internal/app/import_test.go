@@ -33,7 +33,8 @@ import (
 	"github.com/gauthier-se/verve/internal/synthexport"
 )
 
-// fixtureRecords is the number of records of the fixture of synthexport.
+// fixtureRecords is the number of records of the fixture of synthexport that count as received: its
+// Me element counts nowhere.
 const fixtureRecords = 1670
 
 // importTest is a migrated data directory with the shipped metric types and a user, alice, and a
@@ -537,7 +538,7 @@ func TestImportXML_Interrupted_EndsCancelled(t *testing.T) {
 	res := receive(t, done, "the import did not return")
 	require.NoError(t, res.err)
 	require.Equal(t, store.ImportCancelled, res.imp.Status)
-	require.GreaterOrEqual(t, res.imp.Report.Total.Received, int64(100))
+	require.GreaterOrEqual(t, res.imp.Report.Total.Received, int64(99), "the first batch holds the Me element, which counts nowhere")
 	require.Less(t, res.imp.Report.Total.Received, int64(fixtureRecords))
 	require.Len(t, it.jobsWith(t, store.JobCancelled), 1)
 	require.FileExists(t, path)
@@ -616,7 +617,7 @@ func TestImportXML_Killed_TheServerResumesTheJob(t *testing.T) {
 	require.Len(t, running, 1)
 	require.Equal(t, store.ImportRunning, running[0].Status)
 	require.Positive(t, running[0].Position)
-	require.Equal(t, int64(100), running[0].Report.Total.Received)
+	require.Equal(t, int64(99), running[0].Report.Total.Received, "the first batch holds the Me element, which counts nowhere")
 
 	// The server, on the same database, once the lease of the job has expired.
 	db, err := sqlite.Open(ctx, filepath.Join(it.cfg.DataDir, dbFile))

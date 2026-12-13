@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/gauthier-se/verve/internal/catalog"
+	"github.com/gauthier-se/verve/internal/preferences"
 	"github.com/gauthier-se/verve/internal/store"
 	"github.com/gauthier-se/verve/internal/workouts/route"
 )
@@ -70,9 +71,10 @@ func NewPipeline(cfg Config) *Pipeline {
 
 // Run runs records through the pipeline, for the running import of importID of userID. It skips the
 // records before the position stored on the import, and writes the others in batches of at most
-// BatchSize records. The transaction of each batch stores its samples, workouts and routes with
-// the position of the next record and the report, so that a run stopped at any point resumes from
-// its last batch with the report of an uninterrupted run (FR-5).
+// BatchSize records. The transaction of each batch stores its samples, workouts, routes and
+// characteristics with the position of the next record and the report, so that a run stopped at
+// any point resumes from its last batch with the report and the profile of an uninterrupted run
+// (FR-5).
 //
 // It returns the error of records, which stops the run, and the error of ctx once it is done, at
 // the next batch boundary: the batches committed before stay. Before the error of a payload that
@@ -211,8 +213,9 @@ type item struct {
 const suspiciousReason = "start is before 2000 or more than one day after the import was created, stored as suspicious"
 
 // run maps and normalizes the records of batch, resolves their sources, reads its block rules,
-// stores the records that no rule blocks, counts what each rule dropped, applies its deletions, and
-// then evaluates again the duplicate groups of the workouts that it changed.
+// stores the records that no rule blocks, counts what each rule dropped, applies its deletions,
+// prefills the profile with its last characteristics, and then evaluates again the duplicate groups
+// of the workouts that it changed.
 func (b *batchRun) run(ctx context.Context, batch []Record) error {
 	b.types = make(map[string]mappedType)
 	b.typeKeys = make(map[int64]string)
@@ -238,13 +241,20 @@ func (b *batchRun) run(ctx context.Context, batch []Record) error {
 	}
 
 	var (
-		samples   = newSampleGroups()
-		workouts  []*item
-		deletions []string
+		samples         = newSampleGroups()
+		workouts        []*item
+		deletions       []string
+		characteristics *Characteristics
 	)
 
 	for i := range items {
 		it := &items[i]
+
+		if it.Characteristics != nil {
+			characteristics = it.Characteristics
+
+			continue
+		}
 
 		if it.deletion() {
 			if uuid, ok := b.filterDeletion(it); ok {
@@ -283,6 +293,10 @@ func (b *batchRun) run(ctx context.Context, batch []Record) error {
 		return err
 	}
 
+	if err := b.prefillProfile(ctx, characteristics); err != nil {
+		return err
+	}
+
 	if len(b.changes) == 0 {
 		return nil
 	}
@@ -294,10 +308,26 @@ func (b *batchRun) run(ctx context.Context, batch []Record) error {
 	return nil
 }
 
+// prefillProfile stores the date of birth and the sex of characteristics in the profile of the user
+// with the origin apple_health, while their field has no value of the user (FR-9 of User preferences
+// and profile). It counts nowhere in the report. Nil stores nothing.
+func (b *batchRun) prefillProfile(ctx context.Context, characteristics *Characteristics) error {
+	if characteristics == nil {
+		return nil
+	}
+
+	values := preferences.AppleHealthValues{DateOfBirth: characteristics.DateOfBirth, Sex: characteristics.Sex}
+	if err := preferences.PrefillProfile(ctx, b.tx, b.imp.UserID, b.imp.CreatedAt, values); err != nil {
+		return fmt.Errorf("store characteristics: %w", err)
+	}
+
+	return nil
+}
+
 // storable reports whether the record of it is a sample or workout that the stages after type
-// mapping handle: valid so far, of a supported type, and not a deletion.
+// mapping handle: valid so far, of a supported type, and neither a deletion nor characteristics.
 func (it *item) storable() bool {
-	return it.reason == "" && !it.unsupported && !it.deletion()
+	return it.reason == "" && !it.unsupported && !it.deletion() && it.Characteristics == nil
 }
 
 // deletion reports whether the record of it is a deletion, valid or not.
@@ -733,6 +763,8 @@ func (b *batchRun) prepareRecord(ctx context.Context, r Record) (item, error) {
 		}
 	case r.Unsupported != nil:
 		it.counter, it.unsupported = counter{key: r.Unsupported.Identifier}, true
+	case r.Characteristics != nil:
+		// Nothing to map or normalize: run stores them apart, counted nowhere.
 	default:
 		return item{}, fmt.Errorf("record at position %d holds no sample or workout", r.Position)
 	}
