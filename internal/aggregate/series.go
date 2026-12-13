@@ -68,7 +68,7 @@ type SeriesQuery struct {
 	Bucket    Bucket
 	Statistic Statistic
 	// WeekStart is the first day of the weeks of BucketWeek: the week start of the user, which
-	// preferences.WeekStartOf gives.
+	// preferences.WeekStartOf gives, Monday for a user without one. Its zero value is Sunday.
 	WeekStart time.Weekday
 }
 

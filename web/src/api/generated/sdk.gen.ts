@@ -89,7 +89,7 @@ export const getPreferences = <ThrowOnError extends boolean = false>(options?: O
 /**
  * Change the preferences of the current user
  *
- * Changes the preferences given in the body, keeps the ones left out, unsets the ones given as null, and returns the preferences. units, goals and heartRate replace the stored objects as a whole. A value out of its list or range answers 422 with the code of its field, the first in the order of the body when several are invalid, and changes nothing. A change of timezone recomputes the hourly and daily values.
+ * Changes the preferences given in the body, keeps the ones left out, unsets the ones given as null, and returns the preferences. units, goals and heartRate replace the stored objects as a whole. A value out of its list or range answers 422 with the code of its field, the first in the order timezone, language, unitSystem, units, theme, weekStart, sleepWindowStart, staleThresholdHours, goals, heartRate, todayLayout when several are invalid, and changes nothing. A change of timezone recomputes the hourly and daily values.
  */
 export const updatePreferences = <ThrowOnError extends boolean = false>(options: Options<UpdatePreferencesData, ThrowOnError>): RequestResult<UpdatePreferencesResponses, UpdatePreferencesErrors, ThrowOnError> => (options.client ?? client).patch<UpdatePreferencesResponses, UpdatePreferencesErrors, ThrowOnError>({
     security: [{

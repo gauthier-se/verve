@@ -182,7 +182,8 @@ func registerPreferences(api huma.API, st store.Store, recomputer preferences.Re
 		Description: "Changes the preferences given in the body, keeps the ones left out, unsets the ones given " +
 			"as null, and returns the preferences. units, goals and heartRate replace the stored objects as a " +
 			"whole. A value out of its list or range answers 422 with the code of its field, the first in the " +
-			"order of the body when several are invalid, and changes nothing. A change of timezone recomputes " +
+			"order timezone, language, unitSystem, units, theme, weekStart, sleepWindowStart, " +
+			"staleThresholdHours, goals, heartRate, todayLayout when several are invalid, and changes nothing. A change of timezone recomputes " +
 			"the hourly and daily values.",
 		Tags:     []string{"Account"},
 		Security: sessionSecurity(),
@@ -206,7 +207,7 @@ func registerPreferences(api huma.API, st store.Store, recomputer preferences.Re
 			StaleThresholdHours: fieldOf(body.StaleThresholdHours),
 			Goals:               objectOf(body.Goals, goalsOf),
 			HeartRate:           objectOf(body.HeartRate, heartRateOf),
-			TodayLayout:         objectOf(body.TodayLayout, todayLayoutOf),
+			TodayLayout:         objectOf(body.TodayLayout, storeLayoutOf),
 		})
 		if err != nil {
 			return nil, preferencesError("update preferences", err)
@@ -270,8 +271,13 @@ func heartRateOf(hr HeartRateInput) store.HeartRate {
 	return store.HeartRate(hr)
 }
 
-// todayLayoutOf returns cards as a Today layout, empty rather than nil without cards.
-func todayLayoutOf(cards []TodayCard) []store.TodayCard {
+// storeLayoutOf returns the cards of a body as a Today layout, nil for nil, so that a layout
+// without cards stays apart from no layout.
+func storeLayoutOf(cards []TodayCard) []store.TodayCard {
+	if cards == nil {
+		return nil
+	}
+
 	layout := make([]store.TodayCard, 0, len(cards))
 	for _, card := range cards {
 		layout = append(layout, store.TodayCard(card))
@@ -280,16 +286,22 @@ func todayLayoutOf(cards []TodayCard) []store.TodayCard {
 	return layout
 }
 
-// preferencesOf returns prefs as the API describes the preferences.
-func preferencesOf(prefs store.Preferences) Preferences {
-	var layout []TodayCard
-	if prefs.TodayLayout != nil {
-		layout = make([]TodayCard, 0, len(prefs.TodayLayout))
-		for _, card := range prefs.TodayLayout {
-			layout = append(layout, TodayCard(card))
-		}
+// apiLayoutOf returns a Today layout as the API describes it, nil for nil.
+func apiLayoutOf(layout []store.TodayCard) []TodayCard {
+	if layout == nil {
+		return nil
 	}
 
+	cards := make([]TodayCard, 0, len(layout))
+	for _, card := range layout {
+		cards = append(cards, TodayCard(card))
+	}
+
+	return cards
+}
+
+// preferencesOf returns prefs as the API describes the preferences.
+func preferencesOf(prefs store.Preferences) Preferences {
 	return Preferences{
 		Timezone:            timezoneOf(prefs),
 		Language:            prefs.Language,
@@ -301,7 +313,7 @@ func preferencesOf(prefs store.Preferences) Preferences {
 		StaleThresholdHours: prefs.StaleThresholdHours,
 		Goals:               Goals(prefs.Goals),
 		HeartRate:           HeartRate(prefs.HeartRate),
-		TodayLayout:         layout,
+		TodayLayout:         apiLayoutOf(prefs.TodayLayout),
 	}
 }
 
