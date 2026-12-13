@@ -49,7 +49,7 @@ func TestLocation_ReturnsTheConfirmedTimezone(t *testing.T) {
 
 	s, user := newTestUser(t)
 
-	_, err := SetTimezone(t.Context(), s, &fakeRecomputer{}, user.ID, "America/New_York")
+	_, err := Update(t.Context(), s, &fakeRecomputer{}, user.ID, timezone("America/New_York"))
 	require.NoError(t, err)
 
 	loc, err := Location(t.Context(), s.Preferences(), user.ID)
@@ -60,18 +60,23 @@ func TestLocation_ReturnsTheConfirmedTimezone(t *testing.T) {
 	require.Equal(t, "2026-11-05 21:30 EST", local.Format("2006-01-02 15:04 MST"))
 }
 
-// Given a valid IANA name, then SetTimezone stores it and returns the preferences. Given a name
-// that is not one, then ErrTimezoneInvalid, and the user keeps the timezone they had. The posix/ and
-// right/ trees that many systems install beside the IANA names load from their database, but not
-// from the embedded one, and right/ counts leap seconds.
-func TestSetTimezone_StoresOnlyValidNames(t *testing.T) {
+// timezone returns the patch that changes the timezone to name.
+func timezone(name string) Patch {
+	return Patch{Timezone: Set(&name)}
+}
+
+// Given a valid IANA name, then Update stores it and returns the preferences. Given a name that is
+// not one, then ErrTimezoneInvalid, and the user keeps the timezone they had. The posix/ and right/
+// trees that many systems install beside the IANA names load from their database, but not from the
+// embedded one, and right/ counts leap seconds.
+func TestUpdate_StoresOnlyValidTimezoneNames(t *testing.T) {
 	t.Parallel()
 
 	s, user := newTestUser(t)
 	ctx := t.Context()
 
 	for _, name := range []string{"Europe/Paris", "UTC", "Etc/GMT+5", "Asia/Kathmandu"} {
-		got, err := SetTimezone(ctx, s, &fakeRecomputer{}, user.ID, name)
+		got, err := Update(ctx, s, &fakeRecomputer{}, user.ID, timezone(name))
 		require.NoError(t, err, name)
 		require.Equal(t, store.Preferences{Timezone: name}, got)
 	}
@@ -80,7 +85,7 @@ func TestSetTimezone_StoresOnlyValidNames(t *testing.T) {
 		"", "Local", "Mars/Olympus_Mons", "Europe/../Europe/Paris", "/etc/localtime",
 		"posix/Europe/Paris", "right/Europe/Paris",
 	} {
-		_, err := SetTimezone(ctx, s, &fakeRecomputer{}, user.ID, name)
+		_, err := Update(ctx, s, &fakeRecomputer{}, user.ID, timezone(name))
 		require.ErrorIs(t, err, ErrTimezoneInvalid, name)
 	}
 
@@ -101,27 +106,30 @@ func (f *fakeRecomputer) RecomputeAll(_ context.Context, _ store.Repositories, u
 	return f.err
 }
 
-// Given a change of timezone, then SetTimezone recomputes the aggregates of the user. Given the
-// timezone the user has, then it recomputes nothing. Given a recomputation that fails, then the
-// timezone is not stored either, since both share a transaction.
-func TestSetTimezone_RecomputesTheAggregatesOnAChange(t *testing.T) {
+// Given a change of timezone, then Update recomputes the aggregates of the user. Given the timezone
+// the user has, then it recomputes nothing. Given a recomputation that fails, then neither the
+// timezone nor the other preferences of the patch are stored, since they share a transaction.
+func TestUpdate_RecomputesTheAggregatesOnAChangeOfTimezone(t *testing.T) {
 	t.Parallel()
 
 	s, user := newTestUser(t)
 	ctx := t.Context()
 	recomputer := &fakeRecomputer{}
 
-	_, err := SetTimezone(ctx, s, recomputer, user.ID, "Europe/Paris")
+	_, err := Update(ctx, s, recomputer, user.ID, timezone("Europe/Paris"))
 	require.NoError(t, err)
 	require.Equal(t, []int64{user.ID}, recomputer.users)
 
-	_, err = SetTimezone(ctx, s, recomputer, user.ID, "Europe/Paris")
+	_, err = Update(ctx, s, recomputer, user.ID, timezone("Europe/Paris"))
 	require.NoError(t, err)
 	require.Equal(t, []int64{user.ID}, recomputer.users)
 
 	failing := &fakeRecomputer{err: errors.New("disk on fire")}
 
-	_, err = SetTimezone(ctx, s, failing, user.ID, "Asia/Kolkata")
+	patch := timezone("Asia/Kolkata")
+	patch.Theme = Set(new("dark"))
+
+	_, err = Update(ctx, s, failing, user.ID, patch)
 	require.ErrorIs(t, err, failing.err)
 
 	got, err := s.Preferences().Get(ctx, user.ID)
@@ -130,17 +138,52 @@ func TestSetTimezone_RecomputesTheAggregatesOnAChange(t *testing.T) {
 }
 
 // Given a user without a timezone, whose aggregates follow UTC, when they confirm UTC, then nothing
-// is recomputed, since their effective timezone does not change.
-func TestSetTimezone_ConfirmingUTCWithoutATimezoneRecomputesNothing(t *testing.T) {
+// is recomputed, since their effective timezone does not change. Given null, then the timezone is
+// unset, and nothing is recomputed from UTC either.
+func TestUpdate_ConfirmingUTCWithoutATimezoneRecomputesNothing(t *testing.T) {
 	t.Parallel()
 
 	s, user := newTestUser(t)
 	recomputer := &fakeRecomputer{}
 
-	got, err := SetTimezone(t.Context(), s, recomputer, user.ID, "UTC")
+	got, err := Update(t.Context(), s, recomputer, user.ID, timezone("UTC"))
 	require.NoError(t, err)
 	require.Equal(t, store.Preferences{Timezone: "UTC"}, got)
+
+	got, err = Update(t.Context(), s, recomputer, user.ID, Patch{Timezone: Set[*string](nil)})
+	require.NoError(t, err)
+	require.Equal(t, store.Preferences{}, got)
 	require.Empty(t, recomputer.users)
+}
+
+// Given a patch, then Update stores the preferences it sets, keeps the ones it leaves out, and
+// unsets the ones it sets to nil. Given an invalid patch, then it returns the error of its first
+// invalid preference and changes nothing.
+func TestUpdate_MergesThePatchIntoTheStoredPreferences(t *testing.T) {
+	t.Parallel()
+
+	s, user := newTestUser(t)
+	ctx := t.Context()
+
+	_, err := Update(ctx, s, &fakeRecomputer{}, user.ID, Patch{
+		Language: Set(new("fr")), Theme: Set(new("dark")), Goals: Set(store.Goals{Steps: new(8_000)}),
+	})
+	require.NoError(t, err)
+
+	want := store.Preferences{Language: new("fr"), Goals: store.Goals{SleepMinutes: new(420)}}
+
+	got, err := Update(ctx, s, &fakeRecomputer{}, user.ID, Patch{
+		Theme: Set[*string](nil), Goals: Set(store.Goals{SleepMinutes: new(420)}),
+	})
+	require.NoError(t, err)
+	require.Equal(t, want, got)
+
+	_, err = Update(ctx, s, &fakeRecomputer{}, user.ID, Patch{Language: Set(new("en")), Theme: Set(new("auto"))})
+	require.ErrorIs(t, err, ErrThemeInvalid)
+
+	got, err = s.Preferences().Get(ctx, user.ID)
+	require.NoError(t, err)
+	require.Equal(t, want, got)
 }
 
 // allCards are the ids of the cards of the Today page (Today FR-1), in their default order.

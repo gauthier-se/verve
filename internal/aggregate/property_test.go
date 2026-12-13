@@ -170,7 +170,7 @@ func (p *propertyRun) deleteSample(rt *rapid.T) {
 func (p *propertyRun) changeTimezone(rt *rapid.T) {
 	zone := rapid.SampledFrom(propertyZones[1:]).Draw(rt, "new zone")
 
-	_, err := preferences.SetTimezone(p.ctx, p.e.store, p.e.recorder, p.user.ID, zone)
+	_, err := preferences.Update(p.ctx, p.e.store, p.e.recorder, p.user.ID, preferences.Patch{Timezone: preferences.Set(&zone)})
 	require.NoError(rt, err)
 }
 
