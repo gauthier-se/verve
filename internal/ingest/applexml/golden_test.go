@@ -24,13 +24,14 @@ var update = flag.Bool("update", false, "rewrite the golden files in testdata")
 
 // line is what a golden line holds of a record: the kinds it lacks are left out.
 type line struct {
-	Position    int64
-	Quantity    *ingest.QuantitySample `json:",omitempty"`
-	Category    *ingest.CategorySample `json:",omitempty"`
-	Workout     *ingest.Workout        `json:",omitempty"`
-	Invalid     *ingest.Invalid        `json:",omitempty"`
-	Unsupported *ingest.Unsupported    `json:",omitempty"`
-	Warning     string                 `json:",omitempty"`
+	Position        int64
+	Quantity        *ingest.QuantitySample  `json:",omitempty"`
+	Category        *ingest.CategorySample  `json:",omitempty"`
+	Workout         *ingest.Workout         `json:",omitempty"`
+	Invalid         *ingest.Invalid         `json:",omitempty"`
+	Unsupported     *ingest.Unsupported     `json:",omitempty"`
+	Characteristics *ingest.Characteristics `json:",omitempty"`
+	Warning         string                  `json:",omitempty"`
 }
 
 // openExport opens the export of the zip at path, whose file is closed at the end of the test.
@@ -49,8 +50,9 @@ func openExport(t testing.TB, path string) *applexml.Export {
 }
 
 // Given the fixture of #138 written as a zip by synthexport.Write, when its records are read, then
-// they equal a golden file in testdata, one normalized record per line, with the routes of its two
-// runs, and the strength sessions have none. -update rewrites it.
+// they equal a golden file in testdata, one normalized record per line, the characteristics of its
+// Me element first, with the routes of its two runs, and the strength sessions have none. -update
+// rewrites it.
 func TestRecords_FixtureZip_MatchesTheGoldenFile(t *testing.T) {
 	t.Parallel()
 
@@ -68,7 +70,7 @@ func TestRecords_FixtureZip_MatchesTheGoldenFile(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, enc.Encode(line{
 			Position: r.Position, Quantity: r.Quantity, Category: r.Category, Workout: r.Workout,
-			Invalid: r.Invalid, Unsupported: r.Unsupported, Warning: r.Warning,
+			Invalid: r.Invalid, Unsupported: r.Unsupported, Characteristics: r.Characteristics, Warning: r.Warning,
 		}))
 
 		if r.Workout != nil && r.Workout.Route != nil {

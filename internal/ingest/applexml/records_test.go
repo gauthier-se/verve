@@ -2,6 +2,7 @@ package applexml_test
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"strings"
 	"testing"
@@ -619,14 +620,12 @@ func TestRecords_CorrelationsYieldTheirInnerRecords(t *testing.T) {
 }
 
 // Given ActivitySummary, ClinicalRecord, Audiogram and VisionPrescription elements, then each
-// yields an unsupported record of its element name. Given ExportDate and Me, then they yield
-// nothing.
+// yields an unsupported record of its element name. Given ExportDate, then it yields nothing.
 func TestRecords_UnsupportedAndSkippedElements(t *testing.T) {
 	t.Parallel()
 
 	doc := document(
 		`<ExportDate value="2026-01-05 09:00:00 +0100"/>`,
-		`<Me HKCharacteristicTypeIdentifierDateOfBirth="1990-06-15" HKCharacteristicTypeIdentifierBiologicalSex="HKBiologicalSexFemale"/>`,
 		heartRate,
 		`<ActivitySummary dateComponents="2025-12-30" activeEnergyBurned="512.3" activeEnergyBurnedGoal="600" activeEnergyBurnedUnit="Cal"/>`,
 		`<ClinicalRecord type="HKClinicalTypeIdentifierLabResultRecord" identifier="lab-1" sourceName="Clinic" fhirVersion="4.0.1" receivedDate="2025-12-30 10:00:00 +0100" resourceFilePath="/clinical-records/lab-1.json"/>`,
@@ -658,4 +657,108 @@ func TestRecords_UnsupportedAndSkippedElements(t *testing.T) {
 	}, records[1:5])
 	require.Equal(t, offset(t, doc, "<Record", 1), records[5].Position)
 	require.NotNil(t, records[5].Category)
+}
+
+// me returns a Me element of attrs, attribute names and values in turn.
+func me(attrs ...string) string {
+	var b strings.Builder
+
+	b.WriteString("<Me")
+
+	for i := 0; i+1 < len(attrs); i += 2 {
+		fmt.Fprintf(&b, " %s=%q", attrs[i], attrs[i+1])
+	}
+
+	b.WriteString("/>")
+
+	return b.String()
+}
+
+// The attributes of the Me element of the tests.
+const (
+	dateOfBirth = "HKCharacteristicTypeIdentifierDateOfBirth"
+	sex         = "HKCharacteristicTypeIdentifierBiologicalSex"
+)
+
+// Given a Me element, then it yields a record of the characteristics of the user at its start tag,
+// before the records after it: its date of birth as received, and its sex, HKBiologicalSexFemale
+// giving female, HKBiologicalSexMale male and HKBiologicalSexOther not_specified. Given
+// HKBiologicalSexNotSet, an unknown sex, or an attribute that is missing or empty, then that
+// characteristic is empty, which leaves the profile as it is. The blood type, the skin type and the
+// other attributes are skipped (criteria 2 and 5).
+func TestRecords_MeYieldsTheCharacteristics(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		me   string
+		want ingest.Characteristics
+	}{
+		{
+			name: "female, with the attributes that are skipped",
+			me: me(dateOfBirth, "1990-06-15", sex, "HKBiologicalSexFemale",
+				"HKCharacteristicTypeIdentifierBloodType", "HKBloodTypeAPositive",
+				"HKCharacteristicTypeIdentifierFitzpatrickSkinType", "HKFitzpatrickSkinTypeIII",
+				"HKCharacteristicTypeIdentifierCardioFitnessMedicationsUse", "None"),
+			want: ingest.Characteristics{DateOfBirth: "1990-06-15", Sex: "female"},
+		},
+		{
+			name: "male",
+			me:   me(dateOfBirth, "1985-01-31", sex, "HKBiologicalSexMale"),
+			want: ingest.Characteristics{DateOfBirth: "1985-01-31", Sex: "male"},
+		},
+		{
+			name: "other",
+			me:   me(dateOfBirth, "1990-06-15", sex, "HKBiologicalSexOther"),
+			want: ingest.Characteristics{DateOfBirth: "1990-06-15", Sex: "not_specified"},
+		},
+		{
+			name: "sex not set",
+			me:   me(dateOfBirth, "1990-06-15", sex, "HKBiologicalSexNotSet"),
+			want: ingest.Characteristics{DateOfBirth: "1990-06-15"},
+		},
+		{
+			name: "unknown sex",
+			me:   me(dateOfBirth, "1990-06-15", sex, "HKBiologicalSexUnknown"),
+			want: ingest.Characteristics{DateOfBirth: "1990-06-15"},
+		},
+		{
+			name: "empty sex",
+			me:   me(dateOfBirth, "1990-06-15", sex, ""),
+			want: ingest.Characteristics{DateOfBirth: "1990-06-15"},
+		},
+		{
+			name: "missing sex",
+			me:   me(dateOfBirth, "1990-06-15"),
+			want: ingest.Characteristics{DateOfBirth: "1990-06-15"},
+		},
+		{
+			name: "empty date of birth",
+			me:   me(dateOfBirth, "", sex, "HKBiologicalSexMale"),
+			want: ingest.Characteristics{Sex: "male"},
+		},
+		{
+			name: "missing date of birth",
+			me:   me(sex, "HKBiologicalSexMale"),
+			want: ingest.Characteristics{Sex: "male"},
+		},
+		{
+			name: "nothing set",
+			me:   me(dateOfBirth, "", sex, "HKBiologicalSexNotSet", "HKCharacteristicTypeIdentifierBloodType", "HKBloodTypeNotSet"),
+			want: ingest.Characteristics{},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			doc := document(`<ExportDate value="2026-01-05 09:00:00 +0100"/>`, tt.me, heartRate)
+
+			records := readAll(t, doc)
+			require.Len(t, records, 2)
+			require.Equal(t, ingest.Record{Position: offset(t, doc, "<Me", 0), Characteristics: &tt.want}, records[0])
+			require.NotNil(t, records[1].Quantity, "the records after Me are read")
+		})
+	}
 }

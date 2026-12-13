@@ -33,7 +33,8 @@ import (
 // takes several batches.
 const jobBatchSize = 100
 
-// fixtureRecords is the number of records of the fixture, one per line of testdata/export.golden.
+// fixtureRecords is the number of records of the fixture that count as received, one per line of
+// testdata/export.golden but the line of its Me element.
 const fixtureRecords = 1670
 
 // stoppingPipeline is a pipeline that calls stop, when set, once it has read stopAfter records,
@@ -337,7 +338,7 @@ func TestXMLImportJob_StoppedAfterSomeBatches_ResumesWithTheReportOfAnUninterrup
 
 	interrupted := e.importOf(t, imp.ID)
 	require.Equal(t, store.ImportRunning, interrupted.Status, "a shutdown leaves the import running")
-	require.Equal(t, int64(700), interrupted.Report.Total.Received, "7 batches are committed")
+	require.Equal(t, int64(699), interrupted.Report.Total.Received, "7 batches are committed, the first with the Me element")
 	require.Equal(t, store.JobRunning, e.jobOf(t, queued.ID).Status, "the stopped process could not release the job")
 
 	e.clk.Advance(2 * time.Minute)
