@@ -67,6 +67,9 @@ type SeriesQuery struct {
 	From, To  time.Time
 	Bucket    Bucket
 	Statistic Statistic
+	// WeekStart is the first day of the weeks of BucketWeek: the week start of the user, which
+	// preferences.WeekStartOf gives.
+	WeekStart time.Weekday
 }
 
 // Point is the value of a bucket with data.
@@ -89,7 +92,7 @@ type Series struct {
 
 // ReadSeries returns the series of metricType of userID that q asks for, read through repos in loc,
 // the timezone of the user (FR-11 of Storage and aggregates). Hours come from the hourly rows, and
-// days, weeks starting on Monday, months and years from the daily rows. A bucket that starts before
+// days, weeks starting on q.WeekStart, months and years from the daily rows. A bucket that starts before
 // the period holds the rows of the period only.
 //
 // It returns ErrPeriodInvalid when q.To is before q.From, ErrTooManyPoints when the bucket yields
@@ -106,7 +109,7 @@ func ReadSeries(ctx context.Context, repos store.Repositories, userID int64, met
 	// The period ends where the day after To starts.
 	to := localDate(q.To, 1, loc)
 
-	bucket, err := resolveBucket(q.Bucket, from, to, loc)
+	bucket, err := resolveBucket(q.Bucket, from, to, loc, q.WeekStart)
 	if err != nil {
 		return Series{}, err
 	}
@@ -132,7 +135,7 @@ func ReadSeries(ctx context.Context, repos store.Repositories, userID int64, met
 		return Series{}, fmt.Errorf("read series of %s: %w", metricType.Key, err)
 	}
 
-	return Series{Bucket: bucket, Points: points(rows, bucket, s, q.Statistic, loc), Updating: updating}, nil
+	return Series{Bucket: bucket, Points: points(rows, bucket, s, q.Statistic, loc, q.WeekStart), Updating: updating}, nil
 }
 
 // localDate returns the local midnight of loc that starts the day of date, plus days, as a UTC
@@ -144,14 +147,14 @@ func localDate(date time.Time, days int, loc *time.Location) time.Time {
 }
 
 // resolveBucket returns bucket, or for BucketAuto the smallest of autoBuckets that yields at most
-// autoPoints points over [from, to), and year when none does. It returns ErrTooManyPoints when the
-// bucket yields more than maxPoints points.
-func resolveBucket(bucket Bucket, from, to time.Time, loc *time.Location) (Bucket, error) {
+// autoPoints points over [from, to), and year when none does, weeks starting on weekStart. It returns
+// ErrTooManyPoints when the bucket yields more than maxPoints points.
+func resolveBucket(bucket Bucket, from, to time.Time, loc *time.Location, weekStart time.Weekday) (Bucket, error) {
 	if bucket == BucketAuto {
 		bucket = BucketYear
 
 		for _, b := range autoBuckets {
-			if countBuckets(b, from, to, loc, autoPoints) <= autoPoints {
+			if countBuckets(b, from, to, loc, weekStart, autoPoints) <= autoPoints {
 				bucket = b
 
 				break
@@ -159,16 +162,16 @@ func resolveBucket(bucket Bucket, from, to time.Time, loc *time.Location) (Bucke
 		}
 	}
 
-	if countBuckets(bucket, from, to, loc, maxPoints) > maxPoints {
+	if countBuckets(bucket, from, to, loc, weekStart, maxPoints) > maxPoints {
 		return "", ErrTooManyPoints
 	}
 
 	return bucket, nil
 }
 
-// countBuckets returns the number of buckets of loc that overlap [from, to), whole local days, or
-// limit + 1 when there are more than limit.
-func countBuckets(bucket Bucket, from, to time.Time, loc *time.Location, limit int) int {
+// countBuckets returns the number of buckets of loc that overlap [from, to), whole local days, weeks
+// starting on weekStart, or limit + 1 when there are more than limit.
+func countBuckets(bucket Bucket, from, to time.Time, loc *time.Location, weekStart time.Weekday, limit int) int {
 	if bucket == BucketHour {
 		count := 0
 		for start := hourStart(from, loc); start.Before(to) && count <= limit; start = hourEnd(start, loc) {
@@ -186,7 +189,8 @@ func countBuckets(bucket Bucket, from, to time.Time, loc *time.Location, limit i
 	case BucketDay:
 		count = civilDays(first, last) + 1
 	case BucketWeek:
-		count = civilDays(first.AddDate(0, 0, -sinceMonday(first)), last.AddDate(0, 0, -sinceMonday(last)))/7 + 1
+		count = civilDays(first.AddDate(0, 0, -sinceWeekStart(first, weekStart)),
+			last.AddDate(0, 0, -sinceWeekStart(last, weekStart)))/7 + 1
 	case BucketMonth:
 		count = (last.Year()-first.Year())*12 + int(last.Month()) - int(first.Month()) + 1
 	default:
@@ -208,9 +212,9 @@ func civilDays(from, to time.Time) int {
 	return int(end.Sub(start).Hours() / 24)
 }
 
-// sinceMonday returns the number of days since the Monday that starts the week of local.
-func sinceMonday(local time.Time) int {
-	return (int(local.Weekday()) + 6) % 7
+// sinceWeekStart returns the number of days since the weekStart that starts the week of local.
+func sinceWeekStart(local time.Time, weekStart time.Weekday) int {
+	return (int(local.Weekday()) - int(weekStart) + 7) % 7
 }
 
 // localDay returns the middle of the local day of loc that starts at start, whose date is the date
@@ -221,14 +225,14 @@ func localDay(start time.Time, loc *time.Location) time.Time {
 }
 
 // bucketStart returns the start of the bucket of loc that holds the local day starting at day, as
-// a UTC instant.
-func bucketStart(bucket Bucket, day time.Time, loc *time.Location) time.Time {
+// a UTC instant, weeks starting on weekStart.
+func bucketStart(bucket Bucket, day time.Time, loc *time.Location, weekStart time.Weekday) time.Time {
 	local := localDay(day, loc)
 	year, month, date := local.Date()
 
 	switch bucket {
 	case BucketWeek:
-		return time.Date(year, month, date-sinceMonday(local), 0, 0, 0, 0, loc).UTC()
+		return time.Date(year, month, date-sinceWeekStart(local, weekStart), 0, 0, 0, 0, loc).UTC()
 	case BucketMonth:
 		return time.Date(year, month, 1, 0, 0, 0, 0, loc).UTC()
 	case BucketYear:
@@ -261,15 +265,17 @@ func (s style) accepts(bucket Bucket, statistic Statistic) bool {
 }
 
 // points returns the points of rows, hourly or daily rows sorted by start, grouped by the buckets
-// of loc that hold them, each the statistic that s accepts.
-func points(rows []store.AggregateRow, bucket Bucket, s style, statistic Statistic, loc *time.Location) []Point {
+// of loc that hold them, weeks starting on weekStart, each the statistic that s accepts.
+func points(rows []store.AggregateRow, bucket Bucket, s style, statistic Statistic, loc *time.Location,
+	weekStart time.Weekday,
+) []Point {
 	list := []Point{}
 
 	for start := 0; start < len(rows); {
-		bucketFrom := bucketStart(bucket, rows[start].Start, loc)
+		bucketFrom := bucketStart(bucket, rows[start].Start, loc, weekStart)
 
 		end := start
-		for end < len(rows) && bucketStart(bucket, rows[end].Start, loc).Equal(bucketFrom) {
+		for end < len(rows) && bucketStart(bucket, rows[end].Start, loc, weekStart).Equal(bucketFrom) {
 			end++
 		}
 

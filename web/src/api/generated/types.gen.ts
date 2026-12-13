@@ -3382,7 +3382,7 @@ export type GetMetricSeriesData = {
          */
         to: string;
         /**
-         * The bucket of the points. Weeks start on Monday. auto picks the smallest bucket that yields at most 400 points. A bucket that yields more than 5,000 points over the period answers 422 too_many_points.
+         * The bucket of the points. Weeks start on the week start of the current user, Monday without one. auto picks the smallest bucket that yields at most 400 points. A bucket that yields more than 5,000 points over the period answers 422 too_many_points.
          */
         bucket: 'auto' | 'hour' | 'day' | 'week' | 'month' | 'year';
         /**

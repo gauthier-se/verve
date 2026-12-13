@@ -105,6 +105,16 @@ func LocationOf(prefs store.Preferences) (*time.Location, error) {
 	return loadTimezone(prefs.Timezone)
 }
 
+// WeekStartOf returns the first day of the weeks of prefs: Sunday when the user chose it, and Monday
+// otherwise (FR-4).
+func WeekStartOf(prefs store.Preferences) time.Weekday {
+	if prefs.WeekStart != nil && *prefs.WeekStart == WeekStartSunday {
+		return time.Sunday
+	}
+
+	return time.Monday
+}
+
 // loadTimezone returns the location of the IANA timezone name, or ErrTimezoneInvalid. time.LoadLocation
 // reads the database of the system, then the one that cmd/verve embeds, so that every name loads on a
 // system without one. It also takes names that are not IANA names:
