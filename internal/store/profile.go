@@ -36,6 +36,15 @@ type Profile struct {
 	Height *float64
 }
 
+// ProfilePrefill are the values of the profile that an import of Apple Health stores (FR-9 of User
+// preferences and profile), each nil when the import leaves its field as it is.
+type ProfilePrefill struct {
+	// DateOfBirth is the date of birth, at midnight UTC.
+	DateOfBirth *time.Time
+	// Sex is female, male or not_specified.
+	Sex *string
+}
+
 // ProfileRepository stores the profiles of the users. They are deleted with their user.
 type ProfileRepository interface {
 	// Get returns the profile of the user of userID, or ErrNotFound when no user has userID.
@@ -44,4 +53,9 @@ type ProfileRepository interface {
 	// their origins, unsetting those that profile leaves nil, and returns their profile, or returns
 	// ErrNotFound when no user has userID.
 	Set(ctx context.Context, userID int64, profile Profile) (Profile, error)
+	// Prefill stores each value of prefill that is not nil with the origin apple_health, in place of
+	// the value of its field unless that value has the origin user, which imports never overwrite.
+	// Each field is checked and set in one statement, so that a value that the user sets during an
+	// import is never lost. It returns ErrNotFound when no user has userID and prefill has a value.
+	Prefill(ctx context.Context, userID int64, prefill ProfilePrefill) error
 }
