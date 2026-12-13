@@ -14,9 +14,9 @@ const (
 	sexAttr         = "HKCharacteristicTypeIdentifierBiologicalSex"
 )
 
-// sexes are the sexes of the profile of the biological sexes of HealthKit. HKBiologicalSexNotSet and
-// the values that HealthKit may add leave the profile as it is.
-var sexes = map[string]string{
+// profileSexes are the sexes of the profile of the biological sexes of HealthKit.
+// HKBiologicalSexNotSet and the values that HealthKit may add leave the profile as it is.
+var profileSexes = map[string]string{
 	"HKBiologicalSexFemale": preferences.SexFemale,
 	"HKBiologicalSexMale":   preferences.SexMale,
 	"HKBiologicalSexOther":  preferences.SexNotSpecified,
@@ -30,5 +30,5 @@ func newCharacteristics(attrs []xml.Attr) ingest.Record {
 	dateOfBirth, _ := a.get(dateOfBirthAttr)
 	sex, _ := a.get(sexAttr)
 
-	return ingest.Record{Characteristics: &ingest.Characteristics{DateOfBirth: dateOfBirth, Sex: sexes[sex]}}
+	return ingest.Record{Characteristics: &ingest.Characteristics{DateOfBirth: dateOfBirth, Sex: profileSexes[sex]}}
 }

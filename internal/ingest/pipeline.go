@@ -764,6 +764,7 @@ func (b *batchRun) prepareRecord(ctx context.Context, r Record) (item, error) {
 	case r.Unsupported != nil:
 		it.counter, it.unsupported = counter{key: r.Unsupported.Identifier}, true
 	case r.Characteristics != nil:
+		// Nothing to map or normalize: run stores them apart, counted nowhere.
 	default:
 		return item{}, fmt.Errorf("record at position %d holds no sample or workout", r.Position)
 	}
