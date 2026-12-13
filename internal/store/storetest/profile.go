@@ -255,7 +255,8 @@ func runPrefill(t *testing.T, newStore NewStoreFunc) {
 	})
 
 	// Given a user without a profile, when Prefill stores a sex only, then their profile has the sex
-	// and no date of birth. Given Prefill without any value, then nothing changes.
+	// and no date of birth. Given Prefill without any value, then nothing changes. Given a date of
+	// birth of Apple Health, when Prefill stores a sex only, then the date of birth stays.
 	t.Run("PrefillLeavesTheFieldsWithoutValueAsTheyAre", func(t *testing.T) {
 		t.Parallel()
 
@@ -273,5 +274,13 @@ func runPrefill(t *testing.T, newStore NewStoreFunc) {
 
 		require.NoError(t, s.Profiles().Prefill(ctx, user.ID, store.ProfilePrefill{}))
 		requireProfile(ctx, t, s.Profiles(), user.ID, want)
+
+		dateOnly := appleHealthValues(1990, "")
+		dateOnly.Sex = nil
+
+		require.NoError(t, s.Profiles().Prefill(ctx, user.ID, dateOnly))
+		require.NoError(t, s.Profiles().Prefill(ctx, user.ID, store.ProfilePrefill{Sex: new("female")}))
+
+		requireProfile(ctx, t, s.Profiles(), user.ID, fromAppleHealth(appleHealthValues(1990, "female")))
 	})
 }
