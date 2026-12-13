@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"reflect"
 	"time"
 
 	"github.com/gauthier-se/verve/internal/clock"
@@ -59,38 +58,48 @@ type ProfilePatch struct {
 // sex, height, or nil when they all are in theirs (FR-7). A date of birth is from 1900-01-01 to 13
 // years before today, the date of the time of clk in loc, the timezone of the user.
 func (p ProfilePatch) Validate(clk clock.Clock, loc *time.Location) error {
-	height := p.Height.Value
+	_, err := p.validate(clk.Now().In(loc))
 
-	checks := []struct {
-		valid bool
-		err   error
-	}{
-		{p.DateOfBirth.Value == nil || validDateOfBirth(*p.DateOfBirth.Value, clk.Now().In(loc)), ErrDateOfBirthInvalid},
-		{oneOf(p.Sex.Value, sexes), ErrSexInvalid},
-		{height == nil || (minHeight <= *height && *height <= maxHeight), ErrHeightInvalid},
-	}
-
-	for _, check := range checks {
-		if !check.valid {
-			return check.err
-		}
-	}
-
-	return nil
+	return err
 }
 
-// validDateOfBirth reports whether value is a date from 1900-01-01 to minAge years before the date
-// of now: a user born on 29 February is 13 on 1 March of a year without one.
-func validDateOfBirth(value string, now time.Time) bool {
+// validate returns the date of birth that p sets, parsed, nil when it sets none, or the error of the
+// first value of p out of its range, today being the date of now.
+func (p ProfilePatch) validate(now time.Time) (*time.Time, error) {
+	var dateOfBirth *time.Time
+
+	if p.DateOfBirth.Value != nil {
+		date, ok := parseDateOfBirth(*p.DateOfBirth.Value, now)
+		if !ok {
+			return nil, ErrDateOfBirthInvalid
+		}
+
+		dateOfBirth = &date
+	}
+
+	if !oneOf(p.Sex.Value, sexes) {
+		return nil, ErrSexInvalid
+	}
+
+	if height := p.Height.Value; height != nil && (*height < minHeight || *height > maxHeight) {
+		return nil, ErrHeightInvalid
+	}
+
+	return dateOfBirth, nil
+}
+
+// parseDateOfBirth returns the date of value, and false unless it is a date from 1900-01-01 to minAge
+// years before the date of now: a user born on 29 February is 13 on 1 March of a year without one.
+func parseDateOfBirth(value string, now time.Time) (time.Time, bool) {
 	date, err := time.Parse(time.DateOnly, value)
 	if err != nil || date.Before(firstDateOfBirth) {
-		return false
+		return time.Time{}, false
 	}
 
 	year, month, day := now.Date()
 	today := time.Date(year, month, day, 0, 0, 0, 0, time.UTC)
 
-	return !date.AddDate(minAge, 0, 0).After(today)
+	return date, !date.AddDate(minAge, 0, 0).After(today)
 }
 
 // Profile is the effective profile of a user (FR-7 and FR-9): each value with its origin, nil while
@@ -133,7 +142,8 @@ func UpdateProfile(ctx context.Context, st store.Store, clk clock.Clock, userID 
 			return err
 		}
 
-		if err := patch.Validate(clk, loc); err != nil {
+		dateOfBirth, err := patch.validate(clk.Now().In(loc))
+		if err != nil {
 			return err
 		}
 
@@ -144,7 +154,7 @@ func UpdateProfile(ctx context.Context, st store.Store, clk clock.Clock, userID 
 
 		// A user has no row of their profile until a value is stored, so that a patch that changes
 		// nothing, such as null for a field without a value, stores nothing.
-		if merged := patch.apply(stored); !reflect.DeepEqual(merged, stored) {
+		if merged, changed := patch.apply(stored, dateOfBirth); changed {
 			stored, err = tx.Profiles().Set(ctx, userID, merged)
 			if err != nil {
 				return err
@@ -162,42 +172,37 @@ func UpdateProfile(ctx context.Context, st store.Store, clk clock.Clock, userID 
 	return profile, nil
 }
 
-// apply returns profile with the values that p sets: a value with the origin user, and for nil, no
-// value in place of a value of the user.
-func (p ProfilePatch) apply(profile store.Profile) store.Profile {
+// apply returns profile with the values that p sets, dateOfBirth being the date of birth of p,
+// parsed: a value with the origin user, and for nil, no value in place of a value of the user. It
+// also reports whether it changed profile.
+func (p ProfilePatch) apply(profile store.Profile, dateOfBirth *time.Time) (store.Profile, bool) {
+	var changed [3]bool
+
 	if p.DateOfBirth.Set {
-		var date *time.Time
-
-		if p.DateOfBirth.Value != nil {
-			// Validate parsed it.
-			parsed, _ := time.Parse(time.DateOnly, *p.DateOfBirth.Value)
-			date = &parsed
-		}
-
-		profile.DateOfBirth = applyValue(profile.DateOfBirth, date)
+		profile.DateOfBirth, changed[0] = applyValue(profile.DateOfBirth, dateOfBirth)
 	}
 
 	if p.Sex.Set {
-		profile.Sex = applyValue(profile.Sex, p.Sex.Value)
+		profile.Sex, changed[1] = applyValue(profile.Sex, p.Sex.Value)
 	}
 
-	if p.Height.Set {
-		profile.Height = p.Height.Value
+	if p.Height.Set && (p.Height.Value != nil || profile.Height != nil) {
+		profile.Height, changed[2] = p.Height.Value, true
 	}
 
-	return profile
+	return profile, changed != [3]bool{}
 }
 
 // applyValue returns value with the origin user, or for nil, no value in place of a value of the
-// user, and current otherwise.
-func applyValue[T any](current *store.ProfileField[T], value *T) *store.ProfileField[T] {
+// user, and current otherwise, which it reports as unchanged.
+func applyValue[T any](current *store.ProfileField[T], value *T) (*store.ProfileField[T], bool) {
 	switch {
 	case value != nil:
-		return &store.ProfileField[T]{Value: *value, Origin: store.ProfileUser}
+		return &store.ProfileField[T]{Value: *value, Origin: store.ProfileUser}, true
 	case current != nil && current.Origin == store.ProfileUser:
-		return nil
+		return nil, true
 	default:
-		return current
+		return current, false
 	}
 }
 

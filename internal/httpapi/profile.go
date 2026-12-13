@@ -92,7 +92,7 @@ func registerProfile(api huma.API, st store.Store, clk clock.Clock) {
 
 		profile, err := preferences.ReadProfile(ctx, st, principal.UserID)
 		if err != nil {
-			return nil, preferencesError("get profile", err)
+			return nil, accountError("get profile", err)
 		}
 
 		return &profileOutput{Body: profileOf(profile)}, nil
@@ -122,7 +122,7 @@ func registerProfile(api huma.API, st store.Store, clk clock.Clock) {
 			Height:      fieldOf(in.Body.Height),
 		})
 		if err != nil {
-			return nil, preferencesError("update profile", err)
+			return nil, accountError("update profile", err)
 		}
 
 		return &profileOutput{Body: profileOf(profile)}, nil
