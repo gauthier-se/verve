@@ -153,8 +153,20 @@ type Unsupported struct {
 	Reason string
 }
 
+// Characteristics are the characteristics of the user that a payload holds, such as the Me element
+// of the XML export, which prefill their profile (FR-9 of User preferences and profile). An empty
+// field leaves the field of the profile as it is.
+type Characteristics struct {
+	// DateOfBirth is the date of birth as received, such as 1990-06-15, empty when the payload has
+	// none.
+	DateOfBirth string
+	// Sex is the sex of the profile, female, male or not_specified, empty when the payload has none
+	// or one that leaves the profile as it is, such as a sex that is not set.
+	Sex string
+}
+
 // Record is a normalized record of a payload at its position: exactly one of Quantity, Category,
-// Workout, Deletion, Invalid and Unsupported is set.
+// Workout, Deletion, Invalid, Unsupported and Characteristics is set.
 type Record struct {
 	// Position is where the record is in its payload, defined by the adapter, such as its index or
 	// its byte offset. The positions of a payload increase strictly, and are the same on every run
@@ -167,6 +179,9 @@ type Record struct {
 	Deletion    *Deletion
 	Invalid     *Invalid
 	Unsupported *Unsupported
+	// Characteristics is a record of the characteristics of the user, which counts nowhere in the
+	// report of its import.
+	Characteristics *Characteristics `json:",omitempty"`
 	// Warning names a detail that the adapter dropped from a record it read, such as the route
 	// points of a workout outside its time range, never a value, empty when there is none. A stored
 	// record with a warning counts under warnings (FR-3 of Ingestion pipeline).

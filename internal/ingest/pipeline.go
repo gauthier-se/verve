@@ -246,6 +246,10 @@ func (b *batchRun) run(ctx context.Context, batch []Record) error {
 	for i := range items {
 		it := &items[i]
 
+		if it.Characteristics != nil {
+			continue
+		}
+
 		if it.deletion() {
 			if uuid, ok := b.filterDeletion(it); ok {
 				deletions = append(deletions, uuid)
@@ -295,9 +299,9 @@ func (b *batchRun) run(ctx context.Context, batch []Record) error {
 }
 
 // storable reports whether the record of it is a sample or workout that the stages after type
-// mapping handle: valid so far, of a supported type, and not a deletion.
+// mapping handle: valid so far, of a supported type, and neither a deletion nor characteristics.
 func (it *item) storable() bool {
-	return it.reason == "" && !it.unsupported && !it.deletion()
+	return it.reason == "" && !it.unsupported && !it.deletion() && it.Characteristics == nil
 }
 
 // deletion reports whether the record of it is a deletion, valid or not.
@@ -733,6 +737,7 @@ func (b *batchRun) prepareRecord(ctx context.Context, r Record) (item, error) {
 		}
 	case r.Unsupported != nil:
 		it.counter, it.unsupported = counter{key: r.Unsupported.Identifier}, true
+	case r.Characteristics != nil:
 	default:
 		return item{}, fmt.Errorf("record at position %d holds no sample or workout", r.Position)
 	}
