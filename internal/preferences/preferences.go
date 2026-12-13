@@ -1,5 +1,6 @@
-// Package preferences holds the settings of each user that drive display and calculations (user
-// preferences and profile). M1 has the timezone only.
+// Package preferences holds the settings of each user that drive display and calculations (User
+// preferences and profile): it checks them, merges a change into them and gives their effective
+// values.
 package preferences
 
 import (
@@ -23,31 +24,37 @@ type Recomputer interface {
 	RecomputeAll(ctx context.Context, tx store.Repositories, userID int64) error
 }
 
-// SetTimezone stores the IANA timezone name, such as Europe/Paris, as the timezone of the user of
-// userID in st, and returns their preferences. A change of the effective timezone, such as from none,
-// which is UTC, to Europe/Paris, recomputes the aggregates of the user with recomputer, in the
-// transaction that stores it (FR-10 of Storage and aggregates). It returns ErrTimezoneInvalid when
-// name is not one, and store.ErrNotFound when no user has userID.
-func SetTimezone(ctx context.Context, st store.Store, recomputer Recomputer, userID int64, name string) (store.Preferences, error) {
-	loc, err := loadTimezone(name)
-	if err != nil {
+// Update validates patch, merges it into the preferences of the user of userID in st, and returns
+// their preferences. A change of the effective timezone, such as from none, which is UTC, to
+// Europe/Paris, recomputes the aggregates of the user with recomputer, in the transaction that
+// stores the preferences (FR-10 of Storage and aggregates), so that the other preferences of the
+// patch are stored with the timezone or not at all. It returns the error of the first invalid
+// preference of patch, and store.ErrNotFound when no user has userID.
+func Update(ctx context.Context, st store.Store, recomputer Recomputer, userID int64, patch Patch) (store.Preferences, error) {
+	if err := patch.Validate(); err != nil {
 		return store.Preferences{}, err
 	}
 
 	var prefs store.Preferences
 
-	err = st.WithTx(ctx, func(ctx context.Context, tx store.Repositories) error {
+	err := st.WithTx(ctx, func(ctx context.Context, tx store.Repositories) error {
 		current, err := tx.Preferences().Get(ctx, userID)
 		if err != nil {
 			return err
 		}
 
-		prefs, err = tx.Preferences().SetTimezone(ctx, userID, name)
+		if !patch.changes() {
+			prefs = current
+
+			return nil
+		}
+
+		prefs, err = tx.Preferences().Set(ctx, userID, patch.apply(current))
 		if err != nil {
 			return err
 		}
 
-		if was, err := LocationOf(current); err == nil && was.String() == loc.String() {
+		if sameLocation(current, prefs) {
 			return nil
 		}
 
@@ -58,6 +65,19 @@ func SetTimezone(ctx context.Context, st store.Store, recomputer Recomputer, use
 	}
 
 	return prefs, nil
+}
+
+// sameLocation reports whether a and b have the same effective timezone. A timezone that no longer
+// loads differs from every other.
+func sameLocation(a, b store.Preferences) bool {
+	was, err := LocationOf(a)
+	if err != nil {
+		return false
+	}
+
+	is, err := LocationOf(b)
+
+	return err == nil && was.String() == is.String()
 }
 
 // Location returns the effective timezone of the user of userID, read in preferences: the one they

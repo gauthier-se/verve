@@ -108,6 +108,43 @@ func (p Patch) Validate() error {
 	return nil
 }
 
+// changes reports whether p sets a preference.
+func (p Patch) changes() bool {
+	return p.Timezone.Set || p.Language.Set || p.UnitSystem.Set || p.Units.Set || p.Theme.Set ||
+		p.WeekStart.Set || p.SleepWindowStart.Set || p.StaleThresholdHours.Set || p.Goals.Set ||
+		p.HeartRate.Set || p.TodayLayout.Set
+}
+
+// apply returns prefs with the preferences that p sets replaced.
+func (p Patch) apply(prefs store.Preferences) store.Preferences {
+	if p.Timezone.Set {
+		prefs.Timezone = ""
+		if p.Timezone.Value != nil {
+			prefs.Timezone = *p.Timezone.Value
+		}
+	}
+
+	apply(&prefs.Language, p.Language)
+	apply(&prefs.UnitSystem, p.UnitSystem)
+	apply(&prefs.Units, p.Units)
+	apply(&prefs.Theme, p.Theme)
+	apply(&prefs.WeekStart, p.WeekStart)
+	apply(&prefs.SleepWindowStart, p.SleepWindowStart)
+	apply(&prefs.StaleThresholdHours, p.StaleThresholdHours)
+	apply(&prefs.Goals, p.Goals)
+	apply(&prefs.HeartRate, p.HeartRate)
+	apply(&prefs.TodayLayout, p.TodayLayout)
+
+	return prefs
+}
+
+// apply replaces *preference with the value of field when field is set.
+func apply[T any](preference *T, field Field[T]) {
+	if field.Set {
+		*preference = field.Value
+	}
+}
+
 // validTimezone reports whether name is an IANA timezone name.
 func validTimezone(name string) bool {
 	_, err := loadTimezone(name)
