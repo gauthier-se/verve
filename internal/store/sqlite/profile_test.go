@@ -42,3 +42,23 @@ func TestProfile_DeletedWithTheirUser(t *testing.T) {
 		require.Equal(t, want, count, "user %d", id)
 	}
 }
+
+// Given a user without a profile, when Prefill stores no value, then they have no row of
+// user_profile: a user has none until a value is stored.
+func TestProfile_PrefillWithoutValue_StoresNoRow(t *testing.T) {
+	t.Parallel()
+
+	s, db := newTestStore(t, clock.NewFake(time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)))
+	ctx := t.Context()
+
+	user, err := s.Users().Create(ctx, store.NewUser{Username: "alice", Role: store.RoleMember})
+	require.NoError(t, err)
+
+	require.NoError(t, s.Profiles().Prefill(ctx, user.ID, store.ProfilePrefill{}))
+
+	var count int
+
+	err = db.Read().QueryRowContext(ctx, "SELECT count(*) FROM user_profile WHERE user_id = ?", user.ID).Scan(&count)
+	require.NoError(t, err)
+	require.Zero(t, count)
+}

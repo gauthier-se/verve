@@ -111,7 +111,7 @@ func RunProfiles(t *testing.T, newStore NewStoreFunc) {
 		requireProfile(ctx, t, s.Profiles(), user.ID, store.Profile{})
 	})
 
-	// Given a user id that no account has, then Get and Set return store.ErrNotFound.
+	// Given a user id that no account has, then Get, Set and Prefill return store.ErrNotFound.
 	t.Run("MissingUserReturnsErrNotFound", func(t *testing.T) {
 		t.Parallel()
 
@@ -123,7 +123,12 @@ func RunProfiles(t *testing.T, newStore NewStoreFunc) {
 
 		_, err = s.Profiles().Set(ctx, 42, everyProfileValue())
 		require.ErrorIs(t, err, store.ErrNotFound)
+
+		err = s.Profiles().Prefill(ctx, 42, appleHealthValues(1990, "female"))
+		require.ErrorIs(t, err, store.ErrNotFound)
 	})
+
+	runPrefill(t, newStore)
 
 	// Given a profile set through the repositories of WithTx, when the transaction rolls back, then
 	// the user has no value.
@@ -145,5 +150,128 @@ func RunProfiles(t *testing.T, newStore NewStoreFunc) {
 		require.ErrorIs(t, err, errRollback)
 
 		requireProfile(ctx, t, s.Profiles(), user.ID, store.Profile{})
+	})
+}
+
+// appleHealthValues returns values of Apple Health: a date of birth on 15 June of year and sex.
+func appleHealthValues(year int, sex string) store.ProfilePrefill {
+	return store.ProfilePrefill{DateOfBirth: new(time.Date(year, 6, 15, 0, 0, 0, 0, time.UTC)), Sex: &sex}
+}
+
+// fromAppleHealth returns the profile of values with the origin apple_health, without height.
+func fromAppleHealth(values store.ProfilePrefill) store.Profile {
+	return store.Profile{
+		DateOfBirth: &store.ProfileField[time.Time]{Value: *values.DateOfBirth, Origin: store.ProfileAppleHealth},
+		Sex:         &store.ProfileField[string]{Value: *values.Sex, Origin: store.ProfileAppleHealth},
+	}
+}
+
+// runPrefill runs the contract of Prefill, which stores the values of Apple Health (FR-9 of User
+// preferences and profile).
+func runPrefill(t *testing.T, newStore NewStoreFunc) {
+	t.Helper()
+
+	// Given a user without a profile, when Prefill stores a date of birth and a sex, then their profile
+	// has them with the origin apple_health, and the other users keep none.
+	t.Run("PrefillStoresTheValuesWithTheOriginAppleHealth", func(t *testing.T) {
+		t.Parallel()
+
+		s := newStore(t, clock.NewFake(profileTime))
+		ctx := t.Context()
+		alice := mustCreateUser(ctx, t, s.Users(), newUser("alice", ""))
+		bob := mustCreateUser(ctx, t, s.Users(), newUser("bob", ""))
+
+		require.NoError(t, s.Profiles().Prefill(ctx, alice.ID, appleHealthValues(1990, "female")))
+
+		requireProfile(ctx, t, s.Profiles(), alice.ID, fromAppleHealth(appleHealthValues(1990, "female")))
+		requireProfile(ctx, t, s.Profiles(), bob.ID, store.Profile{})
+	})
+
+	// Given values of the user, when Prefill stores other values, then the values of the user stay
+	// with their origin, and a field of Apple Health beside them is updated (criterion 3).
+	t.Run("PrefillNeverOverwritesAValueOfTheUser", func(t *testing.T) {
+		t.Parallel()
+
+		s := newStore(t, clock.NewFake(profileTime))
+		ctx := t.Context()
+		user := mustCreateUser(ctx, t, s.Users(), newUser("alice", ""))
+
+		mine := store.Profile{
+			DateOfBirth: &store.ProfileField[time.Time]{
+				Value: time.Date(1989, 4, 12, 0, 0, 0, 0, time.UTC), Origin: store.ProfileUser,
+			},
+			Sex:    &store.ProfileField[string]{Value: "not_specified", Origin: store.ProfileUser},
+			Height: new(1.72),
+		}
+
+		_, err := s.Profiles().Set(ctx, user.ID, mine)
+		require.NoError(t, err)
+
+		require.NoError(t, s.Profiles().Prefill(ctx, user.ID, appleHealthValues(1990, "female")))
+		requireProfile(ctx, t, s.Profiles(), user.ID, mine)
+
+		withAppleHealthSex := mine
+		withAppleHealthSex.Sex = &store.ProfileField[string]{Value: "male", Origin: store.ProfileAppleHealth}
+
+		_, err = s.Profiles().Set(ctx, user.ID, withAppleHealthSex)
+		require.NoError(t, err)
+
+		require.NoError(t, s.Profiles().Prefill(ctx, user.ID, appleHealthValues(1990, "female")))
+
+		want := mine
+		want.Sex = &store.ProfileField[string]{Value: "female", Origin: store.ProfileAppleHealth}
+		requireProfile(ctx, t, s.Profiles(), user.ID, want)
+	})
+
+	// Given values of Apple Health and a height of the user, when Prefill stores other values, then
+	// they replace those of Apple Health, and the height stays. Given Prefill without a sex, then the
+	// sex stays as it is (criterion 4).
+	t.Run("PrefillUpdatesTheValuesOfAppleHealth", func(t *testing.T) {
+		t.Parallel()
+
+		s := newStore(t, clock.NewFake(profileTime))
+		ctx := t.Context()
+		user := mustCreateUser(ctx, t, s.Users(), newUser("alice", ""))
+
+		first := fromAppleHealth(appleHealthValues(1990, "female"))
+		first.Height = new(1.72)
+
+		_, err := s.Profiles().Set(ctx, user.ID, first)
+		require.NoError(t, err)
+
+		require.NoError(t, s.Profiles().Prefill(ctx, user.ID, appleHealthValues(1991, "male")))
+
+		want := fromAppleHealth(appleHealthValues(1991, "male"))
+		want.Height = new(1.72)
+		requireProfile(ctx, t, s.Profiles(), user.ID, want)
+
+		dateOnly := appleHealthValues(1992, "")
+		dateOnly.Sex = nil
+
+		require.NoError(t, s.Profiles().Prefill(ctx, user.ID, dateOnly))
+
+		want.DateOfBirth = &store.ProfileField[time.Time]{Value: *dateOnly.DateOfBirth, Origin: store.ProfileAppleHealth}
+		requireProfile(ctx, t, s.Profiles(), user.ID, want)
+	})
+
+	// Given a user without a profile, when Prefill stores a sex only, then their profile has the sex
+	// and no date of birth. Given Prefill without any value, then nothing changes.
+	t.Run("PrefillLeavesTheFieldsWithoutValueAsTheyAre", func(t *testing.T) {
+		t.Parallel()
+
+		s := newStore(t, clock.NewFake(profileTime))
+		ctx := t.Context()
+		user := mustCreateUser(ctx, t, s.Users(), newUser("alice", ""))
+
+		require.NoError(t, s.Profiles().Prefill(ctx, user.ID, store.ProfilePrefill{}))
+		requireProfile(ctx, t, s.Profiles(), user.ID, store.Profile{})
+
+		require.NoError(t, s.Profiles().Prefill(ctx, user.ID, store.ProfilePrefill{Sex: new("male")}))
+
+		want := store.Profile{Sex: &store.ProfileField[string]{Value: "male", Origin: store.ProfileAppleHealth}}
+		requireProfile(ctx, t, s.Profiles(), user.ID, want)
+
+		require.NoError(t, s.Profiles().Prefill(ctx, user.ID, store.ProfilePrefill{}))
+		requireProfile(ctx, t, s.Profiles(), user.ID, want)
 	})
 }
