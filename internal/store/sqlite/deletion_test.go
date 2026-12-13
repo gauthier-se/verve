@@ -39,6 +39,12 @@ var userRowSeeders = map[string]func(ctx context.Context, t *testing.T, s store.
 		_, err := s.Preferences().Set(ctx, user.ID, store.Preferences{Timezone: "Europe/Paris"})
 		require.NoError(t, err)
 	},
+	"user_profile": func(ctx context.Context, t *testing.T, s store.Store, user store.User) {
+		t.Helper()
+
+		_, err := s.Profiles().Set(ctx, user.ID, store.Profile{Height: new(1.75)})
+		require.NoError(t, err)
+	},
 	"invitations": func(ctx context.Context, t *testing.T, s store.Store, user store.User) {
 		t.Helper()
 
