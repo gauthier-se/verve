@@ -25,7 +25,7 @@ func TestPreferences_DeletedWithTheirUser(t *testing.T) {
 		user, err := s.Users().Create(ctx, store.NewUser{Username: username, Role: store.RoleMember})
 		require.NoError(t, err)
 
-		_, err = s.Preferences().SetTimezone(ctx, user.ID, "Europe/Paris")
+		_, err = s.Preferences().Set(ctx, user.ID, store.Preferences{Timezone: "Europe/Paris"})
 		require.NoError(t, err)
 
 		ids = append(ids, user.ID)
@@ -129,29 +129,4 @@ func TestPreferences_SetUnsetsThePreferencesLeftOut(t *testing.T) {
 	got, err = s.Preferences().Get(ctx, user.ID)
 	require.NoError(t, err)
 	require.Equal(t, store.Preferences{}, got)
-}
-
-// Given a user id that no account has, then Set returns store.ErrNotFound. Given SetTimezone after
-// Set, then only the timezone changes.
-func TestPreferences_SetOfAMissingUserAndSetTimezoneKeepsTheOthers(t *testing.T) {
-	t.Parallel()
-
-	s, _ := newTestStore(t, clock.NewFake(time.Date(2026, 11, 6, 9, 0, 0, 0, time.UTC)))
-	ctx := t.Context()
-
-	_, err := s.Preferences().Set(ctx, 42, everyPreference())
-	require.ErrorIs(t, err, store.ErrNotFound)
-
-	user, err := s.Users().Create(ctx, store.NewUser{Username: "alice", Role: store.RoleMember})
-	require.NoError(t, err)
-
-	_, err = s.Preferences().Set(ctx, user.ID, everyPreference())
-	require.NoError(t, err)
-
-	want := everyPreference()
-	want.Timezone = "Asia/Tokyo"
-
-	got, err := s.Preferences().SetTimezone(ctx, user.ID, "Asia/Tokyo")
-	require.NoError(t, err)
-	require.Equal(t, want, got)
 }

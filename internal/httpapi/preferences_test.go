@@ -504,7 +504,7 @@ func TestPreferences_LoginAnswersTheTimezone(t *testing.T) {
 	a := newAuthTest(t)
 	alice := a.mustCreateAlice(t)
 
-	_, err := a.store.Preferences().SetTimezone(t.Context(), alice.ID, "Europe/Paris")
+	_, err := a.store.Preferences().Set(t.Context(), alice.ID, store.Preferences{Timezone: "Europe/Paris"})
 	require.NoError(t, err)
 
 	rec := loginAt(t, a.handler(t, ""), phoneAddr, "alice", alicePassword)

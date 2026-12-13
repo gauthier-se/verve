@@ -40,7 +40,7 @@ func (m metricsTest) mustWriteDailySums(t *testing.T, user store.User, source st
 func (m metricsTest) mustSetTimezone(t *testing.T, user store.User, name string) {
 	t.Helper()
 
-	_, err := m.store.Preferences().SetTimezone(t.Context(), user.ID, name)
+	_, err := m.store.Preferences().Set(t.Context(), user.ID, store.Preferences{Timezone: name})
 	require.NoError(t, err)
 }
 

@@ -128,7 +128,7 @@ func newJobEnv(t *testing.T) *jobEnv {
 func (e *jobEnv) setTimezone(t *testing.T, name string) {
 	t.Helper()
 
-	_, err := e.store.Preferences().SetTimezone(t.Context(), e.user.ID, name)
+	_, err := e.store.Preferences().Set(t.Context(), e.user.ID, store.Preferences{Timezone: name})
 	require.NoError(t, err)
 }
 

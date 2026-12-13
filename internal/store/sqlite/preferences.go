@@ -36,19 +36,13 @@ func (r preferences) Get(ctx context.Context, userID int64) (store.Preferences, 
 	return prefs, nil
 }
 
-func (r preferences) SetTimezone(ctx context.Context, userID int64, timezone string) (store.Preferences, error) {
-	return r.write(ctx, userID, "set timezone", func(q *sqlcgen.Queries) (sqlcgen.UserPreference, error) {
-		return q.SetTimezone(ctx, sqlcgen.SetTimezoneParams{UserID: userID, Timezone: nullString(&timezone)})
-	})
-}
-
 func (r preferences) Set(ctx context.Context, userID int64, prefs store.Preferences) (store.Preferences, error) {
 	zoneBounds, err := encodeJSON(prefs.HeartRate.ZoneBounds)
 	if err != nil {
 		return store.Preferences{}, fmt.Errorf("set preferences of user %d: %w", userID, err)
 	}
 
-	todayLayout, err := encodeJSON(todayLayoutOf(prefs.TodayLayout))
+	todayLayout, err := encodeJSON(layoutColumnOf(prefs.TodayLayout))
 	if err != nil {
 		return store.Preferences{}, fmt.Errorf("set preferences of user %d: %w", userID, err)
 	}
@@ -58,8 +52,12 @@ func (r preferences) Set(ctx context.Context, userID int64, prefs store.Preferen
 		timezone = &prefs.Timezone
 	}
 
-	return r.write(ctx, userID, "set preferences", func(q *sqlcgen.Queries) (sqlcgen.UserPreference, error) {
-		return q.SetPreferences(ctx, sqlcgen.SetPreferencesParams{
+	var row sqlcgen.UserPreference
+
+	err = r.q.write(ctx, func(q *sqlcgen.Queries) error {
+		var err error
+
+		row, err = q.SetPreferences(ctx, sqlcgen.SetPreferencesParams{
 			UserID:                     userID,
 			Timezone:                   nullString(timezone),
 			Language:                   nullString(prefs.Language),
@@ -83,21 +81,6 @@ func (r preferences) Set(ctx context.Context, userID int64, prefs store.Preferen
 			ZoneBounds:                 zoneBounds,
 			TodayLayout:                todayLayout,
 		})
-	})
-}
-
-// write runs set, which writes the preferences row of the user of userID and returns it, and returns
-// the preferences of the row, or store.ErrNotFound when no user has userID. action names the write in
-// its errors.
-func (r preferences) write(ctx context.Context, userID int64, action string,
-	set func(q *sqlcgen.Queries) (sqlcgen.UserPreference, error),
-) (store.Preferences, error) {
-	var row sqlcgen.UserPreference
-
-	err := r.q.write(ctx, func(q *sqlcgen.Queries) error {
-		var err error
-
-		row, err = set(q)
 
 		// The only foreign key of the preferences is their user.
 		if isForeignKeyError(err) {
@@ -107,15 +90,15 @@ func (r preferences) write(ctx context.Context, userID int64, action string,
 		return err
 	})
 	if err != nil {
-		return store.Preferences{}, fmt.Errorf("%s of user %d: %w", action, userID, err)
+		return store.Preferences{}, fmt.Errorf("set preferences of user %d: %w", userID, err)
 	}
 
-	prefs, err := preferencesOf(row)
+	stored, err := preferencesOf(row)
 	if err != nil {
-		return store.Preferences{}, fmt.Errorf("%s of user %d: %w", action, userID, err)
+		return store.Preferences{}, fmt.Errorf("set preferences of user %d: %w", userID, err)
 	}
 
-	return prefs, nil
+	return stored, nil
 }
 
 // todayCard is a card of the today_layout column.
@@ -124,8 +107,9 @@ type todayCard struct {
 	Hidden bool   `json:"hidden"`
 }
 
-// todayLayoutOf returns layout as the today_layout column holds it, nil for nil.
-func todayLayoutOf(layout []store.TodayCard) []todayCard {
+// layoutColumnOf returns layout as the today_layout column holds it, nil for nil, so that no layout
+// stays apart from a layout without cards.
+func layoutColumnOf(layout []store.TodayCard) []todayCard {
 	if layout == nil {
 		return nil
 	}
@@ -138,6 +122,20 @@ func todayLayoutOf(layout []store.TodayCard) []todayCard {
 	return cards
 }
 
+// layoutOf returns the Today layout of the cards of the today_layout column, nil for nil.
+func layoutOf(cards []todayCard) []store.TodayCard {
+	if cards == nil {
+		return nil
+	}
+
+	layout := make([]store.TodayCard, 0, len(cards))
+	for _, card := range cards {
+		layout = append(layout, store.TodayCard(card))
+	}
+
+	return layout
+}
+
 func preferencesOf(row sqlcgen.UserPreference) (store.Preferences, error) {
 	zoneBounds, err := decodeJSON[[]int](row.ZoneBounds)
 	if err != nil {
@@ -147,14 +145,6 @@ func preferencesOf(row sqlcgen.UserPreference) (store.Preferences, error) {
 	cards, err := decodeJSON[[]todayCard](row.TodayLayout)
 	if err != nil {
 		return store.Preferences{}, fmt.Errorf("decode today layout: %w", err)
-	}
-
-	var layout []store.TodayCard
-	if cards != nil {
-		layout = make([]store.TodayCard, 0, len(cards))
-		for _, card := range cards {
-			layout = append(layout, store.TodayCard(card))
-		}
 	}
 
 	return store.Preferences{
@@ -184,7 +174,7 @@ func preferencesOf(row sqlcgen.UserPreference) (store.Preferences, error) {
 			ZoneMethod:       fromNullString(row.ZoneMethod),
 			ZoneBounds:       zoneBounds,
 		},
-		TodayLayout: layout,
+		TodayLayout: layoutOf(cards),
 	}, nil
 }
 

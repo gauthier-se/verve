@@ -61,7 +61,7 @@ func newPropertyRun(ctx context.Context, rt *rapid.T, e *jobEnv, n int) *propert
 	require.NoError(rt, err)
 
 	if zone := rapid.SampledFrom(propertyZones).Draw(rt, "zone"); zone != "" {
-		_, err := e.store.Preferences().SetTimezone(ctx, user.ID, zone)
+		_, err := e.store.Preferences().Set(ctx, user.ID, store.Preferences{Timezone: zone})
 		require.NoError(rt, err)
 	}
 

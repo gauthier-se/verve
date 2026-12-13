@@ -263,7 +263,7 @@ func TestPipeline_CalendarGrouping_FollowsTheTimeZoneOfTheUser(t *testing.T) {
 			e := newJobEnv(t)
 
 			if timezone != "" {
-				_, err := e.store.Preferences().SetTimezone(t.Context(), e.user.ID, timezone)
+				_, err := e.store.Preferences().Set(t.Context(), e.user.ID, store.Preferences{Timezone: timezone})
 				require.NoError(t, err)
 			}
 
@@ -442,7 +442,7 @@ func TestPipeline_XMLStepsAndSummarizedSteps_CountTheDayOnce(t *testing.T) {
 	ctx := t.Context()
 	e := newJobEnv(t)
 
-	_, err := e.store.Preferences().SetTimezone(ctx, e.user.ID, "Europe/Paris")
+	_, err := e.store.Preferences().Set(ctx, e.user.ID, store.Preferences{Timezone: "Europe/Paris"})
 	require.NoError(t, err)
 
 	watch := store.SourceInfo{Name: "Apple Watch", DeviceModel: "Watch", DeviceName: "Apple Watch"}

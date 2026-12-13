@@ -28,12 +28,6 @@ FROM users
 LEFT JOIN user_preferences ON user_preferences.user_id = users.id
 WHERE users.id = ?;
 
--- name: SetTimezone :one
-INSERT INTO user_preferences (user_id, timezone)
-VALUES (?, ?)
-ON CONFLICT (user_id) DO UPDATE SET timezone = excluded.timezone
-RETURNING *;
-
 -- name: SetPreferences :one
 INSERT INTO user_preferences (
     user_id, timezone, language, unit_system, unit_weight, unit_distance, unit_height, unit_energy,
