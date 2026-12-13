@@ -291,8 +291,28 @@ type User struct {
 }
 
 type UserPreference struct {
-	UserID   int64
-	Timezone sql.NullString
+	UserID                     int64
+	Timezone                   sql.NullString
+	Language                   sql.NullString
+	UnitSystem                 sql.NullString
+	UnitWeight                 sql.NullString
+	UnitDistance               sql.NullString
+	UnitHeight                 sql.NullString
+	UnitEnergy                 sql.NullString
+	UnitTemperature            sql.NullString
+	UnitElevation              sql.NullString
+	Theme                      sql.NullString
+	WeekStart                  sql.NullString
+	SleepWindowStart           sql.NullInt64
+	StaleThresholdHours        sql.NullInt64
+	GoalSteps                  sql.NullInt64
+	GoalSleepMinutes           sql.NullInt64
+	GoalExerciseMinutesPerWeek sql.NullInt64
+	MaxHeartRate               sql.NullInt64
+	RestingHeartRate           sql.NullInt64
+	ZoneMethod                 sql.NullString
+	ZoneBounds                 sql.NullString
+	TodayLayout                sql.NullString
 }
 
 type Workout struct {

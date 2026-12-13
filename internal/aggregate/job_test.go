@@ -128,7 +128,7 @@ func newJobEnv(t *testing.T) *jobEnv {
 func (e *jobEnv) setTimezone(t *testing.T, name string) {
 	t.Helper()
 
-	_, err := e.store.Preferences().SetTimezone(t.Context(), e.user.ID, name)
+	_, err := e.store.Preferences().Set(t.Context(), e.user.ID, store.Preferences{Timezone: name})
 	require.NoError(t, err)
 }
 
@@ -413,11 +413,14 @@ func TestRecompute_CommitsOneLocalMonthPerTransactionAndLeavesNewerRanges(t *tes
 	require.Empty(t, e.dirty(t))
 }
 
+// kolkata is the patch that changes the timezone of a user to Asia/Kolkata.
+var kolkata = preferences.Patch{Timezone: preferences.Set(new("Asia/Kolkata"))}
+
 // Given aggregates computed in UTC, when the user sets the timezone Asia/Kolkata, then the
 // transaction that stores it deletes the aggregates of the user, records a range for each of their
 // types from the first start of their samples to the end of the last one, and queues a job. When the
 // job runs, then the aggregates are those of the local hours and days of Asia/Kolkata.
-func TestSetTimezone_RecomputesTheAggregatesInTheNewTimezone(t *testing.T) {
+func TestUpdate_ANewTimezoneRecomputesTheAggregatesInIt(t *testing.T) {
 	t.Parallel()
 
 	e := newJobEnv(t)
@@ -433,7 +436,7 @@ func TestSetTimezone_RecomputesTheAggregatesInTheNewTimezone(t *testing.T) {
 	require.Len(t, e.hourly(t, stepCount), 2)
 	require.Len(t, e.daily(t, heartRate), 1)
 
-	_, err := preferences.SetTimezone(ctx, e.store, e.recorder, e.user.ID, "Asia/Kolkata")
+	_, err := preferences.Update(ctx, e.store, e.recorder, e.user.ID, kolkata)
 	require.NoError(t, err)
 
 	require.Empty(t, e.hourly(t, stepCount))
@@ -461,7 +464,7 @@ func TestSetTimezone_RecomputesTheAggregatesInTheNewTimezone(t *testing.T) {
 	require.Equal(t, []time.Time{utc(t, "2026-11-10T09:30:00Z")}, starts(e.hourly(t, heartRate)))
 	require.Equal(t, []time.Time{utc(t, "2026-11-09T18:30:00Z")}, starts(e.daily(t, heartRate)))
 
-	_, err = preferences.SetTimezone(ctx, e.store, e.recorder, e.user.ID, "Asia/Kolkata")
+	_, err = preferences.Update(ctx, e.store, e.recorder, e.user.ID, kolkata)
 	require.NoError(t, err)
 	require.Len(t, e.hourly(t, stepCount), 3, "setting the same timezone again recomputes nothing")
 	require.Empty(t, e.activeJobs(t))
@@ -567,7 +570,7 @@ func TestRecompute_StopsWhenTheTimezoneChangesMeanwhile(t *testing.T) {
 	once := sync.Once{}
 	e.hook.set(func(ctx context.Context) {
 		once.Do(func() {
-			_, err := preferences.SetTimezone(ctx, e.store, e.recorder, e.user.ID, "Asia/Kolkata")
+			_, err := preferences.Update(ctx, e.store, e.recorder, e.user.ID, kolkata)
 			require.NoError(t, err)
 		})
 	})

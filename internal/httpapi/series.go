@@ -24,7 +24,7 @@ type seriesInput struct {
 	Type      string              `path:"type" example:"step_count" doc:"The key of the metric type."`
 	From      time.Time           `query:"from" required:"true" timeFormat:"2006-01-02" format:"date" example:"2026-11-01" doc:"The first local day of the period, in the timezone of the current user, UTC without one."`
 	To        time.Time           `query:"to" required:"true" timeFormat:"2006-01-02" format:"date" example:"2026-11-30" doc:"The last local day of the period, included. It must not be before from."`
-	Bucket    aggregate.Bucket    `query:"bucket" required:"true" enum:"auto,hour,day,week,month,year" example:"day" doc:"The bucket of the points. Weeks start on Monday. auto picks the smallest bucket that yields at most 400 points. A bucket that yields more than 5,000 points over the period answers 422 too_many_points."`
+	Bucket    aggregate.Bucket    `query:"bucket" required:"true" enum:"auto,hour,day,week,month,year" example:"day" doc:"The bucket of the points. Weeks start on the week start of the current user, Monday without one. auto picks the smallest bucket that yields at most 400 points. A bucket that yields more than 5,000 points over the period answers 422 too_many_points."`
 	Statistic aggregate.Statistic `query:"statistic" required:"true" enum:"sum,mean,min,max,last,count" example:"sum" doc:"The value of each point. A cumulative type accepts sum, and mean, min and max over the daily sums of the bucket for week, month and year. A discrete type accepts mean, min, max and last, and a category type sum, in seconds, and count. Any other answers 422 statistic_unsupported."`
 }
 
@@ -45,7 +45,8 @@ type seriesOutput struct {
 }
 
 // registerSeries registers GET /api/v1/metrics/{type}/series, which reads the series of a metric
-// type of the user of the request from the aggregates of deps.Store, in their timezone.
+// type of the user of the request from the aggregates of deps.Store, in their timezone and with
+// their week start.
 func registerSeries(api huma.API, deps APIDeps) {
 	huma.Register(api, huma.Operation{
 		OperationID: "get-metric-series",
@@ -72,13 +73,18 @@ func registerSeries(api huma.API, deps APIDeps) {
 			return nil, err
 		}
 
-		loc, err := preferences.Location(ctx, deps.Store.Preferences(), principal.UserID)
+		prefs, err := deps.Store.Preferences().Get(ctx, principal.UserID)
+		if err != nil {
+			return nil, fmt.Errorf("read preferences: %w", err)
+		}
+
+		loc, err := preferences.LocationOf(prefs)
 		if err != nil {
 			return nil, fmt.Errorf("read timezone: %w", err)
 		}
 
 		series, err := aggregate.ReadSeries(ctx, deps.Store, principal.UserID, metricType, loc, aggregate.SeriesQuery{
-			From: in.From, To: in.To, Bucket: in.Bucket, Statistic: in.Statistic,
+			From: in.From, To: in.To, Bucket: in.Bucket, Statistic: in.Statistic, WeekStart: preferences.WeekStartOf(prefs),
 		})
 		for _, rejected := range seriesRejections {
 			if errors.Is(err, rejected) {

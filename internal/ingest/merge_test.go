@@ -41,7 +41,7 @@ func newMergeEnv(t *testing.T, batchSize int) *mergeEnv {
 
 	env := newPipelineEnv(t)
 
-	_, err := env.store.Preferences().SetTimezone(t.Context(), env.user.ID, "Europe/Paris")
+	_, err := env.store.Preferences().Set(t.Context(), env.user.ID, store.Preferences{Timezone: "Europe/Paris"})
 	require.NoError(t, err)
 
 	recorder := aggregate.NewRecorder(nil)

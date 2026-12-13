@@ -11,35 +11,198 @@ import (
 )
 
 const getPreferences = `-- name: GetPreferences :one
-SELECT user_preferences.timezone
+SELECT
+    users.id AS user_id,
+    user_preferences.timezone,
+    user_preferences.language,
+    user_preferences.unit_system,
+    user_preferences.unit_weight,
+    user_preferences.unit_distance,
+    user_preferences.unit_height,
+    user_preferences.unit_energy,
+    user_preferences.unit_temperature,
+    user_preferences.unit_elevation,
+    user_preferences.theme,
+    user_preferences.week_start,
+    user_preferences.sleep_window_start,
+    user_preferences.stale_threshold_hours,
+    user_preferences.goal_steps,
+    user_preferences.goal_sleep_minutes,
+    user_preferences.goal_exercise_minutes_per_week,
+    user_preferences.max_heart_rate,
+    user_preferences.resting_heart_rate,
+    user_preferences.zone_method,
+    user_preferences.zone_bounds,
+    user_preferences.today_layout
 FROM users
 LEFT JOIN user_preferences ON user_preferences.user_id = users.id
 WHERE users.id = ?
 `
 
-// Reads from users, so that a user without preferences is told from a missing user.
-func (q *Queries) GetPreferences(ctx context.Context, id int64) (sql.NullString, error) {
-	row := q.db.QueryRowContext(ctx, getPreferences, id)
-	var timezone sql.NullString
-	err := row.Scan(&timezone)
-	return timezone, err
+type GetPreferencesRow struct {
+	UserID                     int64
+	Timezone                   sql.NullString
+	Language                   sql.NullString
+	UnitSystem                 sql.NullString
+	UnitWeight                 sql.NullString
+	UnitDistance               sql.NullString
+	UnitHeight                 sql.NullString
+	UnitEnergy                 sql.NullString
+	UnitTemperature            sql.NullString
+	UnitElevation              sql.NullString
+	Theme                      sql.NullString
+	WeekStart                  sql.NullString
+	SleepWindowStart           sql.NullInt64
+	StaleThresholdHours        sql.NullInt64
+	GoalSteps                  sql.NullInt64
+	GoalSleepMinutes           sql.NullInt64
+	GoalExerciseMinutesPerWeek sql.NullInt64
+	MaxHeartRate               sql.NullInt64
+	RestingHeartRate           sql.NullInt64
+	ZoneMethod                 sql.NullString
+	ZoneBounds                 sql.NullString
+	TodayLayout                sql.NullString
 }
 
-const setTimezone = `-- name: SetTimezone :one
-INSERT INTO user_preferences (user_id, timezone)
-VALUES (?, ?)
-ON CONFLICT (user_id) DO UPDATE SET timezone = excluded.timezone
-RETURNING user_id, timezone
+// Reads from users, so that a user without preferences is told from a missing user. The columns are
+// those of user_preferences, so that the row converts to sqlcgen.UserPreference.
+func (q *Queries) GetPreferences(ctx context.Context, id int64) (GetPreferencesRow, error) {
+	row := q.db.QueryRowContext(ctx, getPreferences, id)
+	var i GetPreferencesRow
+	err := row.Scan(
+		&i.UserID,
+		&i.Timezone,
+		&i.Language,
+		&i.UnitSystem,
+		&i.UnitWeight,
+		&i.UnitDistance,
+		&i.UnitHeight,
+		&i.UnitEnergy,
+		&i.UnitTemperature,
+		&i.UnitElevation,
+		&i.Theme,
+		&i.WeekStart,
+		&i.SleepWindowStart,
+		&i.StaleThresholdHours,
+		&i.GoalSteps,
+		&i.GoalSleepMinutes,
+		&i.GoalExerciseMinutesPerWeek,
+		&i.MaxHeartRate,
+		&i.RestingHeartRate,
+		&i.ZoneMethod,
+		&i.ZoneBounds,
+		&i.TodayLayout,
+	)
+	return i, err
+}
+
+const setPreferences = `-- name: SetPreferences :one
+INSERT INTO user_preferences (
+    user_id, timezone, language, unit_system, unit_weight, unit_distance, unit_height, unit_energy,
+    unit_temperature, unit_elevation, theme, week_start, sleep_window_start, stale_threshold_hours,
+    goal_steps, goal_sleep_minutes, goal_exercise_minutes_per_week, max_heart_rate,
+    resting_heart_rate, zone_method, zone_bounds, today_layout
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (user_id) DO UPDATE SET
+    timezone = excluded.timezone,
+    language = excluded.language,
+    unit_system = excluded.unit_system,
+    unit_weight = excluded.unit_weight,
+    unit_distance = excluded.unit_distance,
+    unit_height = excluded.unit_height,
+    unit_energy = excluded.unit_energy,
+    unit_temperature = excluded.unit_temperature,
+    unit_elevation = excluded.unit_elevation,
+    theme = excluded.theme,
+    week_start = excluded.week_start,
+    sleep_window_start = excluded.sleep_window_start,
+    stale_threshold_hours = excluded.stale_threshold_hours,
+    goal_steps = excluded.goal_steps,
+    goal_sleep_minutes = excluded.goal_sleep_minutes,
+    goal_exercise_minutes_per_week = excluded.goal_exercise_minutes_per_week,
+    max_heart_rate = excluded.max_heart_rate,
+    resting_heart_rate = excluded.resting_heart_rate,
+    zone_method = excluded.zone_method,
+    zone_bounds = excluded.zone_bounds,
+    today_layout = excluded.today_layout
+RETURNING user_id, timezone, language, unit_system, unit_weight, unit_distance, unit_height, unit_energy, unit_temperature, unit_elevation, theme, week_start, sleep_window_start, stale_threshold_hours, goal_steps, goal_sleep_minutes, goal_exercise_minutes_per_week, max_heart_rate, resting_heart_rate, zone_method, zone_bounds, today_layout
 `
 
-type SetTimezoneParams struct {
-	UserID   int64
-	Timezone sql.NullString
+type SetPreferencesParams struct {
+	UserID                     int64
+	Timezone                   sql.NullString
+	Language                   sql.NullString
+	UnitSystem                 sql.NullString
+	UnitWeight                 sql.NullString
+	UnitDistance               sql.NullString
+	UnitHeight                 sql.NullString
+	UnitEnergy                 sql.NullString
+	UnitTemperature            sql.NullString
+	UnitElevation              sql.NullString
+	Theme                      sql.NullString
+	WeekStart                  sql.NullString
+	SleepWindowStart           sql.NullInt64
+	StaleThresholdHours        sql.NullInt64
+	GoalSteps                  sql.NullInt64
+	GoalSleepMinutes           sql.NullInt64
+	GoalExerciseMinutesPerWeek sql.NullInt64
+	MaxHeartRate               sql.NullInt64
+	RestingHeartRate           sql.NullInt64
+	ZoneMethod                 sql.NullString
+	ZoneBounds                 sql.NullString
+	TodayLayout                sql.NullString
 }
 
-func (q *Queries) SetTimezone(ctx context.Context, arg SetTimezoneParams) (UserPreference, error) {
-	row := q.db.QueryRowContext(ctx, setTimezone, arg.UserID, arg.Timezone)
+func (q *Queries) SetPreferences(ctx context.Context, arg SetPreferencesParams) (UserPreference, error) {
+	row := q.db.QueryRowContext(ctx, setPreferences,
+		arg.UserID,
+		arg.Timezone,
+		arg.Language,
+		arg.UnitSystem,
+		arg.UnitWeight,
+		arg.UnitDistance,
+		arg.UnitHeight,
+		arg.UnitEnergy,
+		arg.UnitTemperature,
+		arg.UnitElevation,
+		arg.Theme,
+		arg.WeekStart,
+		arg.SleepWindowStart,
+		arg.StaleThresholdHours,
+		arg.GoalSteps,
+		arg.GoalSleepMinutes,
+		arg.GoalExerciseMinutesPerWeek,
+		arg.MaxHeartRate,
+		arg.RestingHeartRate,
+		arg.ZoneMethod,
+		arg.ZoneBounds,
+		arg.TodayLayout,
+	)
 	var i UserPreference
-	err := row.Scan(&i.UserID, &i.Timezone)
+	err := row.Scan(
+		&i.UserID,
+		&i.Timezone,
+		&i.Language,
+		&i.UnitSystem,
+		&i.UnitWeight,
+		&i.UnitDistance,
+		&i.UnitHeight,
+		&i.UnitEnergy,
+		&i.UnitTemperature,
+		&i.UnitElevation,
+		&i.Theme,
+		&i.WeekStart,
+		&i.SleepWindowStart,
+		&i.StaleThresholdHours,
+		&i.GoalSteps,
+		&i.GoalSleepMinutes,
+		&i.GoalExerciseMinutesPerWeek,
+		&i.MaxHeartRate,
+		&i.RestingHeartRate,
+		&i.ZoneMethod,
+		&i.ZoneBounds,
+		&i.TodayLayout,
+	)
 	return i, err
 }

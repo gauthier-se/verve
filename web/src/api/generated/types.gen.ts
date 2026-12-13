@@ -528,6 +528,36 @@ export type ErrorDetail = {
     value?: unknown;
 };
 
+export type Goals = {
+    /**
+     * The weekly exercise goal in minutes, or null for 150.
+     */
+    exerciseMinutesPerWeek: number | null;
+    /**
+     * The sleep goal of a night in minutes, or null for 480.
+     */
+    sleepMinutes: number | null;
+    /**
+     * The daily steps goal, or null for 10,000.
+     */
+    steps: number | null;
+};
+
+export type GoalsInput = {
+    /**
+     * The weekly exercise goal in minutes, from 1 to 3,000.
+     */
+    exerciseMinutesPerWeek?: number | null;
+    /**
+     * The sleep goal of a night in minutes, from 60 to 960.
+     */
+    sleepMinutes?: number | null;
+    /**
+     * The daily steps goal, from 1 to 100,000.
+     */
+    steps?: number | null;
+};
+
 export type HaeAutomation = {
     /**
      * The automation-id header of the requests of the automation.
@@ -549,6 +579,44 @@ export type HaeAutomation = {
      * The automation-name header of its last request, empty when it had none.
      */
     name: string;
+};
+
+export type HeartRate = {
+    /**
+     * The maximum heart rate in bpm, or null for the Tanaka estimate from the date of birth.
+     */
+    maxHeartRate: number | null;
+    /**
+     * The resting heart rate in bpm, or null for the median of the daily means of the last 30 days.
+     */
+    restingHeartRate: number | null;
+    /**
+     * The 5 lower bounds of the zones, in percent, or in bpm for custom, or null for 50, 60, 70, 80 and 90 percent.
+     */
+    zoneBounds: Array<number> | null;
+    /**
+     * How the zones are computed, or null for percent_max.
+     */
+    zoneMethod: 'percent_max' | 'karvonen' | 'custom' | null;
+};
+
+export type HeartRateInput = {
+    /**
+     * The maximum heart rate in bpm, from 100 to 240.
+     */
+    maxHeartRate?: number | null;
+    /**
+     * The resting heart rate in bpm, from 30 to 120.
+     */
+    restingHeartRate?: number | null;
+    /**
+     * The 5 lower bounds of the zones, strictly increasing whole numbers: from 1 to 100 percent, or from 30 to 240 bpm for custom.
+     */
+    zoneBounds?: Array<number> | null;
+    /**
+     * percent_max, karvonen or custom, which needs zoneBounds.
+     */
+    zoneMethod?: string | null;
 };
 
 export type Import = {
@@ -1074,9 +1142,49 @@ export type PageJob = {
 
 export type Preferences = {
     /**
+     * The goals of the user, each null for its default.
+     */
+    goals: Goals;
+    /**
+     * The heart rate settings of the user, each null for its default.
+     */
+    heartRate: HeartRate;
+    /**
+     * The language of the user, or null for the language of the browser when Verve supports it, else the default language of the instance, else English.
+     */
+    language: 'en' | 'fr' | null;
+    /**
+     * The hour, from 0 to 23, that starts the 24 hour window that assigns sleep to nights, or null for 18.
+     */
+    sleepWindowStart: number | null;
+    /**
+     * The hours without data, from 1 to 168, after which an origin counts as stale, or null for 24.
+     */
+    staleThresholdHours: number | null;
+    /**
+     * The theme of the user, or null for system.
+     */
+    theme: 'light' | 'dark' | 'system' | null;
+    /**
      * The IANA name of the timezone of the user, or null until they confirm one: their days are in UTC until then.
      */
     timezone: string | null;
+    /**
+     * The cards of the Today page in their order, or null for the default order without a hidden card. A card that the list leaves out shows after the listed ones.
+     */
+    todayLayout: Array<TodayCard> | null;
+    /**
+     * The unit system of the user, or null for the one of the region of the browser: imperial for the United States, Liberia and Myanmar, metric otherwise.
+     */
+    unitSystem: 'metric' | 'imperial' | null;
+    /**
+     * The overrides of the unit system, each null for the unit of the system.
+     */
+    units: Units;
+    /**
+     * The first day of the weeks of the user, or null for monday.
+     */
+    weekStart: 'monday' | 'sunday' | null;
 };
 
 export type Problem = {
@@ -1328,6 +1436,17 @@ export type SourcesOutputBody = {
     items: Array<Source>;
 };
 
+export type TodayCard = {
+    /**
+     * The id of the card: steps, active_energy, exercise_minutes, resting_heart_rate, heart_rate_variability, sleep, weight, nutrition, last_workout or plan.
+     */
+    card: string;
+    /**
+     * True when the card is hidden.
+     */
+    hidden: boolean;
+};
+
 export type TokensOutputBody = {
     /**
      * The tokens, revoked ones included, newest first.
@@ -1335,11 +1454,105 @@ export type TokensOutputBody = {
     items: Array<ApiToken>;
 };
 
+export type Units = {
+    /**
+     * The unit of distances.
+     */
+    distance: 'km' | 'mi' | null;
+    /**
+     * The unit of elevations.
+     */
+    elevation: 'm' | 'ft' | null;
+    /**
+     * The unit of energy.
+     */
+    energy: 'kcal' | 'kJ' | null;
+    /**
+     * The unit of heights: ftin is feet and inches.
+     */
+    height: 'cm' | 'ftin' | null;
+    /**
+     * The unit of temperatures.
+     */
+    temperature: 'degC' | 'degF' | null;
+    /**
+     * The unit of weights.
+     */
+    weight: 'kg' | 'lb' | 'st' | null;
+};
+
+export type UnitsInput = {
+    /**
+     * km or mi.
+     */
+    distance?: string | null;
+    /**
+     * m or ft.
+     */
+    elevation?: string | null;
+    /**
+     * kcal or kJ.
+     */
+    energy?: string | null;
+    /**
+     * cm or ftin, for feet and inches.
+     */
+    height?: string | null;
+    /**
+     * degC or degF.
+     */
+    temperature?: string | null;
+    /**
+     * kg, lb or st.
+     */
+    weight?: string | null;
+};
+
 export type UpdatePreferencesInputBody = {
     /**
-     * The IANA name of the timezone of the user. Left out, it is unchanged.
+     * The goals, which replace the stored ones as a whole. A goal out of its range answers 422 goals_invalid.
      */
-    timezone?: string;
+    goals?: GoalsInput | null;
+    /**
+     * The heart rate settings, which replace the stored ones as a whole. A value out of its list or range answers 422 heart_rate_invalid.
+     */
+    heartRate?: HeartRateInput | null;
+    /**
+     * en or fr. Any other answers 422 language_unsupported.
+     */
+    language?: string | null;
+    /**
+     * A whole hour from 0 to 23. Any other answers 422 sleep_window_start_invalid.
+     */
+    sleepWindowStart?: number | null;
+    /**
+     * A whole number of hours from 1 to 168. Any other answers 422 stale_threshold_hours_invalid.
+     */
+    staleThresholdHours?: number | null;
+    /**
+     * light, dark or system. Any other answers 422 theme_invalid.
+     */
+    theme?: string | null;
+    /**
+     * The IANA name of the timezone of the user, such as Europe/Paris, or null for none, which is UTC. Any other answers 422 timezone_invalid.
+     */
+    timezone?: string | null;
+    /**
+     * The cards of the Today page in their order. An unknown or repeated card answers 422 today_layout_invalid.
+     */
+    todayLayout?: Array<TodayCard> | null;
+    /**
+     * metric or imperial. Any other answers 422 unit_system_invalid.
+     */
+    unitSystem?: string | null;
+    /**
+     * The overrides of the unit system, which replace the stored ones as a whole. A unit out of its dimension answers 422 units_invalid.
+     */
+    units?: UnitsInput | null;
+    /**
+     * monday or sunday. Any other answers 422 week_start_invalid.
+     */
+    weekStart?: string | null;
 };
 
 export type UpdateSourceInputBody = {
@@ -3169,7 +3382,7 @@ export type GetMetricSeriesData = {
          */
         to: string;
         /**
-         * The bucket of the points. Weeks start on Monday. auto picks the smallest bucket that yields at most 400 points. A bucket that yields more than 5,000 points over the period answers 422 too_many_points.
+         * The bucket of the points. Weeks start on the week start of the current user, Monday without one. auto picks the smallest bucket that yields at most 400 points. A bucket that yields more than 5,000 points over the period answers 422 too_many_points.
          */
         bucket: 'auto' | 'hour' | 'day' | 'week' | 'month' | 'year';
         /**

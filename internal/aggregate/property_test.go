@@ -61,7 +61,7 @@ func newPropertyRun(ctx context.Context, rt *rapid.T, e *jobEnv, n int) *propert
 	require.NoError(rt, err)
 
 	if zone := rapid.SampledFrom(propertyZones).Draw(rt, "zone"); zone != "" {
-		_, err := e.store.Preferences().SetTimezone(ctx, user.ID, zone)
+		_, err := e.store.Preferences().Set(ctx, user.ID, store.Preferences{Timezone: zone})
 		require.NoError(rt, err)
 	}
 
@@ -170,7 +170,7 @@ func (p *propertyRun) deleteSample(rt *rapid.T) {
 func (p *propertyRun) changeTimezone(rt *rapid.T) {
 	zone := rapid.SampledFrom(propertyZones[1:]).Draw(rt, "new zone")
 
-	_, err := preferences.SetTimezone(p.ctx, p.e.store, p.e.recorder, p.user.ID, zone)
+	_, err := preferences.Update(p.ctx, p.e.store, p.e.recorder, p.user.ID, preferences.Patch{Timezone: preferences.Set(&zone)})
 	require.NoError(rt, err)
 }
 

@@ -36,7 +36,7 @@ var userRowSeeders = map[string]func(ctx context.Context, t *testing.T, s store.
 	"user_preferences": func(ctx context.Context, t *testing.T, s store.Store, user store.User) {
 		t.Helper()
 
-		_, err := s.Preferences().SetTimezone(ctx, user.ID, "Europe/Paris")
+		_, err := s.Preferences().Set(ctx, user.ID, store.Preferences{Timezone: "Europe/Paris"})
 		require.NoError(t, err)
 	},
 	"invitations": func(ctx context.Context, t *testing.T, s store.Store, user store.User) {
