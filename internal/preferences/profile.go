@@ -59,16 +59,21 @@ type ProfilePatch struct {
 // sex, height, or nil when they all are in theirs (FR-7). A date of birth is from 1900-01-01 to 13
 // years before today, the date of the time of clk in loc, the timezone of the user.
 func (p ProfilePatch) Validate(clk clock.Clock, loc *time.Location) error {
-	if p.DateOfBirth.Value != nil && !validDateOfBirth(*p.DateOfBirth.Value, clk.Now().In(loc)) {
-		return ErrDateOfBirthInvalid
+	height := p.Height.Value
+
+	checks := []struct {
+		valid bool
+		err   error
+	}{
+		{p.DateOfBirth.Value == nil || validDateOfBirth(*p.DateOfBirth.Value, clk.Now().In(loc)), ErrDateOfBirthInvalid},
+		{oneOf(p.Sex.Value, sexes), ErrSexInvalid},
+		{height == nil || (minHeight <= *height && *height <= maxHeight), ErrHeightInvalid},
 	}
 
-	if !oneOf(p.Sex.Value, sexes) {
-		return ErrSexInvalid
-	}
-
-	if height := p.Height.Value; height != nil && (*height < minHeight || *height > maxHeight) {
-		return ErrHeightInvalid
+	for _, check := range checks {
+		if !check.valid {
+			return check.err
+		}
 	}
 
 	return nil

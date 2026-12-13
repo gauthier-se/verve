@@ -172,6 +172,19 @@ func TestStore_PreferencesContract(t *testing.T) {
 	})
 }
 
+// Given the contract suite storetest.RunProfiles, then the SQLite implementation passes it.
+func TestStore_ProfilesContract(t *testing.T) {
+	t.Parallel()
+
+	storetest.RunProfiles(t, func(t *testing.T, clk clock.Clock) store.Store {
+		t.Helper()
+
+		s, _ := newTestStore(t, clk)
+
+		return s
+	})
+}
+
 // Given the contract suite storetest.RunInvitations, then the SQLite implementation passes it.
 func TestStore_InvitationsContract(t *testing.T) {
 	t.Parallel()
