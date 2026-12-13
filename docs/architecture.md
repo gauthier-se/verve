@@ -54,7 +54,7 @@ internal/
   logging/                 slog setup, redaction, request logger in context
   httpapi/                 Huma operations, middleware, SPA handler
   auth/                    passwords, sessions, tokens, totp, oidc, proxy header
-  preferences/             user preferences and profile: timezone and its UTC fallback, effective heart rate values and zones
+  preferences/             user preferences and profile: validation of a change, timezone and its UTC fallback, week start, effective heart rate values and zones
   ingest/                  pipeline
     xmlexport/             Apple Health export.zip adapter
     healthautoexport/      Health Auto Export JSON adapter
