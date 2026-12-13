@@ -1,10 +1,14 @@
 package preferences
 
 import (
+	"context"
 	"errors"
+	"fmt"
+	"reflect"
 	"time"
 
 	"github.com/gauthier-se/verve/internal/clock"
+	"github.com/gauthier-se/verve/internal/store"
 )
 
 // The errors of a value of the profile out of its range, whose messages are the stable codes that
@@ -30,6 +34,9 @@ const (
 	minHeight = 0.5
 	maxHeight = 2.5
 )
+
+// heightKey is the key of the metric type whose latest value is the height of Apple Health.
+const heightKey = "height"
 
 // sexes are the values of the sex.
 var sexes = []string{SexFemale, SexMale, SexNotSpecified}
@@ -79,4 +86,160 @@ func validDateOfBirth(value string, now time.Time) bool {
 	today := time.Date(year, month, day, 0, 0, 0, 0, time.UTC)
 
 	return !date.AddDate(minAge, 0, 0).After(today)
+}
+
+// Profile is the effective profile of a user (FR-7 and FR-9): each value with its origin, nil while
+// unknown.
+type Profile struct {
+	// DateOfBirth is the date of birth, at midnight UTC.
+	DateOfBirth *store.ProfileField[time.Time]
+	// Sex is female, male or not_specified.
+	Sex *store.ProfileField[string]
+	// Height is in meters: the height that the user set, or without one the latest value of height,
+	// with the origin apple_health.
+	Height *store.ProfileField[float64]
+}
+
+// ReadProfile returns the profile of the user of userID, read through repos, or store.ErrNotFound
+// when no user has userID. Without a height of the user, the height is the latest value of height,
+// the last of its daily aggregates, so that the source priorities apply and a new value shows once
+// its aggregates are computed (FR-9).
+func ReadProfile(ctx context.Context, repos store.Repositories, userID int64) (Profile, error) {
+	stored, err := repos.Profiles().Get(ctx, userID)
+	if err != nil {
+		return Profile{}, err
+	}
+
+	return effectiveProfile(ctx, repos, userID, stored)
+}
+
+// UpdateProfile validates patch, today being the date of the time of clk in the timezone of the user
+// of userID, merges it into their profile in st, and returns their profile as ReadProfile does. A
+// value of patch is stored with the origin user, and nil clears a value of the user, which gives the
+// field back to Apple Health, and keeps a value of Apple Health (FR-9). It returns the error of the
+// first invalid value of patch, and changes nothing then, and store.ErrNotFound when no user has
+// userID.
+func UpdateProfile(ctx context.Context, st store.Store, clk clock.Clock, userID int64, patch ProfilePatch) (Profile, error) {
+	var profile Profile
+
+	err := st.WithTx(ctx, func(ctx context.Context, tx store.Repositories) error {
+		loc, err := Location(ctx, tx.Preferences(), userID)
+		if err != nil {
+			return err
+		}
+
+		if err := patch.Validate(clk, loc); err != nil {
+			return err
+		}
+
+		stored, err := tx.Profiles().Get(ctx, userID)
+		if err != nil {
+			return err
+		}
+
+		// A user has no row of their profile until a value is stored, so that a patch that changes
+		// nothing, such as null for a field without a value, stores nothing.
+		if merged := patch.apply(stored); !reflect.DeepEqual(merged, stored) {
+			stored, err = tx.Profiles().Set(ctx, userID, merged)
+			if err != nil {
+				return err
+			}
+		}
+
+		profile, err = effectiveProfile(ctx, tx, userID, stored)
+
+		return err
+	})
+	if err != nil {
+		return Profile{}, err
+	}
+
+	return profile, nil
+}
+
+// apply returns profile with the values that p sets: a value with the origin user, and for nil, no
+// value in place of a value of the user.
+func (p ProfilePatch) apply(profile store.Profile) store.Profile {
+	if p.DateOfBirth.Set {
+		var date *time.Time
+
+		if p.DateOfBirth.Value != nil {
+			// Validate parsed it.
+			parsed, _ := time.Parse(time.DateOnly, *p.DateOfBirth.Value)
+			date = &parsed
+		}
+
+		profile.DateOfBirth = applyValue(profile.DateOfBirth, date)
+	}
+
+	if p.Sex.Set {
+		profile.Sex = applyValue(profile.Sex, p.Sex.Value)
+	}
+
+	if p.Height.Set {
+		profile.Height = p.Height.Value
+	}
+
+	return profile
+}
+
+// applyValue returns value with the origin user, or for nil, no value in place of a value of the
+// user, and current otherwise.
+func applyValue[T any](current *store.ProfileField[T], value *T) *store.ProfileField[T] {
+	switch {
+	case value != nil:
+		return &store.ProfileField[T]{Value: *value, Origin: store.ProfileUser}
+	case current != nil && current.Origin == store.ProfileUser:
+		return nil
+	default:
+		return current
+	}
+}
+
+// effectiveProfile returns the profile of stored, the stored profile of the user of userID, with
+// the latest value of height read through repos when the user set no height.
+func effectiveProfile(ctx context.Context, repos store.Repositories, userID int64, stored store.Profile) (Profile, error) {
+	profile := Profile{DateOfBirth: stored.DateOfBirth, Sex: stored.Sex}
+
+	if stored.Height != nil {
+		profile.Height = &store.ProfileField[float64]{Value: *stored.Height, Origin: store.ProfileUser}
+
+		return profile, nil
+	}
+
+	height, ok, err := latestHeight(ctx, repos, userID)
+	if err != nil {
+		return Profile{}, err
+	}
+
+	if ok {
+		profile.Height = &store.ProfileField[float64]{Value: height, Origin: store.ProfileAppleHealth}
+	}
+
+	return profile, nil
+}
+
+// latestHeight returns the latest value of height of the user of userID, in meters: the last of its
+// latest daily aggregate, the one of the series of height with the statistic last. It returns false
+// without one, such as without the type of height in the catalog.
+func latestHeight(ctx context.Context, repos store.Repositories, userID int64) (float64, bool, error) {
+	metricType, err := repos.MetricTypes().GetByKey(ctx, heightKey)
+	if errors.Is(err, store.ErrNotFound) {
+		return 0, false, nil
+	}
+
+	if err != nil {
+		return 0, false, fmt.Errorf("read latest height: %w", err)
+	}
+
+	row, err := repos.Aggregates().LatestDaily(ctx, userID, metricType.ID)
+	if errors.Is(err, store.ErrNotFound) {
+		return 0, false, nil
+	}
+
+	if err != nil {
+		return 0, false, fmt.Errorf("read latest height: %w", err)
+	}
+
+	return *row.Last, true, nil
 }

@@ -109,6 +109,7 @@ func NewAPI(mux *http.ServeMux, deps APIDeps) huma.API {
 	registerLoginAndLogout(api, deps)
 	registerCurrentUser(api, deps.Store)
 	registerPreferences(api, deps.Store, recorder)
+	registerProfile(api, deps.Store, deps.Clock)
 	registerAccount(api, deps)
 	registerSetup(api, deps)
 	registerInvitations(api, deps)
