@@ -114,6 +114,59 @@ func (b seriesBody) rawJSON(t *testing.T) string {
 	return string(raw)
 }
 
+// Given a user whose week start is sunday, when they read a series with bucket=week, then each week
+// starts at the local midnight of a Sunday, and a user without a week start keeps Monday (criterion
+// 8 of #395).
+func TestSeries_WeeksStartOnTheWeekStartOfTheUser(t *testing.T) {
+	t.Parallel()
+
+	m := newMetricsTest(t)
+	steps := m.mustTypeByKey(t, "step_count")
+
+	_, err := m.store.Preferences().Set(t.Context(), m.alice.ID, store.Preferences{
+		Timezone: "Europe/Paris", WeekStart: new("sunday"),
+	})
+	require.NoError(t, err)
+
+	// The local midnights of 2026-11-08, a Sunday, to 2026-11-16, in Europe/Paris for alice and in
+	// UTC for bob, who has no timezone.
+	sums := func(zone *time.Location) map[time.Time]float64 {
+		day := func(d int) time.Time { return time.Date(2026, 11, d, 0, 0, 0, 0, zone).UTC() }
+
+		return map[time.Time]float64{day(8): 10, day(9): 20, day(14): 40, day(15): 80, day(16): 160}
+	}
+
+	paris, err := time.LoadLocation("Europe/Paris")
+	require.NoError(t, err)
+
+	m.mustWriteDailySums(t, m.alice, m.aliceSource, steps, sums(paris))
+	m.mustWriteDailySums(t, m.bob, m.bobSource, steps, sums(time.UTC))
+
+	path := seriesPath("step_count", "from=2026-11-08&to=2026-11-16&bucket=week&statistic=sum")
+	bobCookie := "verve_session=" + m.mustCreateSession(t, m.bob)
+
+	require.JSONEq(t, `{
+		"bucket": "week",
+		"unit": "count",
+		"updating": false,
+		"points": [
+			{"start": "2026-11-07T23:00:00Z", "value": 70},
+			{"start": "2026-11-14T23:00:00Z", "value": 240}
+		]
+	}`, mustReadSeries(t, getWith(t, m.handler, path, m.aliceCookie)).rawJSON(t))
+
+	require.JSONEq(t, `{
+		"bucket": "week",
+		"unit": "count",
+		"updating": false,
+		"points": [
+			{"start": "2026-11-02T00:00:00Z", "value": 10},
+			{"start": "2026-11-09T00:00:00Z", "value": 140},
+			{"start": "2026-11-16T00:00:00Z", "value": 160}
+		]
+	}`, mustReadSeries(t, getWith(t, m.handler, path, bobCookie)).rawJSON(t))
+}
+
 // Given a user without a timezone, then the local dates are read in UTC.
 func TestSeries_ReadsTheDatesInUTCWithoutATimezone(t *testing.T) {
 	t.Parallel()

@@ -113,7 +113,7 @@ func (e seriesEnv) read(t *testing.T, metricType store.MetricType, loc *time.Loc
 	t.Helper()
 
 	return aggregate.ReadSeries(t.Context(), e.store, e.user.ID, metricType, loc, aggregate.SeriesQuery{
-		From: date(t, from), To: date(t, to), Bucket: bucket, Statistic: statistic,
+		From: date(t, from), To: date(t, to), Bucket: bucket, Statistic: statistic, WeekStart: time.Monday,
 	})
 }
 
@@ -255,6 +255,63 @@ func TestReadSeries_WeeksStartOnMondayAndCumulativeStatisticsUseTheDailySums(t *
 				{Start: starts[2], Value: tc.values[2]},
 			}, series.Points)
 		})
+	}
+}
+
+// Given weeks that start on Sunday, when the series is read by week, then each week starts at the
+// local midnight of a Sunday and holds the days to the next Saturday (criterion 8 of #395).
+func TestReadSeries_WeeksStartOnTheGivenWeekStart(t *testing.T) {
+	t.Parallel()
+
+	e := newSeriesEnv(t)
+	paris := mustLoadZone(t, "Europe/Paris")
+	steps := e.mustType(t, "step_count")
+
+	// 2026-11-07 and 2026-11-14 are Saturdays, 2026-11-08 and 2026-11-15 Sundays.
+	e.mustWriteDays(t, steps, paris,
+		dayRow{date: "2026-11-07", sum: 1, count: 1},
+		dayRow{date: "2026-11-08", sum: 10, count: 1},
+		dayRow{date: "2026-11-09", sum: 20, count: 1},
+		dayRow{date: "2026-11-14", sum: 40, count: 1},
+		dayRow{date: "2026-11-15", sum: 80, count: 1},
+		dayRow{date: "2026-11-16", sum: 160, count: 1},
+	)
+
+	series, err := aggregate.ReadSeries(t.Context(), e.store, e.user.ID, steps, paris, aggregate.SeriesQuery{
+		From: date(t, "2026-11-07"), To: date(t, "2026-11-16"), Bucket: aggregate.BucketWeek,
+		Statistic: aggregate.StatisticSum, WeekStart: time.Sunday,
+	})
+	require.NoError(t, err)
+
+	require.Equal(t, []aggregate.Point{
+		{Start: utc(t, "2026-10-31T23:00:00Z"), Value: 1},
+		{Start: utc(t, "2026-11-07T23:00:00Z"), Value: 70},
+		{Start: utc(t, "2026-11-14T23:00:00Z"), Value: 240},
+	}, series.Points)
+}
+
+// Given weeks that start on Sunday, when auto picks the bucket, then it counts the weeks that start
+// on Sunday: 400 weeks from a Sunday yield week, where weeks that start on Monday overlap 401.
+func TestReadSeries_AutoCountsTheWeeksOfTheGivenWeekStart(t *testing.T) {
+	t.Parallel()
+
+	e := newSeriesEnv(t)
+	steps := e.mustType(t, "step_count")
+
+	for _, tc := range []struct {
+		weekStart time.Weekday
+		want      aggregate.Bucket
+	}{
+		{time.Sunday, aggregate.BucketWeek},
+		{time.Monday, aggregate.BucketMonth},
+	} {
+		// 400 weeks from Sunday 2000-01-02.
+		series, err := aggregate.ReadSeries(t.Context(), e.store, e.user.ID, steps, time.UTC, aggregate.SeriesQuery{
+			From: date(t, "2000-01-02"), To: date(t, "2007-09-01"), Bucket: aggregate.BucketAuto,
+			Statistic: aggregate.StatisticSum, WeekStart: tc.weekStart,
+		})
+		require.NoError(t, err)
+		require.Equal(t, tc.want, series.Bucket, tc.weekStart)
 	}
 }
 
