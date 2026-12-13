@@ -43,6 +43,14 @@ FROM agg_daily
 WHERE user_id = ? AND type_id = ? AND bucket_start >= sqlc.arg(from_at) AND bucket_start < sqlc.arg(to_at)
 ORDER BY bucket_start;
 
+-- name: LatestUserAggDaily :one
+-- The daily row of a user and type that starts last among those with a last value.
+SELECT *
+FROM agg_daily
+WHERE user_id = ? AND type_id = ? AND last IS NOT NULL
+ORDER BY bucket_start DESC
+LIMIT 1;
+
 -- name: DeleteAllUserAggHourly :exec
 DELETE
 FROM agg_hourly

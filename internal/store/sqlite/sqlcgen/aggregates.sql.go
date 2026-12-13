@@ -320,6 +320,40 @@ func (q *Queries) InsertUserTypeAggregateDirtyRangeFromStats(ctx context.Context
 	return err
 }
 
+const latestUserAggDaily = `-- name: LatestUserAggDaily :one
+SELECT user_id, type_id, bucket_start, sum, count, min, max, "last", last_at, selection, source_id, hours
+FROM agg_daily
+WHERE user_id = ? AND type_id = ? AND last IS NOT NULL
+ORDER BY bucket_start DESC
+LIMIT 1
+`
+
+type LatestUserAggDailyParams struct {
+	UserID int64
+	TypeID int64
+}
+
+// The daily row of a user and type that starts last among those with a last value.
+func (q *Queries) LatestUserAggDaily(ctx context.Context, arg LatestUserAggDailyParams) (AggDaily, error) {
+	row := q.db.QueryRowContext(ctx, latestUserAggDaily, arg.UserID, arg.TypeID)
+	var i AggDaily
+	err := row.Scan(
+		&i.UserID,
+		&i.TypeID,
+		&i.BucketStart,
+		&i.Sum,
+		&i.Count,
+		&i.Min,
+		&i.Max,
+		&i.Last,
+		&i.LastAt,
+		&i.Selection,
+		&i.SourceID,
+		&i.Hours,
+	)
+	return i, err
+}
+
 const listUserAggDaily = `-- name: ListUserAggDaily :many
 SELECT user_id, type_id, bucket_start, sum, count, min, max, "last", last_at, selection, source_id, hours
 FROM agg_daily

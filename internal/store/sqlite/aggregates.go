@@ -3,6 +3,7 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 
@@ -219,6 +220,20 @@ func (r aggregates) ListDaily(ctx context.Context, userID, typeID int64, from, t
 	}
 
 	return list, nil
+}
+
+func (r aggregates) LatestDaily(ctx context.Context, userID, typeID int64) (store.AggregateRow, error) {
+	row, err := r.q.read().LatestUserAggDaily(ctx, sqlcgen.LatestUserAggDailyParams{UserID: userID, TypeID: typeID})
+	if errors.Is(err, sql.ErrNoRows) {
+		err = store.ErrNotFound
+	}
+
+	if err != nil {
+		return store.AggregateRow{}, fmt.Errorf("get latest daily aggregate of user %d: %w", userID, err)
+	}
+
+	return aggregateRowOf(row.BucketStart, row.Sum, row.Count, row.Min, row.Max, row.Last, row.LastAt,
+		row.Selection, row.SourceID, row.Hours), nil
 }
 
 func (r aggregates) DeleteAll(ctx context.Context, userID int64) error {

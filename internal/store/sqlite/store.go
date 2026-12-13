@@ -84,6 +84,10 @@ func (r repositories) Preferences() store.PreferencesRepository {
 	return preferences(r)
 }
 
+func (r repositories) Profiles() store.ProfileRepository {
+	return profiles(r)
+}
+
 func (r repositories) Invitations() store.InvitationsRepository {
 	return invitations(r)
 }

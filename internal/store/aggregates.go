@@ -100,6 +100,9 @@ type AggregatesRepository interface {
 	ListHourly(ctx context.Context, userID, typeID int64, from, to time.Time) ([]AggregateRow, error)
 	// ListDaily is ListHourly for the daily rows.
 	ListDaily(ctx context.Context, userID, typeID int64, from, to time.Time) ([]AggregateRow, error)
+	// LatestDaily returns the daily row of userID and of the type of typeID that starts last among
+	// those with a Last, whose Last is the latest value of the type, or ErrNotFound without one.
+	LatestDaily(ctx context.Context, userID, typeID int64) (AggregateRow, error)
 	// DeleteAll removes every hourly and daily row of userID, in one transaction, such as the rows
 	// of the old timezone of a timezone change (FR-10 of Storage and aggregates). The dirty ranges
 	// stay.

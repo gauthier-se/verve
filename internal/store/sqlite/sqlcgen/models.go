@@ -315,6 +315,15 @@ type UserPreference struct {
 	TodayLayout                sql.NullString
 }
 
+type UserProfile struct {
+	UserID            int64
+	DateOfBirth       sql.NullString
+	DateOfBirthOrigin sql.NullString
+	Sex               sql.NullString
+	SexOrigin         sql.NullString
+	Height            sql.NullFloat64
+}
+
 type Workout struct {
 	ID            int64
 	UserID        int64
