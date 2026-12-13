@@ -2518,6 +2518,129 @@
         ],
         "type": "object"
       },
+      "Profile": {
+        "additionalProperties": false,
+        "properties": {
+          "dateOfBirth": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProfileDateOfBirth"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The date of birth, or null while unknown."
+          },
+          "height": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProfileHeight"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The height, or null while unknown."
+          },
+          "sex": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProfileSex"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The sex used for physiological formulas, or null while unknown."
+          }
+        },
+        "required": [
+          "dateOfBirth",
+          "sex",
+          "height"
+        ],
+        "type": "object"
+      },
+      "ProfileDateOfBirth": {
+        "additionalProperties": false,
+        "properties": {
+          "origin": {
+            "description": "user for a value that the user set, apple_health for one of an import.",
+            "enum": [
+              "user",
+              "apple_health"
+            ],
+            "type": "string"
+          },
+          "value": {
+            "description": "The date of birth.",
+            "examples": [
+              "1989-04-12"
+            ],
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "origin"
+        ],
+        "type": "object"
+      },
+      "ProfileHeight": {
+        "additionalProperties": false,
+        "properties": {
+          "origin": {
+            "description": "user for a value that the user set, apple_health for the latest value of height.",
+            "enum": [
+              "user",
+              "apple_health"
+            ],
+            "type": "string"
+          },
+          "value": {
+            "description": "The height in meters.",
+            "examples": [
+              1.72
+            ],
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "value",
+          "origin"
+        ],
+        "type": "object"
+      },
+      "ProfileSex": {
+        "additionalProperties": false,
+        "properties": {
+          "origin": {
+            "description": "user for a value that the user set, apple_health for one of an import.",
+            "enum": [
+              "user",
+              "apple_health"
+            ],
+            "type": "string"
+          },
+          "value": {
+            "description": "The sex: formulas use the average of both variants for not_specified.",
+            "enum": [
+              "female",
+              "male",
+              "not_specified"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "origin"
+        ],
+        "type": "object"
+      },
       "ResetLink": {
         "additionalProperties": false,
         "properties": {
@@ -3246,6 +3369,34 @@
         },
         "type": "object"
       },
+      "UpdateProfileInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "dateOfBirth": {
+            "description": "The date of birth as YYYY-MM-DD, from 1900-01-01 to 13 years before today in the timezone of the user, or null to give the field back to Apple Health. Any other answers 422 date_of_birth_invalid.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "height": {
+            "description": "The height in meters, from 0.5 to 2.5, or null to give the field back to Apple Health. Any other answers 422 height_invalid.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "sex": {
+            "description": "female, male or not_specified, or null to give the field back to Apple Health. Any other answers 422 sex_invalid.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "UpdateSourceInputBody": {
         "additionalProperties": false,
         "properties": {
@@ -3683,6 +3834,118 @@
           }
         ],
         "summary": "Change the preferences of the current user",
+        "tags": [
+          "Account"
+        ]
+      }
+    },
+    "/api/v1/account/profile": {
+      "get": {
+        "description": "Returns the date of birth, the sex and the height of the user of the session, each with its origin, user or apple_health, or null while unknown. Without a height of the user, the height is the latest value of height.",
+        "operationId": "get-profile",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Get the profile of the current user",
+        "tags": [
+          "Account"
+        ]
+      },
+      "patch": {
+        "description": "Stores the values given in the body with the origin user, keeps the fields left out, and returns the profile. null clears a value of the user, which gives the field back to Apple Health, and keeps a value of Apple Health. A value out of its range answers 422 with the code of its field, the first in the order dateOfBirth, sex, height when several are invalid, and changes nothing.",
+        "operationId": "update-profile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProfileInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Change the profile of the current user",
         "tags": [
           "Account"
         ]

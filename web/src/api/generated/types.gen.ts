@@ -1218,6 +1218,54 @@ export type Problem = {
     type: string;
 };
 
+export type Profile = {
+    /**
+     * The date of birth, or null while unknown.
+     */
+    dateOfBirth: ProfileDateOfBirth | null;
+    /**
+     * The height, or null while unknown.
+     */
+    height: ProfileHeight | null;
+    /**
+     * The sex used for physiological formulas, or null while unknown.
+     */
+    sex: ProfileSex | null;
+};
+
+export type ProfileDateOfBirth = {
+    /**
+     * user for a value that the user set, apple_health for one of an import.
+     */
+    origin: 'user' | 'apple_health';
+    /**
+     * The date of birth.
+     */
+    value: string;
+};
+
+export type ProfileHeight = {
+    /**
+     * user for a value that the user set, apple_health for the latest value of height.
+     */
+    origin: 'user' | 'apple_health';
+    /**
+     * The height in meters.
+     */
+    value: number;
+};
+
+export type ProfileSex = {
+    /**
+     * user for a value that the user set, apple_health for one of an import.
+     */
+    origin: 'user' | 'apple_health';
+    /**
+     * The sex: formulas use the average of both variants for not_specified.
+     */
+    value: 'female' | 'male' | 'not_specified';
+};
+
 export type ResetLink = {
     /**
      * When the link stops being valid, 24 hours after its creation.
@@ -1555,6 +1603,21 @@ export type UpdatePreferencesInputBody = {
     weekStart?: string | null;
 };
 
+export type UpdateProfileInputBody = {
+    /**
+     * The date of birth as YYYY-MM-DD, from 1900-01-01 to 13 years before today in the timezone of the user, or null to give the field back to Apple Health. Any other answers 422 date_of_birth_invalid.
+     */
+    dateOfBirth?: string | null;
+    /**
+     * The height in meters, from 0.5 to 2.5, or null to give the field back to Apple Health. Any other answers 422 height_invalid.
+     */
+    height?: number | null;
+    /**
+     * female, male or not_specified, or null to give the field back to Apple Health. Any other answers 422 sex_invalid.
+     */
+    sex?: string | null;
+};
+
 export type UpdateSourceInputBody = {
     /**
      * The name shown to the user, of 1 to 64 characters. Left out, it is unchanged.
@@ -1761,6 +1824,68 @@ export type UpdatePreferencesResponses = {
 };
 
 export type UpdatePreferencesResponse = UpdatePreferencesResponses[keyof UpdatePreferencesResponses];
+
+export type GetProfileData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/account/profile';
+};
+
+export type GetProfileErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Internal Server Error
+     */
+    500: Problem;
+};
+
+export type GetProfileError = GetProfileErrors[keyof GetProfileErrors];
+
+export type GetProfileResponses = {
+    /**
+     * OK
+     */
+    200: Profile;
+};
+
+export type GetProfileResponse = GetProfileResponses[keyof GetProfileResponses];
+
+export type UpdateProfileData = {
+    body: UpdateProfileInputBody;
+    path?: never;
+    query?: never;
+    url: '/api/v1/account/profile';
+};
+
+export type UpdateProfileErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Unprocessable Entity
+     */
+    422: Problem;
+    /**
+     * Internal Server Error
+     */
+    500: Problem;
+};
+
+export type UpdateProfileError = UpdateProfileErrors[keyof UpdateProfileErrors];
+
+export type UpdateProfileResponses = {
+    /**
+     * OK
+     */
+    200: Profile;
+};
+
+export type UpdateProfileResponse = UpdateProfileResponses[keyof UpdateProfileResponses];
 
 export type RevokeOtherSessionsData = {
     body?: never;

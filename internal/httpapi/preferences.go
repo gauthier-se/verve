@@ -13,13 +13,15 @@ import (
 	"github.com/gauthier-se/verve/internal/store"
 )
 
-// preferenceRejections are the errors of preferences.Update for a preference out of its list or
-// range, whose messages are the codes of their 422 problems.
-var preferenceRejections = []error{
+// accountRejections are the errors of preferences.Update and preferences.UpdateProfile for a
+// preference or a value of the profile out of its list or range, whose messages are the codes of
+// their 422 problems.
+var accountRejections = []error{
 	preferences.ErrTimezoneInvalid, preferences.ErrLanguageUnsupported, preferences.ErrUnitSystemInvalid,
 	preferences.ErrUnitsInvalid, preferences.ErrThemeInvalid, preferences.ErrWeekStartInvalid,
 	preferences.ErrSleepWindowStartInvalid, preferences.ErrStaleThresholdHoursInvalid,
 	preferences.ErrGoalsInvalid, preferences.ErrHeartRateInvalid, preferences.ErrTodayLayoutInvalid,
+	preferences.ErrDateOfBirthInvalid, preferences.ErrSexInvalid, preferences.ErrHeightInvalid,
 }
 
 // Preferences are the preferences of the user of a session, each null until they set it.
@@ -168,7 +170,7 @@ func registerPreferences(api huma.API, st store.Store, recomputer preferences.Re
 
 		prefs, err := st.Preferences().Get(ctx, principal.UserID)
 		if err != nil {
-			return nil, preferencesError("get preferences", err)
+			return nil, accountError("get preferences", err)
 		}
 
 		return &preferencesOutput{Body: preferencesOf(prefs)}, nil
@@ -210,18 +212,18 @@ func registerPreferences(api huma.API, st store.Store, recomputer preferences.Re
 			TodayLayout:         objectOf(body.TodayLayout, storeLayoutOf),
 		})
 		if err != nil {
-			return nil, preferencesError("update preferences", err)
+			return nil, accountError("update preferences", err)
 		}
 
 		return &preferencesOutput{Body: preferencesOf(prefs)}, nil
 	})
 }
 
-// preferencesError returns the problem of the error of an operation on the preferences: 422 with
-// the code of a preference out of its list or range, 401 for a user deleted since the session
-// lookup, and the error, as the error of action, otherwise.
-func preferencesError(action string, err error) error {
-	for _, rejected := range preferenceRejections {
+// accountError returns the problem of the error of an operation on the preferences or the
+// profile: 422 with the code of a value out of its list or range, 401 for a user deleted since the
+// session lookup, and the error, as the error of action, otherwise.
+func accountError(action string, err error) error {
+	for _, rejected := range accountRejections {
 		if errors.Is(err, rejected) {
 			return codedProblem(http.StatusUnprocessableEntity, rejected)
 		}

@@ -152,7 +152,7 @@ Per-user settings that drive display and calculations: language, units, timezone
   }
   ```
 
-  `PATCH` takes plain values, such as `{"height": 1.75}`, keeps the fields left out, stores the ones given with the origin `user`, and answers as `GET` does. `null` clears the value of the user and gives the field back to Apple Health (FR-9), and changes nothing for a value of Apple Health. A date of birth that is not a date, before 1900-01-01 or less than 13 years before today in the timezone of the user answers 422 `date_of_birth_invalid`, a sex out of its list `sex_invalid`, and a height out of 0.5 to 2.5 m `height_invalid`. The height is in meters, the canonical unit of `height`. A request with an invalid value changes nothing.
+  `PATCH` takes plain values, such as `{"height": 1.75}`, keeps the fields left out, stores the ones given with the origin `user`, and answers as `GET` does. `null` clears the value of the user and gives the field back to Apple Health (FR-9), and changes nothing for a value of Apple Health. A date of birth that is not a date, before 1900-01-01 or less than 13 years before today in the timezone of the user answers 422 `date_of_birth_invalid`, a sex out of its list `sex_invalid`, and a height out of 0.5 to 2.5 m `height_invalid`, the code of the first in the order `dateOfBirth`, `sex`, `height` when several are invalid. The height is in meters, the canonical unit of `height`. A request with an invalid value changes nothing.
 - `GET /api/v1/account/heart-rate` answers the effective values of FR-8, the ones the workouts use:
 
   ```json

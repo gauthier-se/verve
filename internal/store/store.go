@@ -29,6 +29,7 @@ type Repositories interface {
 	Users() UsersRepository
 	Sessions() SessionsRepository
 	Preferences() PreferencesRepository
+	Profiles() ProfileRepository
 	Invitations() InvitationsRepository
 	APITokens() APITokensRepository
 	MetricTypes() MetricTypesRepository

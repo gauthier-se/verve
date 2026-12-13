@@ -195,6 +195,46 @@ func runAggregatesRows(t *testing.T, newStore NewStoreFunc) {
 			at.mustListDaily(ctx, t, at.user.ID, at.steps.ID))
 		require.Empty(t, at.mustListHourly(ctx, t, at.user.ID, at.steps.ID))
 	})
+
+	// Given daily rows of a discrete type, then LatestDaily returns the one that starts last, whatever
+	// the rows of another user or the hourly rows. Given a type whose daily rows have no last, such as
+	// a cumulative type, or no daily row, then it returns store.ErrNotFound.
+	t.Run("LatestDailyReturnsTheLatestDailyRowWithALast", func(t *testing.T) {
+		t.Parallel()
+
+		at := newAggregatesTest(t, newStore)
+		ctx := t.Context()
+
+		day := func(days int, sum float64, sourceID int64) store.AggregateRow {
+			row := discreteRow(24*days, sum, sourceID)
+			row.Hours = 2
+
+			return row
+		}
+
+		_, err := at.store.Aggregates().LatestDaily(ctx, at.user.ID, at.heart.ID)
+		require.ErrorIs(t, err, store.ErrNotFound)
+
+		require.NoError(t, at.store.Aggregates().ReplaceDaily(ctx, at.user.ID, at.heart.ID, hour(0), hour(72), []store.AggregateRow{
+			day(0, 100, at.source.ID), day(2, 140, at.source.ID), day(1, 120, at.source.ID),
+		}))
+		require.NoError(t, at.store.Aggregates().ReplaceDaily(ctx, at.other.ID, at.heart.ID, hour(72), hour(96), []store.AggregateRow{
+			day(3, 160, at.foreign.ID),
+		}))
+		at.mustReplaceHourly(ctx, t, at.user.ID, at.heart.ID, hour(80), hour(81), discreteRow(80, 180, at.source.ID))
+
+		latest, err := at.store.Aggregates().LatestDaily(ctx, at.user.ID, at.heart.ID)
+		require.NoError(t, err)
+		require.Equal(t, day(2, 140, at.source.ID), latest)
+
+		steps := cumulativeRow(0, 8000, store.SelectedSource, at.source.ID)
+		steps.Hours = 5
+		require.NoError(t, at.store.Aggregates().ReplaceDaily(ctx, at.user.ID, at.steps.ID, hour(0), hour(24),
+			[]store.AggregateRow{steps}))
+
+		_, err = at.store.Aggregates().LatestDaily(ctx, at.user.ID, at.steps.ID)
+		require.ErrorIs(t, err, store.ErrNotFound)
+	})
 }
 
 // runAggregatesRowsRefused runs the cases of the rows that the store refuses.
