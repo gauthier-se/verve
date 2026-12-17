@@ -16,12 +16,7 @@ import { startInLanguage } from "@/test/language";
 import { rejection } from "@/test/problem";
 import { renderRoute } from "@/test/render";
 import { admin, fakeAuth, member, server } from "@/test/server";
-import {
-  acceptPreferences,
-  preferencesPath,
-  stubBrowserTimezone,
-} from "@/test/timezone";
-import { dashboardToken, fakeTokens } from "@/test/tokens";
+import { fakeTokens } from "@/test/tokens";
 
 /**
  * Opens the account page for `account`, once it shows its heading, `heading`
@@ -78,16 +73,6 @@ async function changePassword(
     confirmation,
   );
   await user.click(within(form).getByRole("button", { name: labels.submit }));
-  return form;
-}
-
-/** Replaces the timezone of the timezone form with `timezone` and saves it. */
-async function saveTimezone(user: UserEvent, timezone: string) {
-  const form = screen.getByRole("form", { name: "Timezone" });
-  const field = within(form).getByRole("textbox", { name: "Timezone" });
-  await user.clear(field);
-  await user.type(field, timezone);
-  await user.click(within(form).getByRole("button", { name: "Save" }));
   return form;
 }
 
@@ -276,107 +261,16 @@ describe("account page", () => {
   });
 
   describe("timezone", () => {
-    it("given a user with a timezone, then the field holds it, with a note that a change recomputes the hourly and daily values", async () => {
-      stubBrowserTimezone("Asia/Tokyo");
+    it("given the account page, then it no longer shows the timezone, which the preferences page has", async () => {
       await openAccountPage({ ...member, timezone: "Europe/Paris" });
 
-      const form = screen.getByRole("form", { name: "Timezone" });
       expect(
-        within(form).getByRole("textbox", { name: "Timezone" }),
-      ).toHaveValue("Europe/Paris");
-      expect(form).toHaveTextContent(
-        "Changing it recomputes your hourly and daily values in the background.",
-      );
-    });
-
-    it("given a user without a timezone, then the field holds the zone of the browser", async () => {
-      const user = userEvent.setup();
-      stubBrowserTimezone("Asia/Tokyo");
-      server.use(
-        ...fakeAuth({ user: { ...member, timezone: null }, signedIn: true }),
-      );
-      renderRoute("/settings/account");
-      // The first-login dialog asks for the timezone too: put it off.
-      await screen.findByRole("dialog", { name: "Confirm your timezone" });
-      await user.keyboard("{Escape}");
-      await waitFor(() => {
-        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-      });
-
-      const form = screen.getByRole("form", { name: "Timezone" });
+        screen.queryByRole("form", { name: "Timezone" }),
+      ).not.toBeInTheDocument();
       expect(
-        within(form).getByRole("textbox", { name: "Timezone" }),
-      ).toHaveValue("Asia/Tokyo");
-    });
-
-    it("given the timezone part, when the user saves a zone, then the app stores it, says that it is saved and shows the dates of every page in the new zone", async () => {
-      const user = userEvent.setup();
-      const bodies = acceptPreferences();
-      // Created on October 2 in Paris, and still on October 1 in New York.
-      fakeTokens([{ ...dashboardToken, createdAt: "2026-10-01T23:30:00Z" }]);
-      await openAccountPage({ ...member, timezone: "Europe/Paris" });
-
-      const form = await saveTimezone(user, "America/New_York");
-
-      expect(await within(form).findByRole("status")).toHaveTextContent(
-        "Timezone saved.",
-      );
-      expect(bodies).toEqual([{ timezone: "America/New_York" }]);
-      const navigation = screen.getByRole("navigation", { name: "Settings" });
-      await user.click(
-        within(navigation).getByRole("link", { name: "API tokens" }),
-      );
-      const table = await screen.findByRole("table", { name: "API tokens" });
-      const [, row] = within(table).getAllByRole("row");
-      expect(row && within(row).getAllByRole("cell")[3]).toHaveTextContent(
-        "Oct 1, 2026",
-      );
-    });
-
-    it("given a saved timezone, when the user edits the field again, then the form no longer says that it is saved", async () => {
-      const user = userEvent.setup();
-      acceptPreferences();
-      await openAccountPage();
-      const form = await saveTimezone(user, "America/New_York");
-      await within(form).findByRole("status");
-
-      await user.type(
-        within(form).getByRole("textbox", { name: "Timezone" }),
-        "x",
-      );
-
-      expect(within(form).queryByRole("status")).not.toBeInTheDocument();
-    });
-
-    it("given the timezone part, when the API answers timezone_invalid, then the form shows its translated message", async () => {
-      const user = userEvent.setup();
-      server.use(
-        http.patch(preferencesPath, () =>
-          rejection({ status: 422, code: "timezone_invalid" }),
-        ),
-      );
-      await openAccountPage();
-
-      const form = await saveTimezone(user, "Mars/Olympus_Mons");
-
-      expect(await within(form).findByRole("alert")).toHaveTextContent(
-        "Verve does not know this timezone. Enter a name such as Europe/Paris.",
-      );
-    });
-
-    it("given an empty field, when the user saves it, then the field says that it is required and nothing is sent", async () => {
-      const user = userEvent.setup();
-      const bodies = acceptPreferences();
-      await openAccountPage();
-      const form = screen.getByRole("form", { name: "Timezone" });
-      const field = within(form).getByRole("textbox", { name: "Timezone" });
-
-      await user.clear(field);
-      await user.click(within(form).getByRole("button", { name: "Save" }));
-
-      expect(field).toHaveAttribute("aria-invalid", "true");
-      expect(field).toHaveAccessibleDescription("Enter a timezone.");
-      expect(bodies).toEqual([]);
+        screen.queryByRole("textbox", { name: "Timezone" }),
+      ).not.toBeInTheDocument();
+      expect(screen.queryByText("Europe/Paris")).not.toBeInTheDocument();
     });
   });
 
@@ -544,24 +438,6 @@ describe("account page", () => {
       expect(bodies).toHaveLength(1);
     });
 
-    it("given the keyboard only, when the user saves a timezone, then the form submits with Enter", async () => {
-      const user = userEvent.setup();
-      const bodies = acceptPreferences();
-      await openAccountPage();
-      const form = screen.getByRole("form", { name: "Timezone" });
-
-      await tabTo(
-        user,
-        within(form).getByRole("textbox", { name: "Timezone" }),
-      );
-      await user.keyboard("{Control>}a{/Control}America/New_York{Enter}");
-
-      expect(await within(form).findByRole("status")).toHaveTextContent(
-        "Timezone saved.",
-      );
-      expect(bodies).toEqual([{ timezone: "America/New_York" }]);
-    });
-
     it("given the keyboard only, when the user opens the deletion dialog, closes it with Escape, then deletes the account, then each step works", async () => {
       const user = userEvent.setup();
       const bodies = acceptAccountDeletion();
@@ -620,16 +496,6 @@ describe("account page", () => {
           name: "Changer le mot de passe",
         }),
       ).toBeInTheDocument();
-      const timezoneForm = screen.getByRole("form", { name: "Fuseau horaire" });
-      expect(timezoneForm).toHaveAccessibleDescription(
-        "Vos journées commencent à minuit dans ce fuseau horaire. Le changer recalcule vos valeurs horaires et quotidiennes en arrière-plan.",
-      );
-      expect(
-        within(timezoneForm).getByRole("textbox", { name: "Fuseau horaire" }),
-      ).toBeInTheDocument();
-      expect(
-        within(timezoneForm).getByRole("button", { name: "Enregistrer" }),
-      ).toBeInTheDocument();
 
       await user.click(
         screen.getByRole("button", { name: "Supprimer le compte" }),
@@ -664,18 +530,6 @@ describe("account page", () => {
         },
         message:
           "Votre mot de passe a été changé. Vos autres sessions ont été déconnectées.",
-      },
-      {
-        name: "the timezone is saved",
-        act: async (user: UserEvent) => {
-          acceptPreferences();
-          const form = screen.getByRole("form", { name: "Fuseau horaire" });
-          await user.click(
-            within(form).getByRole("button", { name: "Enregistrer" }),
-          );
-          return form;
-        },
-        message: "Fuseau horaire enregistré.",
       },
     ])(
       "given the app in French, when $name, then the page says so in French",
