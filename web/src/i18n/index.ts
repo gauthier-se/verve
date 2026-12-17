@@ -10,8 +10,20 @@ import frActivities from "@/locales/fr/activities.json";
 import frCommon from "@/locales/fr/common.json";
 import frMetrics from "@/locales/fr/metrics.json";
 
-/** Query parameter value enabling the pseudo-locale in development builds. */
+/**
+ * Query parameter value enabling the pseudo-locale in development builds, and
+ * the name of its post-processor.
+ */
 const pseudoLanguage = "pseudo";
+
+/**
+ * Whether `instance` shows the pseudo-locale of development, which keeps the
+ * app in English: the language of the preference, the browser and the
+ * instance does not apply then.
+ */
+export function showsPseudoLocale(instance: i18n): boolean {
+  return [instance.options.postProcess].flat().includes(pseudoLanguage);
+}
 
 /**
  * Creates and initializes the i18next instance used by react-i18next, in the
