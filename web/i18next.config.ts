@@ -24,9 +24,11 @@ export default defineConfig({
     // errors.<code> translates the code of an API problem.
     // metrics:<key> translates a metric type by its key in the catalog of the server.
     // activities:<key> translates a workout activity type by its key in the catalog of the server.
+    // units.<symbol> writes a value with its unit, from the tables of web/src/units/format.ts.
     preservePatterns: [
       "common:days_*",
       "common:errors.*",
+      "common:units.*",
       "metrics:*",
       "activities:*",
     ],
