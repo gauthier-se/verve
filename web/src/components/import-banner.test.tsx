@@ -12,7 +12,7 @@ import {
   runningXmlImport,
   zeroCounters,
 } from "@/test/imports";
-import { initI18n } from "@/i18n";
+import { startInLanguage } from "@/test/language";
 import { renderRoute } from "@/test/render";
 import { fakeAuth, member, server } from "@/test/server";
 import { fakeTokens } from "@/test/tokens";
@@ -119,8 +119,7 @@ describe("import banner", () => {
   });
 
   it("given the app in French, then the banner of a running XML import is translated", async () => {
-    const i18n = await initI18n();
-    await i18n.changeLanguage("fr");
+    await startInLanguage("fr");
     fakeImports([runningXmlImport]);
     openPage("/");
 
@@ -275,8 +274,7 @@ describe("import banner", () => {
 
   it("given the app in French and an upload running, when the user navigates to another page, then the banner of the upload is translated", async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    const i18n = await initI18n();
-    await i18n.changeLanguage("fr");
+    await startInLanguage("fr");
     fakeImports([completedXmlImport]);
     const uploads = fakeUploads();
     const { release } = uploads.holdAt(8 * MiB);

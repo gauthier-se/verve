@@ -3,7 +3,7 @@ import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { http } from "msw";
 import { describe, expect, it } from "vitest";
 
-import { initI18n } from "@/i18n";
+import { startInLanguage } from "@/test/language";
 import { layOutLists } from "@/test/list-layout";
 import {
   bodyMassPriorities,
@@ -606,8 +606,7 @@ describe("source priority editor", () => {
       key: string,
       title: string,
     ) {
-      const i18n = await initI18n();
-      await i18n.changeLanguage(lng);
+      await startInLanguage(lng);
       return openEditor(key, title);
     }
 

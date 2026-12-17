@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { CurrentUser } from "@/api/generated";
 import { getCurrentUserQueryKey } from "@/api/generated/@tanstack/react-query.gen";
-import { initI18n } from "@/i18n";
+import { startInLanguage } from "@/test/language";
 import { problemResponse } from "@/test/problem";
 import { renderRoute } from "@/test/render";
 import { fakeAuth, member, server } from "@/test/server";
@@ -200,8 +200,7 @@ describe("TimezoneDialog", () => {
   });
 
   it("given the app in French, then the dialog is translated", async () => {
-    const i18n = await initI18n();
-    await i18n.changeLanguage("fr");
+    await startInLanguage("fr");
     stubBrowserTimezone("Europe/Paris");
     server.use(...fakeAuth({ user: newcomer, signedIn: true }));
     renderRoute("/");

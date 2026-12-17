@@ -2,53 +2,31 @@ import { describe, expect, it } from "vitest";
 
 import styles from "@/styles.css?inline";
 
-const darkMedia = "@media (prefers-color-scheme: dark)";
-
-/**
- * Splits `css` into the bodies of its `@media (prefers-color-scheme: dark)`
- * blocks and the rest of the stylesheet.
- */
-function splitDarkMedia(css: string) {
-  const dark: string[] = [];
-  let rest = "";
-  let index = 0;
-  for (;;) {
-    const start = css.indexOf(darkMedia, index);
-    if (start === -1) {
-      break;
-    }
-    const open = css.indexOf("{", start);
-    let depth = 0;
-    let end = open;
-    for (; end < css.length; end++) {
-      if (css[end] === "{") {
-        depth++;
-      } else if (css[end] === "}" && --depth === 0) {
-        break;
-      }
-    }
-    rest += css.slice(index, start);
-    dark.push(css.slice(open + 1, end));
-    index = end + 1;
-  }
-  rest += css.slice(index);
-  return { dark: dark.join("\n"), rest };
+/** The bodies of the top-level rules of `css` whose selector is `selector`. */
+function ruleBodies(css: string, selector: string) {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return Array.from(
+    css.matchAll(new RegExp(`^${escaped} \\{([^}]*)\\}`, "gm")),
+    (match) => match[1] ?? "",
+  ).join("\n");
 }
 
 describe("stylesheet", () => {
-  it("given the system prefers a dark color scheme, then the dark theme colors apply", () => {
-    const { dark, rest } = splitDarkMedia(styles);
+  it("given the class dark on <html>, then the dark theme colors apply, and the light ones otherwise", () => {
+    const dark = ruleBodies(styles, ".dark");
+    const light = ruleBodies(styles, ":root");
 
     expect(dark).toMatch(/--background:\s*oklch\(0\.145 0 0\)/);
     expect(dark).toMatch(/--foreground:\s*oklch\(0\.985 0 0\)/);
-    expect(rest).toMatch(/--background:\s*oklch\(1 0 0\)/);
+    expect(light).toMatch(/--background:\s*oklch\(1 0 0\)/);
   });
 
-  it("given the system prefers a dark color scheme, then the Tailwind dark variant applies through the media query, not a class", () => {
-    const { dark, rest } = splitDarkMedia(styles);
+  it("given the class dark on <html>, then the Tailwind dark variant applies through the class", () => {
+    expect(styles).toMatch(/\.dark\\:/);
+    expect(styles).toContain(":where(.dark, .dark *)");
+  });
 
-    expect(dark).toMatch(/\.dark\\:/);
-    expect(rest).not.toMatch(/\.dark\\:/);
-    expect(styles).not.toMatch(/\.dark\b(?!\\:)/);
+  it("given the system prefers a dark color scheme, then the stylesheet changes nothing by itself: the class of <html> decides", () => {
+    expect(styles).not.toContain("prefers-color-scheme");
   });
 });

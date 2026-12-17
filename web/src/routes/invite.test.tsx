@@ -9,7 +9,7 @@ import type {
   InspectInvitationInputBody,
 } from "@/api/generated";
 import { getCurrentUserQueryKey } from "@/api/generated/@tanstack/react-query.gen";
-import { initI18n } from "@/i18n";
+import { startInLanguage } from "@/test/language";
 import { problemResponse } from "@/test/problem";
 import { renderRoute } from "@/test/render";
 import { fakeAuth, server } from "@/test/server";
@@ -296,8 +296,7 @@ describe("invitation page", () => {
   });
 
   it("given the app in French, then the page and its errors are translated", async () => {
-    const i18n = await initI18n();
-    await i18n.changeLanguage("fr");
+    await startInLanguage("fr");
     fakeInvitation();
     renderRoute("/invite#not-an-invitation-token");
 

@@ -21,7 +21,7 @@ import {
   fakeImports,
   runningXmlImport,
 } from "@/test/imports";
-import { initI18n } from "@/i18n";
+import { startInLanguage } from "@/test/language";
 import { renderRoute } from "@/test/render";
 import { fakeAuth, member, server } from "@/test/server";
 import { exportFile, fakeUploads, MiB } from "@/test/uploads";
@@ -238,8 +238,7 @@ describe("upload page", () => {
 describe("upload page in French", () => {
   it("given the app in French, then the guide, the drop zone, the progress and the import are translated", async () => {
     const user = userEvent.setup();
-    const i18n = await initI18n();
-    await i18n.changeLanguage("fr");
+    await startInLanguage("fr");
     fakeImports([runningXmlImport]);
     const uploads = fakeUploads({ importId: runningXmlImport.id });
     const { release } = uploads.holdAt(8 * MiB);
@@ -393,8 +392,7 @@ describe("upload page, once the upload ends", () => {
 
   it("given the app in French and a file above the limit, then the explanation and the offer to try again are translated", async () => {
     const user = setupUser();
-    const i18n = await initI18n();
-    await i18n.changeLanguage("fr");
+    await startInLanguage("fr");
     fakeImports();
     fakeUploads({ maxSize: MiB });
     server.use(...fakeAuth({ user: member, signedIn: true }));

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import type { SetupInputBody } from "@/api/generated";
 import { getCurrentUserQueryKey } from "@/api/generated/@tanstack/react-query.gen";
-import { initI18n } from "@/i18n";
+import { startInLanguage } from "@/test/language";
 import { problemResponse } from "@/test/problem";
 import { renderRoute } from "@/test/render";
 import { admin, fakeAuth, server } from "@/test/server";
@@ -372,8 +372,7 @@ describe("setup page", () => {
   });
 
   it("given the app in French, then the wizard and its errors are translated", async () => {
-    const i18n = await initI18n();
-    await i18n.changeLanguage("fr");
+    await startInLanguage("fr");
     const user = userEvent.setup();
     server.use(...fakeAuth({ setupToken }));
     renderRoute("/setup#the-token-of-a-previous-start");

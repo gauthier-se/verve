@@ -2,6 +2,7 @@ import i18next, { type i18n } from "i18next";
 import LanguageDetector from "i18next-browser-languagedetector";
 import { initReactI18next } from "react-i18next";
 
+import { supportedLanguages } from "@/i18n/language";
 import enActivities from "@/locales/en/activities.json";
 import enCommon from "@/locales/en/common.json";
 import enMetrics from "@/locales/en/metrics.json";
@@ -9,21 +10,27 @@ import frActivities from "@/locales/fr/activities.json";
 import frCommon from "@/locales/fr/common.json";
 import frMetrics from "@/locales/fr/metrics.json";
 
-export const supportedLanguages = ["en", "fr"] as const;
-
 /**
- * Temporary language override until the server-side preference (M2): set it
- * by hand to force a language whatever the browser language.
+ * Query parameter value enabling the pseudo-locale in development builds, and
+ * the name of its post-processor.
  */
-export const languageStorageKey = "verve.language";
-
-/** Query parameter value enabling the pseudo-locale in development builds. */
 const pseudoLanguage = "pseudo";
 
 /**
- * Creates and initializes the i18next instance used by react-i18next.
- * Every call creates a new instance, which becomes the one `useTranslation`
- * and the formatters in `@/i18n/format` use.
+ * Whether `instance` shows the pseudo-locale of development, which keeps the
+ * app in English: the language of the preference, the browser and the
+ * instance does not apply then.
+ */
+export function showsPseudoLocale(instance: i18n): boolean {
+  return [instance.options.postProcess].flat().includes(pseudoLanguage);
+}
+
+/**
+ * Creates and initializes the i18next instance used by react-i18next, in the
+ * first browser language that Verve supports, else English, until the app
+ * shell applies the preference of the user or the default language of the
+ * instance (`useAppLanguage`). Every call creates a new instance, which
+ * becomes the one `useTranslation` and the formatters in `@/i18n/format` use.
  */
 export async function initI18n(): Promise<i18n> {
   const instance = i18next.createInstance();
@@ -60,8 +67,7 @@ export async function initI18n(): Promise<i18n> {
       ns: ["common", "metrics", "activities"],
       interpolation: { escapeValue: false },
       detection: {
-        order: ["localStorage", "navigator"],
-        lookupLocalStorage: languageStorageKey,
+        order: ["navigator"],
         caches: [],
         // "fr-FR" becomes "fr", so i18n.language is always a supported code.
         convertDetectedLanguage: (lng) => lng.split("-")[0] ?? lng,

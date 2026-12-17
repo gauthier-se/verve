@@ -18,7 +18,7 @@ import {
   roleChangedByDeletedUser,
   unknownTypeEvent,
 } from "@/test/audit";
-import { initI18n } from "@/i18n";
+import { startInLanguage } from "@/test/language";
 import { rejection } from "@/test/problem";
 import { renderRoute } from "@/test/render";
 import { admin, fakeAuth, member, server } from "@/test/server";
@@ -45,8 +45,7 @@ async function openSecurityPage(
 
 /** Opens the security activity page for `account` in French. */
 async function openFrenchSecurityPage(account: CurrentUser = member) {
-  const i18n = await initI18n();
-  await i18n.changeLanguage("fr");
+  await startInLanguage("fr");
   return openSecurityPage(account, frenchTitle);
 }
 

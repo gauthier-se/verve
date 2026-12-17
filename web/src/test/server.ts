@@ -8,6 +8,7 @@ import type {
   SetupInputBody,
 } from "@/api/generated";
 import { answerWarnings } from "@/test/admin-status";
+import { noPreferences } from "@/test/preferences";
 import { problemResponse } from "@/test/problem";
 
 /** The server metadata answered by default. */
@@ -20,14 +21,21 @@ export const meta: Meta = {
 };
 
 /**
- * The app shell queries GET /api/v1/meta on every page, the import banner
+ * The app shell queries GET /api/v1/meta on every page and GET
+ * /api/v1/account/preferences on every page of a session, the import banner
  * GET /api/v1/imports on every page of a session, and the navigation of an
  * admin GET /api/v1/admin/status, so the server answers them by default, the
- * second without any import and the third without any warning. Tests register
- * the other handlers they need, or replace these, with `server.use()`.
+ * preferences without any choice, the imports without any import and the
+ * status without any warning. Tests register the other handlers they need, or
+ * replace these, with `server.use()`.
  */
 export const server = setupServer(
   http.get("/api/v1/meta", () => HttpResponse.json(meta)),
+  // The preferences are read when a request comes, since their module imports
+  // this one.
+  http.get("/api/v1/account/preferences", () =>
+    HttpResponse.json(noPreferences),
+  ),
   http.get("/api/v1/imports", () => HttpResponse.json({ items: [] })),
   answerWarnings(),
 );

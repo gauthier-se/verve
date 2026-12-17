@@ -3,8 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { http } from "msw";
 import { describe, expect, it } from "vitest";
 
-import { initI18n } from "@/i18n";
-
+import { startInLanguage } from "@/test/language";
 import { fakeMetrics, heartRate, metricsPath } from "@/test/priorities";
 import { problemResponse } from "@/test/problem";
 import { renderRoute } from "@/test/render";
@@ -137,8 +136,7 @@ describe("source priorities page", () => {
     it.each(languages)(
       "given the app in $lng, then the page and the names of the types are translated, and sorted for the language",
       async ({ lng, title, description, types }) => {
-        const i18n = await initI18n();
-        await i18n.changeLanguage(lng);
+        await startInLanguage(lng);
         fakeMetrics();
         await openPrioritiesPage(title);
 
@@ -150,8 +148,7 @@ describe("source priorities page", () => {
     it.each(languages)(
       "given the app in $lng and no data, then the empty page is translated",
       async ({ lng, title, empty }) => {
-        const i18n = await initI18n();
-        await i18n.changeLanguage(lng);
+        await startInLanguage(lng);
         fakeMetrics([heartRate]);
         await openPrioritiesPage(title);
 

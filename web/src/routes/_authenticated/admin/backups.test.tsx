@@ -4,7 +4,6 @@ import { http } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { CurrentUser } from "@/api/generated";
-import { initI18n } from "@/i18n";
 import {
   adminBackupsPath,
   backup,
@@ -19,6 +18,7 @@ import {
   failedWithoutError,
   fakeAdminJobs,
 } from "@/test/jobs";
+import { startInLanguage } from "@/test/language";
 import { rejection } from "@/test/problem";
 import { renderRoute } from "@/test/render";
 import { admin, fakeAuth, server } from "@/test/server";
@@ -712,8 +712,7 @@ describe("backups page", () => {
 
     /** Opens the backups page in `lng`. */
     async function openTranslatedPage(lng: string, heading: string) {
-      const i18n = await initI18n();
-      await i18n.changeLanguage(lng);
+      await startInLanguage(lng);
       return openBackupsPage({ heading });
     }
 

@@ -4,7 +4,7 @@ import { http } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { BlockRule, DeletionPreview } from "@/api/generated";
-import { initI18n } from "@/i18n";
+import { startInLanguage } from "@/test/language";
 import { problemResponse } from "@/test/problem";
 import {
   aberrantWeighIn,
@@ -1276,8 +1276,7 @@ describe("block rules page", () => {
 
     /** Opens the block rules page in `lng`, whose heading is `title`. */
     async function openTranslatedPage(lng: string, title: string) {
-      const i18n = await initI18n();
-      await i18n.changeLanguage(lng);
+      await startInLanguage(lng);
       return openBlockRulesPage(title);
     }
 

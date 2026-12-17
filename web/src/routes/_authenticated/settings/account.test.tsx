@@ -6,13 +6,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { CurrentUser } from "@/api/generated";
 import { getCurrentUserQueryKey } from "@/api/generated/@tanstack/react-query.gen";
-import { initI18n } from "@/i18n";
 import {
   acceptAccountDeletion,
   acceptPasswordChange,
   accountPath,
   passwordPath,
 } from "@/test/account";
+import { startInLanguage } from "@/test/language";
 import { rejection } from "@/test/problem";
 import { renderRoute } from "@/test/render";
 import { admin, fakeAuth, member, server } from "@/test/server";
@@ -595,8 +595,7 @@ describe("account page", () => {
   describe("translation", () => {
     it("given the app in French, then the account page and its deletion dialog are translated", async () => {
       const user = userEvent.setup();
-      const i18n = await initI18n();
-      await i18n.changeLanguage("fr");
+      await startInLanguage("fr");
       await openAccountPage(member, "Compte");
 
       expect(accountDetails()).toEqual([
@@ -682,8 +681,7 @@ describe("account page", () => {
       "given the app in French, when $name, then the page says so in French",
       async ({ act, message }) => {
         const user = userEvent.setup();
-        const i18n = await initI18n();
-        await i18n.changeLanguage("fr");
+        await startInLanguage("fr");
         await openAccountPage(member, "Compte");
 
         const form = await act(user);
@@ -696,8 +694,7 @@ describe("account page", () => {
 
     it("given the app in French, when the API answers last_admin to a deletion, then the dialog says so in French", async () => {
       const user = userEvent.setup();
-      const i18n = await initI18n();
-      await i18n.changeLanguage("fr");
+      await startInLanguage("fr");
       server.use(
         http.delete(accountPath, () =>
           rejection({ status: 409, code: "last_admin" }),

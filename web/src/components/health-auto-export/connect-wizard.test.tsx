@@ -13,8 +13,8 @@ import {
 } from "vitest";
 
 import type { HaeAutomation } from "@/api/generated";
-import { initI18n } from "@/i18n";
 import { fakeAutomations, metricsAutomation } from "@/test/hae-automations";
+import { startInLanguage } from "@/test/language";
 import { problemResponse } from "@/test/problem";
 import { renderRoute } from "@/test/render";
 import { fakeAuth, member, server } from "@/test/server";
@@ -932,8 +932,7 @@ describe("Connect Health Auto Export wizard", () => {
         automations,
         sync,
       }) => {
-        const i18n = await initI18n();
-        await i18n.changeLanguage(lng);
+        await startInLanguage(lng);
         const user = userEvent.setup();
         fakeTokens();
         fakeAutomations([]);
@@ -1018,8 +1017,7 @@ describe("Connect Health Auto Export wizard", () => {
     it.each(languages)(
       "given the app in $lng, when the first request and then the first data arrive, then the statuses are translated",
       async ({ lng, title, steps, token, connection, sync }) => {
-        const i18n = await initI18n();
-        await i18n.changeLanguage(lng);
+        await startInLanguage(lng);
         const user = setUpAdvancingTimers();
         fakeTokens();
         const fake = fakeAutomations([]);

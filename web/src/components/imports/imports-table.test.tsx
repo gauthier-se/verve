@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Import } from "@/api/generated";
 import { initI18n } from "@/i18n";
 import { completedImport, fakeImports, zeroCounters } from "@/test/imports";
+import { startInLanguage } from "@/test/language";
 import { renderRoute } from "@/test/render";
 import { fakeAuth, member, server } from "@/test/server";
 
@@ -208,8 +209,7 @@ describe("imports table", () => {
   });
 
   it("given French, then the group is named with the plural of its requests", async () => {
-    const i18n = await initI18n();
-    await i18n.changeLanguage("fr");
+    const i18n = await startInLanguage("fr");
     fakeImports(threeRequests);
     server.use(...fakeAuth({ user: member, signedIn: true }));
     renderRoute("/imports");

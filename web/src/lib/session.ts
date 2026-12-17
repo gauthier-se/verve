@@ -4,6 +4,7 @@ import type { CurrentUser } from "@/api/generated";
 import { getCurrentUserQueryKey } from "@/api/generated/@tanstack/react-query.gen";
 import type { createAppRouter } from "@/router";
 import type { LoginSearch } from "@/routes/login";
+import { forgetLastTheme } from "@/theme/theme";
 
 type AppRouter = ReturnType<typeof createAppRouter>;
 
@@ -19,16 +20,17 @@ export function enterSession(queryClient: QueryClient, user: CurrentUser) {
 }
 
 /**
- * Ends the session in the app: goes to the login page with `search`, then
- * clears the query cache, so that no data of the account outlives its
- * session. Leaving the protected page first stops its queries from
- * refetching. The login page replaces the page in the history, which needs a
- * session from now on.
+ * Ends the session in the app: forgets the last theme of the session, goes to
+ * the login page with `search`, then clears the query cache, so that no data
+ * of the account outlives its session. Leaving the protected page first stops
+ * its queries from refetching. The login page replaces the page in the
+ * history, which needs a session from now on.
  */
 export async function leaveSession(
   router: AppRouter,
   search: LoginSearch = {},
 ) {
+  forgetLastTheme();
   await router.navigate({ to: "/login", search, replace: true });
   router.options.context.queryClient.clear();
 }

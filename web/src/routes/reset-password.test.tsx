@@ -4,7 +4,7 @@ import { http, HttpResponse } from "msw";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import type { ResetPasswordInputBody } from "@/api/generated";
-import { initI18n } from "@/i18n";
+import { startInLanguage } from "@/test/language";
 import { problemResponse } from "@/test/problem";
 import { renderRoute } from "@/test/render";
 import { fakeAuth, server } from "@/test/server";
@@ -219,8 +219,7 @@ describe("password reset page", () => {
   });
 
   it("given the app in French, then the page and its errors are translated", async () => {
-    const i18n = await initI18n();
-    await i18n.changeLanguage("fr");
+    await startInLanguage("fr");
     fakeResetLink();
     renderRoute("/reset-password");
 

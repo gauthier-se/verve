@@ -1,9 +1,10 @@
 import "@testing-library/jest-dom/vitest";
 
 import { cleanup } from "@testing-library/react";
-import { afterAll, afterEach, beforeAll, beforeEach } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
 
 import { initI18n } from "@/i18n";
+import { stubColorScheme } from "@/test/color-scheme";
 import { server } from "@/test/server";
 
 // jsdom does not implement scrolling, and TanStack Router resets the scroll
@@ -19,10 +20,13 @@ beforeAll(() => {
 beforeEach(async () => {
   // A fresh instance per test, in English (the jsdom browser language).
   await initI18n();
+  // jsdom has no matchMedia: the system prefers light, unless a test says otherwise.
+  stubColorScheme("light");
 });
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   localStorage.clear();
   server.resetHandlers();
 });

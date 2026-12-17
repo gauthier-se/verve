@@ -20,7 +20,11 @@ export default defineConfig(
   {
     languageOptions: {
       parserOptions: {
-        projectService: true,
+        projectService: {
+          // The theme script runs before the bundle, as is, outside the
+          // TypeScript project of src.
+          allowDefaultProject: ["public/theme.js"],
+        },
         tsconfigRootDir: import.meta.dirname,
       },
     },
