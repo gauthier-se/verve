@@ -1,9 +1,9 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import indexHtml from "../../index.html?raw";
 import themeScript from "../../public/theme.js?raw";
-import { type ColorScheme, stubColorScheme } from "@/test/color-scheme";
-import { lastThemeKey } from "@/theme/theme";
+import { stubColorScheme } from "@/test/color-scheme";
+import { type ColorScheme, lastThemeKey } from "@/theme/theme";
 
 /** Runs the script as the browser does, before the bundle. */
 function runThemeScript() {
@@ -51,6 +51,20 @@ describe("theme script of index.html", () => {
       });
     },
   );
+
+  it("given local storage that throws, as in a private window, and a dark system, when the page loads, then <html> shows the dark theme", () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new DOMException("The storage is not available.", "SecurityError");
+    });
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+    });
+    stubColorScheme("dark");
+
+    runThemeScript();
+
+    expect(shownTheme()).toEqual({ dark: true, colorScheme: "dark" });
+  });
 
   it("given index.html, then its <head> loads the theme script before the bundle, as a file, since the security policy allows no inline script", () => {
     const page = new DOMParser().parseFromString(indexHtml, "text/html");

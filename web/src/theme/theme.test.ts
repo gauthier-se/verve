@@ -1,5 +1,5 @@
 import { act, renderHook } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { stubColorScheme } from "@/test/color-scheme";
 import {
@@ -10,6 +10,19 @@ import {
   type ThemeSource,
   useTheme,
 } from "@/theme/theme";
+
+/** Makes local storage throw on every access, as in a private window. */
+function denyStorage() {
+  const denied = () => {
+    throw new DOMException("The storage is not available.", "SecurityError");
+  };
+  for (const method of ["getItem", "setItem", "removeItem"] as const) {
+    vi.spyOn(Storage.prototype, method).mockImplementation(denied);
+  }
+  onTestFinished(() => {
+    vi.restoreAllMocks();
+  });
+}
 
 /** The theme that `<html>` shows: its class dark and its color-scheme. */
 function shownTheme() {
@@ -217,6 +230,33 @@ describe("last theme of the session", () => {
 
     expect(shownTheme()).toEqual(light);
     expect(localStorage.getItem(lastThemeKey)).toBe("dark");
+  });
+
+  it.each<{ given: string; source: ThemeSource; expected: typeof dark }>([
+    { given: "the theme light", source: loaded("light"), expected: light },
+    {
+      given: "preferences that are loading",
+      source: loading,
+      expected: dark,
+    },
+  ])(
+    "given local storage that throws, as in a private window, a dark system and $given, then <html> shows the theme without the last one",
+    ({ source, expected }) => {
+      stubColorScheme("dark");
+      denyStorage();
+
+      renderTheme(source);
+
+      expect(shownTheme()).toEqual(expected);
+    },
+  );
+
+  it("given local storage that throws, as in a private window, when the session ends, then the app goes on", () => {
+    denyStorage();
+
+    expect(() => {
+      forgetLastTheme();
+    }).not.toThrow();
   });
 
   it("given a last theme, when the session ends, then the app forgets it", () => {
