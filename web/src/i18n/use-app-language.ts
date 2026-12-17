@@ -2,17 +2,14 @@ import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
 import { showsPseudoLocale } from "@/i18n";
-import { type Language, resolveLanguage } from "@/i18n/language";
+import { type LanguageSources, resolveLanguage } from "@/i18n/language";
 
-interface AppLanguageSources {
-  /**
-   * The language preference of the user of the session, undefined on a page
-   * without a session and until the preferences load.
-   */
-  preference?: Language | null | undefined;
-  /** The default language of the instance, undefined until the metadata loads. */
-  defaultLanguage?: string | undefined;
-}
+/**
+ * The sources of the language other than the browser: the preference is
+ * undefined on a page without a session and until the preferences load, and
+ * the default language of the instance until the metadata loads.
+ */
+type AppLanguageSources = Omit<LanguageSources, "browserLanguages">;
 
 /**
  * Shows the app in the language of `resolveLanguage`, from the preference,

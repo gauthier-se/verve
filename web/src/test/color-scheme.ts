@@ -1,10 +1,6 @@
 import { vi } from "vitest";
 
-/** The media query of a dark system preference. */
-const darkQuery = "(prefers-color-scheme: dark)";
-
-/** A color scheme of the system. */
-export type ColorScheme = "light" | "dark";
+import { type ColorScheme, darkSchemeQuery } from "@/theme/theme";
 
 /**
  * Makes `matchMedia`, which jsdom lacks, report `scheme` as the color scheme
@@ -21,14 +17,14 @@ export function stubColorScheme(scheme: ColorScheme) {
     const list = {
       media,
       get matches() {
-        return media === darkQuery && dark;
+        return media === darkSchemeQuery && dark;
       },
       onchange: null,
       addEventListener: (
         _type: string,
         listener: (event: MediaQueryListEvent) => void,
       ) => {
-        if (media === darkQuery) {
+        if (media === darkSchemeQuery) {
           listeners.add(listener);
         }
       },
@@ -50,7 +46,10 @@ export function stubColorScheme(scheme: ColorScheme) {
     change(next: ColorScheme) {
       dark = next === "dark";
       for (const listener of listeners) {
-        listener({ matches: dark, media: darkQuery } as MediaQueryListEvent);
+        listener({
+          matches: dark,
+          media: darkSchemeQuery,
+        } as MediaQueryListEvent);
       }
     },
   };

@@ -1,8 +1,12 @@
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { type ColorScheme, stubColorScheme } from "@/test/color-scheme";
-import { type ThemePreference, useTheme } from "@/theme/theme";
+import { stubColorScheme } from "@/test/color-scheme";
+import {
+  type ColorScheme,
+  type ThemePreference,
+  useTheme,
+} from "@/theme/theme";
 
 /** The theme that `<html>` shows: its class dark and its color-scheme. */
 function shownTheme() {

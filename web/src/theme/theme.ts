@@ -5,18 +5,26 @@ import type { Preferences } from "@/api/generated";
 /** The theme preference of a user: null shows the system preference, as `system` does. */
 export type ThemePreference = Preferences["theme"];
 
-/** The media query of a dark system preference. */
-const darkQuery = "(prefers-color-scheme: dark)";
+/** A color scheme that the app shows, and that a system prefers. */
+export type ColorScheme = "light" | "dark";
+
+/** The media query of a system that prefers the dark color scheme. */
+export const darkSchemeQuery = "(prefers-color-scheme: dark)";
 
 /**
- * Shows the dark or the light theme: the class dark on `<html>` switches the
- * colors of the stylesheet and the Tailwind dark variant, and its
- * color-scheme the controls and scrollbars of the browser.
+ * Shows `scheme`: the class dark on `<html>` switches the colors of the
+ * stylesheet and the Tailwind dark variant, and its color-scheme the controls
+ * and scrollbars of the browser.
  */
-function show(dark: boolean) {
+function showColorScheme(scheme: ColorScheme) {
   const html = document.documentElement;
-  html.classList.toggle("dark", dark);
-  html.style.colorScheme = dark ? "dark" : "light";
+  html.classList.toggle("dark", scheme === "dark");
+  html.style.colorScheme = scheme;
+}
+
+/** The color scheme that a media query list of `darkSchemeQuery` gives. */
+function systemScheme({ matches }: { matches: boolean }): ColorScheme {
+  return matches ? "dark" : "light";
 }
 
 /**
@@ -26,13 +34,13 @@ function show(dark: boolean) {
  */
 function applyTheme(theme: ThemePreference | undefined): () => void {
   if (theme === "light" || theme === "dark") {
-    show(theme === "dark");
+    showColorScheme(theme);
     return () => undefined;
   }
-  const system = window.matchMedia(darkQuery);
-  show(system.matches);
+  const system = window.matchMedia(darkSchemeQuery);
+  showColorScheme(systemScheme(system));
   const onChange = (event: MediaQueryListEvent) => {
-    show(event.matches);
+    showColorScheme(systemScheme(event));
   };
   system.addEventListener("change", onChange);
   return () => {

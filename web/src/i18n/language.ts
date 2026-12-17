@@ -4,9 +4,14 @@ export const supportedLanguages = ["en", "fr"] as const;
 /** A language that Verve has texts for. */
 export type Language = (typeof supportedLanguages)[number];
 
-interface LanguageSources {
-  /** The language preference of the user, which a page without a session has not. */
-  preference?: Language | null | undefined;
+/** What the language of the app comes from. */
+export interface LanguageSources {
+  /**
+   * The language preference of the user, which a page without a session has
+   * not, and which a newer server can give in a language that Verve does not
+   * know.
+   */
+  preference?: string | null | undefined;
   /** The languages of the browser, in its order, such as `navigator.languages`. */
   browserLanguages: readonly string[];
   /**
@@ -18,26 +23,24 @@ interface LanguageSources {
 }
 
 /**
- * The language of the app: the preference of the user, else the first
- * browser language that Verve supports, a regional code giving its language
- * (`fr-FR` gives French), else the default language of the instance when
- * Verve supports it, else English (FR-5 of platform-i18n.md).
+ * The language of the app, the first that Verve supports of: the preference
+ * of the user, the browser languages, a regional code giving its language
+ * (`fr-FR` gives French), and the default language of the instance, else
+ * English (FR-5 of platform-i18n.md).
  */
 export function resolveLanguage({
   preference,
   browserLanguages,
   defaultLanguage,
 }: LanguageSources): Language {
-  if (preference) {
-    return preference;
-  }
   const candidates = [
+    preference,
     ...browserLanguages.map((code) => code.split("-")[0] ?? code),
     defaultLanguage,
   ];
   return candidates.find(isSupported) ?? "en";
 }
 
-function isSupported(code: string | undefined): code is Language {
+function isSupported(code: string | null | undefined): code is Language {
   return supportedLanguages.some((language) => language === code);
 }
