@@ -166,18 +166,20 @@ func (s *Settings) Groups(ctx context.Context, repo store.InstanceSettingsReposi
 }
 
 // DefaultLanguage returns the default language of the instance, read in repo: the admin value, or
-// en.
+// en. A nil repo holds no admin value, for a server without a store.
 func (s *Settings) DefaultLanguage(ctx context.Context, repo store.InstanceSettingsRepository) (string, error) {
 	stored := make(map[string]string, 1)
 
-	setting, err := repo.Get(ctx, KeyDefaultLanguage)
+	if repo != nil {
+		setting, err := repo.Get(ctx, KeyDefaultLanguage)
 
-	switch {
-	case errors.Is(err, store.ErrNotFound):
-	case err != nil:
-		return "", fmt.Errorf("read default language: %w", err)
-	default:
-		stored[setting.Key] = setting.Value
+		switch {
+		case errors.Is(err, store.ErrNotFound):
+		case err != nil:
+			return "", fmt.Errorf("read default language: %w", err)
+		default:
+			stored[setting.Key] = setting.Value
+		}
 	}
 
 	return *s.resolve(registry[indexOf(KeyDefaultLanguage)], stored).Value, nil

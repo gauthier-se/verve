@@ -108,7 +108,7 @@ func NewAPI(mux *http.ServeMux, deps APIDeps) huma.API {
 	// recorder queues the recomputations of the operations that change what the aggregates read.
 	recorder := aggregate.NewRecorder(deps.Jobs)
 
-	registerMeta(api, deps.Version)
+	registerMeta(api, deps)
 	registerLoginAndLogout(api, deps)
 	registerCurrentUser(api, deps.Store)
 	registerPreferences(api, deps.Store, recorder)
