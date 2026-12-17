@@ -76,7 +76,7 @@ type heartRateInputs struct {
 func EffectiveHeartRate(ctx context.Context, repos store.Repositories, clk clock.Clock, userID int64) (HeartRate, error) {
 	prefs, err := repos.Preferences().Get(ctx, userID)
 	if err != nil {
-		return HeartRate{}, err
+		return HeartRate{}, fmt.Errorf("read heart rate settings: %w", err)
 	}
 
 	loc, err := LocationOf(prefs)
@@ -86,7 +86,7 @@ func EffectiveHeartRate(ctx context.Context, repos store.Repositories, clk clock
 
 	profile, err := repos.Profiles().Get(ctx, userID)
 	if err != nil {
-		return HeartRate{}, err
+		return HeartRate{}, fmt.Errorf("read date of birth: %w", err)
 	}
 
 	today := clk.Now().In(loc)
@@ -206,20 +206,6 @@ func maxHeartRate(in heartRateInputs) *HeartRateValue {
 
 	// 208 - 0.7 x age is (2080 - 7 x age) / 10, whose halves are exact in floating point.
 	return &HeartRateValue{Value: int(math.Round(float64(2080-7*age) / 10)), Origin: HeartRateEstimated}
-}
-
-// ageOn returns the age in whole years on the date of today of a user born on dateOfBirth: a user
-// born on 29 February has their birthday on 1 March of a year without one, as parseDateOfBirth says.
-func ageOn(dateOfBirth, today time.Time) int {
-	year, month, day := today.Date()
-	date := time.Date(year, month, day, 0, 0, 0, 0, time.UTC)
-
-	age := year - dateOfBirth.Year()
-	if dateOfBirth.AddDate(age, 0, 0).After(date) {
-		age--
-	}
-
-	return age
 }
 
 // manualValue returns bpm with the origin manual, or nil for nil.

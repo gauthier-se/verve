@@ -97,10 +97,21 @@ func parseDateOfBirth(value string, now time.Time) (time.Time, bool) {
 		return time.Time{}, false
 	}
 
-	year, month, day := now.Date()
-	today := time.Date(year, month, day, 0, 0, 0, 0, time.UTC)
+	return date, ageOn(date, now) >= minAge
+}
 
-	return date, !date.AddDate(minAge, 0, 0).After(today)
+// ageOn returns the age in whole years on the date of today of a user born on dateOfBirth, at
+// midnight UTC: a user born on 29 February has their birthday on 1 March of a year without one.
+func ageOn(dateOfBirth, today time.Time) int {
+	year, month, day := today.Date()
+	date := time.Date(year, month, day, 0, 0, 0, 0, time.UTC)
+
+	age := year - dateOfBirth.Year()
+	if dateOfBirth.AddDate(age, 0, 0).After(date) {
+		age--
+	}
+
+	return age
 }
 
 // Profile is the effective profile of a user (FR-7 and FR-9): each value with its origin, nil while
