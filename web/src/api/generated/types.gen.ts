@@ -513,6 +513,57 @@ export type DeletionPreview = {
     workouts: number;
 };
 
+export type EffectiveHeartRate = {
+    /**
+     * The maximum heart rate, or null without a manual value or a date of birth.
+     */
+    maxHeartRate: EffectiveMaxHeartRate | null;
+    /**
+     * The resting heart rate, or null without a manual value or a resting heart rate in the last 30 days.
+     */
+    restingHeartRate: EffectiveRestingHeartRate | null;
+    /**
+     * The highest daily maximum of heart_rate of the last 12 months in bpm, rounded to the nearest bpm, when it exceeds the maximum or the maximum is unknown, or null otherwise.
+     */
+    suggestedMaxHeartRate: number | null;
+    /**
+     * The zone method: percent_max when the user chose none.
+     */
+    zoneMethod: 'percent_max' | 'karvonen' | 'custom';
+    /**
+     * The lower bounds of the 5 zones in bpm, rounded to the nearest bpm, or null when the method needs a value that is unknown. Zone 5 has no upper bound.
+     */
+    zones: [
+        number,
+        number,
+        number,
+        number,
+        number
+    ] | null;
+};
+
+export type EffectiveMaxHeartRate = {
+    /**
+     * manual for a value that the user set, estimated for the Tanaka estimate from the date of birth.
+     */
+    origin: 'manual' | 'estimated';
+    /**
+     * The maximum heart rate in bpm.
+     */
+    value: number;
+};
+
+export type EffectiveRestingHeartRate = {
+    /**
+     * manual for a value that the user set, median for the median of the daily means of resting_heart_rate of the last 30 days.
+     */
+    origin: 'manual' | 'median';
+    /**
+     * The resting heart rate in bpm.
+     */
+    value: number;
+};
+
 export type ErrorDetail = {
     /**
      * Where the error occurred, e.g. 'body.items[3].tags' or 'path.thing-id'
@@ -1717,6 +1768,35 @@ export type ListAccountAuditEventsResponses = {
 };
 
 export type ListAccountAuditEventsResponse = ListAccountAuditEventsResponses[keyof ListAccountAuditEventsResponses];
+
+export type GetHeartRateData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/account/heart-rate';
+};
+
+export type GetHeartRateErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Internal Server Error
+     */
+    500: Problem;
+};
+
+export type GetHeartRateError = GetHeartRateErrors[keyof GetHeartRateErrors];
+
+export type GetHeartRateResponses = {
+    /**
+     * OK
+     */
+    200: EffectiveHeartRate;
+};
+
+export type GetHeartRateResponse = GetHeartRateResponses[keyof GetHeartRateResponses];
 
 export type ChangePasswordData = {
     body: ChangePasswordInputBody;
