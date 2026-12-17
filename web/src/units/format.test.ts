@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { unitFormatter } from "@/units/format";
+import {
+  joinCompound,
+  metricConversion,
+  type CompoundUnit,
+} from "@/units/convert";
+import {
+  differenceFormatter,
+  splitCompound,
+  unitFormatter,
+} from "@/units/format";
 
 /** The narrow no-break space that French puts between groups of thousands. */
 const nnbsp = "\u202f";
@@ -135,4 +144,104 @@ describe("unitFormatter", () => {
       },
     );
   });
+});
+
+describe("differenceFormatter", () => {
+  it.each([
+    // +1 degC is +1.8 degF (criterion 4), written with its sign.
+    { unit: "degF", value: 1.8, en: "+1.8 °F", fr: "+1,8 °F" },
+    { unit: "degF", value: -0.9, en: "-0.9 °F", fr: "-0,9 °F" },
+    { unit: "degC", value: 0, en: "0 °C", fr: "0 °C" },
+    { unit: "degC", value: 0.04, en: "0 °C", fr: "0 °C" },
+    { unit: "degC", value: -0.04, en: "0 °C", fr: "0 °C" },
+    { unit: "kg", value: 1.25, en: "+1.3 kg", fr: "+1,3 kg" },
+    { unit: "kcal", value: 1200, en: "+1,200 kcal", fr: `+1${nnbsp}200 kcal` },
+    { unit: "st", value: 0.5, en: "+7 lb", fr: "+7 lb" },
+    { unit: "st", value: 1.5, en: "+1 st 7 lb", fr: "+1 st 7 lb" },
+    { unit: "st", value: -1.5, en: "-1 st 7 lb", fr: "-1 st 7 lb" },
+    { unit: "ftin", value: 0.5, en: "+6 in", fr: "+6 in" },
+    { unit: "min/km", value: 0.2, en: "+0:12 /km", fr: "+0:12 /km" },
+    { unit: "min/km", value: -0.2, en: "-0:12 /km", fr: "-0:12 /km" },
+    { unit: "count", value: 1200, en: "+1,200", fr: `+1${nnbsp}200` },
+    { unit: "fraction", value: 0.012, en: "+1.2%", fr: `+1,2${nbsp}%` },
+    { unit: "s", value: 2700, en: "+45m", fr: "+45 min" },
+    { unit: "s", value: -2700, en: "-45m", fr: "-45 min" },
+    { unit: "s", value: 0, en: "0s", fr: "0 s" },
+    { unit: "furlong", value: 2.25, en: "+2.3 furlong", fr: "+2,3 furlong" },
+  ])(
+    "given a difference of $value in $unit, when it is formatted, then it reads $en in English and $fr in French, with a sign unless it rounds to zero",
+    ({ unit, value, en, fr }) => {
+      expect(differenceFormatter(unit, "en")(value)).toBe(en);
+      expect(differenceFormatter(unit, "fr")(value)).toBe(fr);
+    },
+  );
+});
+
+describe("splitCompound", () => {
+  it.each([
+    // 72.4 kg in st.
+    { unit: "st", value: 11.401048415846526, whole: 11, rest: 5.6 },
+    { unit: "st", value: 11.997, whole: 12, rest: 0 },
+    { unit: "st", value: 0.5, whole: 0, rest: 7 },
+    // 1.73 m in ft.
+    { unit: "ftin", value: 5.675853018372703, whole: 5, rest: 8 },
+    { unit: "ftin", value: 1.8288 / 0.3048, whole: 6, rest: 0 },
+    { unit: "ftin", value: 5.999, whole: 6, rest: 0 },
+  ] as const)(
+    "given $value in $unit, when it splits, then it gives $whole and $rest, as the formatter shows them",
+    ({ unit, value, whole, rest }) => {
+      expect(splitCompound(unit, value)).toEqual({ whole, rest });
+    },
+  );
+
+  it.each([
+    {
+      unit: "ftin",
+      type: { unit: "m", dimension: "height" },
+      whole: 5,
+      rest: 8,
+    },
+    {
+      unit: "ftin",
+      type: { unit: "m", dimension: "height" },
+      whole: 6,
+      rest: 11,
+    },
+    {
+      unit: "st",
+      type: { unit: "kg", dimension: "weight" },
+      whole: 11,
+      rest: 5.6,
+    },
+    {
+      unit: "st",
+      type: { unit: "kg", dimension: "weight" },
+      whole: 9,
+      rest: 13.9,
+    },
+  ] as const satisfies readonly {
+    unit: CompoundUnit;
+    type: object;
+    whole: number;
+    rest: number;
+  }[])(
+    "given $whole and $rest typed in $unit, when they convert to the canonical unit and back, then they split into the values typed",
+    ({ unit, type, whole, rest }) => {
+      const conversion = metricConversion(type, {
+        weight: "st",
+        distance: "mi",
+        height: "ftin",
+        energy: "kcal",
+        temperature: "degF",
+        elevation: "ft",
+      });
+
+      const canonical = conversion.fromDisplay(joinCompound(unit, whole, rest));
+
+      expect(splitCompound(unit, conversion.toDisplay(canonical))).toEqual({
+        whole,
+        rest,
+      });
+    },
+  );
 });

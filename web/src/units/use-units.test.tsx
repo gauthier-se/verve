@@ -52,7 +52,24 @@ const uncurated: Metric = {
   unit: "mmHg",
 };
 
-const metrics = [bodyMassWeight, activeEnergy, protein, heartRate, uncurated];
+/** The sleeping wrist temperature, in degC, shown as a deviation. */
+const wristTemperature: Metric = {
+  ...heartRate,
+  key: "sleeping_wrist_temperature",
+  identifier: "HKQuantityTypeIdentifierAppleSleepingWristTemperature",
+  group: "body",
+  unit: "degC",
+  dimension: "temperature",
+};
+
+const metrics = [
+  bodyMassWeight,
+  activeEnergy,
+  protein,
+  heartRate,
+  uncurated,
+  wristTemperature,
+];
 
 /** Preferences of the imperial system with energy in kJ. */
 const imperialWithKilojoules: Preferences = {
@@ -135,6 +152,18 @@ describe("useUnits", () => {
 
     const pressure = units.metric("blood_pressure_mean");
     expect(pressure.format(pressure.toDisplay(118))).toBe("118 mmHg");
+  });
+
+  it("given imperial preferences, when the hook loads, then a difference converts without the offset and formats with its sign", async () => {
+    answerPreferences(imperialWithKilojoules);
+    fakeMetrics(metrics);
+
+    const units = unitsOf(await loadUnits());
+
+    const deviation = units.metric("sleeping_wrist_temperature");
+    expect(deviation.formatDifference(deviation.toDisplayDifference(1))).toBe(
+      "+1.8 °F",
+    );
   });
 
   it("given imperial preferences, when the hook loads, then the fields of a workout follow the units of the user", async () => {
