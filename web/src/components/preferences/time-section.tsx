@@ -15,7 +15,7 @@ import {
   PreferenceSelect,
 } from "@/components/preferences/preference-select";
 import { PreferencesSection } from "@/components/preferences/preferences-section";
-import { saveErrors } from "@/components/preferences/problem-field";
+import { saveErrors } from "@/components/preferences/save-errors";
 import { useSavePreferences } from "@/components/preferences/use-save-preferences";
 import { formatDate, formatNumber } from "@/i18n/format";
 import { browserTimezone } from "@/lib/timezone";

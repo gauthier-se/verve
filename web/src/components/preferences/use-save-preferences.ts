@@ -14,8 +14,8 @@ import {
  * app shell applies the language and the theme, and the units convert, so
  * that a saved preference applies at once. A saved timezone goes into the
  * cached user too, from which the pages read the zone of their dates, and
- * the router loads the current page again from it, as on the account page
- * of M1.
+ * the router loads the current page again from it, as the first-login
+ * dialog does with `useUpdateSessionTimezone()`.
  */
 export function useSavePreferences() {
   const queryClient = useQueryClient();

@@ -5,8 +5,6 @@ import { Button } from "@/components/ui/button";
 
 interface PreferencesSectionProps {
   title: string;
-  /** A note on the section, which describes its form. */
-  note?: string;
   /** Submits the form of the section. */
   onSubmit: () => void;
   /** Whether the save is running, which disables the button. */
@@ -25,7 +23,6 @@ interface PreferencesSectionProps {
  */
 export function PreferencesSection({
   title,
-  note,
   onSubmit,
   saving,
   saved,
@@ -34,7 +31,6 @@ export function PreferencesSection({
 }: PreferencesSectionProps) {
   const { t } = useTranslation();
   const headingId = useId();
-  const noteId = useId();
 
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-4">
@@ -44,18 +40,12 @@ export function PreferencesSection({
       <form
         noValidate
         aria-labelledby={headingId}
-        aria-describedby={note === undefined ? undefined : noteId}
         className="flex max-w-xl min-w-0 flex-col gap-4"
         onSubmit={(event) => {
           event.preventDefault();
           onSubmit();
         }}
       >
-        {note !== undefined && (
-          <p id={noteId} className="text-muted-foreground">
-            {note}
-          </p>
-        )}
         {children}
         {saved !== undefined && (
           <p role="status" className="text-sm text-muted-foreground">

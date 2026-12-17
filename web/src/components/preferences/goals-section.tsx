@@ -11,7 +11,7 @@ import {
   UseDefaultButton,
 } from "@/components/preferences/preference-number";
 import { PreferencesSection } from "@/components/preferences/preferences-section";
-import { saveErrors } from "@/components/preferences/problem-field";
+import { saveErrors } from "@/components/preferences/save-errors";
 import { useSavePreferences } from "@/components/preferences/use-save-preferences";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
