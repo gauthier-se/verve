@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 
 	"github.com/gauthier-se/verve/internal/audit"
 	"github.com/gauthier-se/verve/internal/config"
@@ -44,14 +45,25 @@ var (
 	ErrUnknown = errors.New("unknown setting")
 )
 
+// InvalidError is the error of a value that its setting refuses.
+type InvalidError struct {
+	// Code is the error of the setting, whose message is the code that the API answers with, such as
+	// preferences.ErrLanguageUnsupported.
+	Code error
+}
+
+func (e *InvalidError) Error() string { return e.Code.Error() }
+
+func (e *InvalidError) Unwrap() error { return e.Code }
+
 // entry is a setting of the registry.
 type entry struct {
 	key   string
 	group string
 	// doc describes the values that an admin can send, for the API documentation.
 	doc string
-	// fallback is the default value, nil for null.
-	fallback *string
+	// fallback is the default value, empty for null.
+	fallback string
 	// configPath is the YAML path of the configuration that sets the setting, such as public_url, or
 	// empty when only an admin sets it. The environment variable of that path names the origin.
 	configPath string
@@ -63,9 +75,6 @@ type entry struct {
 	validate func(value string) error
 }
 
-// en is the default language of an instance.
-var en = "en"
-
 // registry lists the settings by group, in the order of the instance settings page. A group of a
 // later feature adds its entries here. Never modified.
 var registry = []entry{
@@ -75,7 +84,7 @@ var registry = []entry{
 			"included, answers 409 setting_locked.",
 	},
 	{
-		key: KeyDefaultLanguage, group: GroupGeneral, fallback: &en, editable: true, validate: validLanguage,
+		key: KeyDefaultLanguage, group: GroupGeneral, fallback: "en", editable: true, validate: validLanguage,
 		doc: "The default language of the instance, en or fr, or null for en. Any other answers 422 " +
 			"language_unsupported.",
 	},
@@ -142,13 +151,13 @@ type Settings struct {
 func New(cfg config.Config) *Settings {
 	overrides := make(map[string]config.Override)
 
-	for _, d := range registry {
-		if d.configPath == "" {
+	for _, e := range registry {
+		if e.configPath == "" {
 			continue
 		}
 
-		if override, ok := cfg.Override(d.configPath); ok {
-			overrides[d.key] = override
+		if override, ok := cfg.Override(e.configPath); ok {
+			overrides[e.key] = override
 		}
 	}
 
@@ -168,17 +177,12 @@ func (s *Settings) Groups(ctx context.Context, repo store.InstanceSettingsReposi
 // DefaultLanguage returns the default language of the instance, read in repo: the admin value, or
 // en. A nil repo holds no admin value, for a server without a store.
 func (s *Settings) DefaultLanguage(ctx context.Context, repo store.InstanceSettingsRepository) (string, error) {
-	stored := make(map[string]string, 1)
+	var stored map[string]string
 
 	if repo != nil {
-		setting, err := repo.Get(ctx, KeyDefaultLanguage)
-
-		switch {
-		case errors.Is(err, store.ErrNotFound):
-		case err != nil:
-			return "", fmt.Errorf("read default language: %w", err)
-		default:
-			stored[setting.Key] = setting.Value
+		var err error
+		if stored, err = adminValues(ctx, repo); err != nil {
+			return "", err
 		}
 	}
 
@@ -186,10 +190,11 @@ func (s *Settings) DefaultLanguage(ctx context.Context, repo store.InstanceSetti
 }
 
 // Update applies patch for the admin of adminID, in one transaction of st that records
-// instance.settings_changed with the keys whose admin value changed, and the client of ctx, unless
-// none did. It returns the settings as Groups does. A key that no setting has returns ErrUnknown, a
-// setting that the environment sets ErrLocked, and a value that its setting refuses the error of the
-// setting, the first in the order of the registry, and changes nothing.
+// instance.settings_changed with the keys whose value changed, and the client of ctx, unless none
+// did: storing the default as the admin value, or removing an admin value equal to the default,
+// changes the origin only. It returns the settings as Groups does. A key that no setting has returns
+// ErrUnknown, a setting that the environment sets ErrLocked, and a value that its setting refuses an
+// InvalidError, the first in the order of the registry, and changes nothing.
 func (s *Settings) Update(ctx context.Context, st store.Store, adminID int64, patch Patch) ([]Group, error) {
 	if err := s.check(patch); err != nil {
 		return nil, err
@@ -203,12 +208,13 @@ func (s *Settings) Update(ctx context.Context, st store.Store, adminID int64, pa
 			return err
 		}
 
-		changed, err := apply(ctx, tx.InstanceSettings(), stored, patch)
-		if err != nil {
+		before := maps.Clone(stored)
+
+		if err := apply(ctx, tx.InstanceSettings(), stored, patch); err != nil {
 			return err
 		}
 
-		if len(changed) > 0 {
+		if changed := s.changedKeys(patch, before, stored); len(changed) > 0 {
 			if err := audit.Record(ctx, tx.AuditEvents(), audit.InstanceSettingsChanged(adminID, changed)); err != nil {
 				return fmt.Errorf("record settings change: %w", err)
 			}
@@ -234,19 +240,19 @@ func (s *Settings) check(patch Patch) error {
 		}
 	}
 
-	for _, d := range registry {
-		value, ok := patch[d.key]
+	for _, e := range registry {
+		value, ok := patch[e.key]
 		if !ok {
 			continue
 		}
 
-		if _, set := s.overrides[d.key]; set || !d.editable {
+		if _, set := s.overrides[e.key]; set || !e.editable {
 			return ErrLocked
 		}
 
-		if value != nil && d.validate != nil {
-			if err := d.validate(*value); err != nil {
-				return err
+		if value != nil && e.validate != nil {
+			if err := e.validate(*value); err != nil {
+				return &InvalidError{Code: err}
 			}
 		}
 	}
@@ -254,76 +260,97 @@ func (s *Settings) check(patch Patch) error {
 	return nil
 }
 
-// apply writes the admin values of patch through repo, updates stored, the admin values that repo
-// held, and returns the keys whose admin value changed, in the order of the registry.
-func apply(ctx context.Context, repo store.InstanceSettingsRepository, stored map[string]string, patch Patch) ([]string, error) {
-	var changed []string
-
-	for _, d := range registry {
-		value, ok := patch[d.key]
+// apply writes the admin values of patch through repo, and updates stored, the admin values that
+// repo held, to match.
+func apply(ctx context.Context, repo store.InstanceSettingsRepository, stored map[string]string, patch Patch) error {
+	for _, e := range registry {
+		value, ok := patch[e.key]
 		if !ok {
 			continue
 		}
 
-		current, has := stored[d.key]
+		current, has := stored[e.key]
 
 		switch {
 		case value == nil && has:
-			if err := repo.Delete(ctx, d.key); err != nil {
-				return nil, err
+			if err := repo.Delete(ctx, e.key); err != nil {
+				return fmt.Errorf("remove admin value of %s: %w", e.key, err)
 			}
 
-			delete(stored, d.key)
+			delete(stored, e.key)
 		case value != nil && (!has || current != *value):
-			if err := repo.Set(ctx, d.key, *value); err != nil {
-				return nil, err
+			if err := repo.Set(ctx, e.key, *value); err != nil {
+				return fmt.Errorf("store admin value of %s: %w", e.key, err)
 			}
 
-			stored[d.key] = *value
-		default:
+			stored[e.key] = *value
+		}
+	}
+
+	return nil
+}
+
+// changedKeys returns the keys of patch, in the order of the registry, whose effective value differs
+// between the admin values before and after.
+func (s *Settings) changedKeys(patch Patch, before, after map[string]string) []string {
+	var changed []string
+
+	for _, e := range registry {
+		if _, ok := patch[e.key]; !ok {
 			continue
 		}
 
-		changed = append(changed, d.key)
+		if !sameValue(s.resolve(e, before).Value, s.resolve(e, after).Value) {
+			changed = append(changed, e.key)
+		}
 	}
 
-	return changed, nil
+	return changed
+}
+
+// sameValue reports whether a and b are both null or hold the same value.
+func sameValue(a, b *string) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+
+	return *a == *b
 }
 
 // groupsOf returns the settings by group with the admin values stored.
 func (s *Settings) groupsOf(stored map[string]string) []Group {
 	var groups []Group
 
-	for _, d := range registry {
-		if len(groups) == 0 || groups[len(groups)-1].Key != d.group {
-			groups = append(groups, Group{Key: d.group})
+	for _, e := range registry {
+		if len(groups) == 0 || groups[len(groups)-1].Key != e.group {
+			groups = append(groups, Group{Key: e.group})
 		}
 
 		last := &groups[len(groups)-1]
-		last.Settings = append(last.Settings, s.resolve(d, stored))
+		last.Settings = append(last.Settings, s.resolve(e, stored))
 	}
 
 	return groups
 }
 
-// resolve returns the effective value of d: the value of the environment, else the admin value
+// resolve returns the effective value of e: the value of the environment, else the admin value
 // stored, else the default.
-func (s *Settings) resolve(d entry, stored map[string]string) Setting {
-	if override, ok := s.overrides[d.key]; ok {
-		return Setting{Key: d.key, Value: &override.Value, Origin: OriginEnvironment, Variable: override.Variable}
+func (s *Settings) resolve(e entry, stored map[string]string) Setting {
+	if override, ok := s.overrides[e.key]; ok {
+		return Setting{Key: e.key, Value: &override.Value, Origin: OriginEnvironment, Variable: override.Variable}
 	}
 
-	if value, ok := stored[d.key]; ok && d.editable {
-		return Setting{Key: d.key, Value: &value, Origin: OriginAdmin}
+	if value, ok := stored[e.key]; ok && e.editable {
+		return Setting{Key: e.key, Value: &value, Origin: OriginAdmin}
 	}
 
-	value := Setting{Key: d.key, Origin: OriginDefault}
-	if d.fallback != nil {
-		fallback := *d.fallback
-		value.Value = &fallback
+	setting := Setting{Key: e.key, Origin: OriginDefault}
+	if e.fallback != "" {
+		fallback := e.fallback
+		setting.Value = &fallback
 	}
 
-	return value
+	return setting
 }
 
 // adminValues returns the admin values that repo stores for the settings of the registry, by key.
@@ -346,8 +373,8 @@ func adminValues(ctx context.Context, repo store.InstanceSettingsRepository) (ma
 
 // indexOf returns the index of the setting of key in the registry, or -1.
 func indexOf(key string) int {
-	for i, d := range registry {
-		if d.key == key {
+	for i, e := range registry {
+		if e.key == key {
 			return i
 		}
 	}

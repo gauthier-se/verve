@@ -218,7 +218,9 @@ type Override struct {
 }
 
 // Override returns the value of the setting at the YAML path, such as public_url, and whether the
-// environment or the YAML file set it. An unknown path is not set.
+// environment or the YAML file set it. An unknown path is not set. The value is the text of an
+// encoding.TextMarshaler, else its default format, so that a setting that the environment sets
+// always reads as set.
 func (c Config) Override(path string) (Override, bool) {
 	s, ok := c.settings()[path]
 	if !ok || c.Sources[path] == "" || c.Sources[path] == SourceDefault {
@@ -227,12 +229,9 @@ func (c Config) Override(path string) (Override, bool) {
 
 	value := fmt.Sprint(s.value.Interface())
 	if text, ok := s.value.Interface().(encoding.TextMarshaler); ok {
-		data, err := text.MarshalText()
-		if err != nil {
-			return Override{}, false
+		if data, err := text.MarshalText(); err == nil {
+			value = string(data)
 		}
-
-		value = string(data)
 	}
 
 	return Override{Value: value, Variable: s.env}, true

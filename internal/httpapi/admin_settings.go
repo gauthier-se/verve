@@ -8,7 +8,6 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/gauthier-se/verve/internal/preferences"
 	"github.com/gauthier-se/verve/internal/settings"
 )
 
@@ -112,11 +111,13 @@ func registerAdminSettings(api huma.API, deps APIDeps) {
 
 		groups, err := deps.Settings.Update(ctx, deps.Store, principal.UserID, settings.Patch(in.Body))
 
+		var invalid *settings.InvalidError
+
 		switch {
 		case errors.Is(err, settings.ErrLocked):
 			return nil, codedProblem(http.StatusConflict, settings.ErrLocked)
-		case errors.Is(err, preferences.ErrLanguageUnsupported):
-			return nil, codedProblem(http.StatusUnprocessableEntity, preferences.ErrLanguageUnsupported)
+		case errors.As(err, &invalid):
+			return nil, codedProblem(http.StatusUnprocessableEntity, invalid.Code)
 		case err != nil:
 			return nil, fmt.Errorf("update instance settings: %w", err)
 		}
