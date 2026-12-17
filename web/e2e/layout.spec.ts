@@ -10,6 +10,7 @@ import {
   fakeAdminSession,
   fakeAdminStatus,
   fakeImports,
+  fakePreferences,
 } from "./session";
 
 // The narrowest screen that every page supports.
@@ -134,6 +135,7 @@ test("given a phone screen and a session, when a protected page loads, then the 
   // created the admin or not. A long username checks that the More menu
   // cannot push the page wider.
   const username = "an-admin-with-a-username-longer-than-a-phone-screen";
+  await fakePreferences(page);
   await fakeImports(page, [runningImport]);
   // A warning puts its mark on More and on the Admin entry.
   await fakeAdminStatus(page, "public_url_missing");
@@ -244,6 +246,7 @@ test("given a phone in standalone mode with a bottom safe area, when a long page
 test("given a phone screen and a user without a timezone, when a protected page loads, then the timezone dialog fits without horizontal scroll and its controls are touch targets", async ({
   page,
 }) => {
+  await fakePreferences(page);
   await fakeImports(page);
   await fakeAdminStatus(page);
   await page.route("/api/v1/auth/me", (route) =>
@@ -266,6 +269,7 @@ test("given a phone screen and a user without a timezone, when a protected page 
 test("given a phone screen and tokens, when the tokens page loads, then the page fits without horizontal scroll, the table scrolls on its own and the creation dialog fits, also once it shows the token", async ({
   page,
 }) => {
+  await fakePreferences(page);
   await fakeImports(page);
   await fakeAdminStatus(page);
   await page.route("/api/v1/auth/me", (route) =>

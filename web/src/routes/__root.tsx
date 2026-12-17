@@ -48,7 +48,11 @@ function Root() {
     preference: sessionPreferences?.language,
     defaultLanguage: meta?.defaultLanguage,
   });
-  useTheme(sessionPreferences?.theme);
+  useTheme(
+    user === undefined
+      ? { session: false }
+      : { session: true, theme: preferences?.theme },
+  );
 
   return (
     <ConnectionGate>

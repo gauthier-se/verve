@@ -13,6 +13,47 @@ export async function fakeImports(page: Page, items: unknown[] = []) {
 }
 
 /**
+ * Answers the preferences of the faked session, without any choice, which
+ * the app shell reads on every protected page to apply the language and the
+ * theme: the server would answer 401 to a session it did not open.
+ */
+export async function fakePreferences(page: Page) {
+  await page.route("/api/v1/account/preferences", (route) =>
+    route.fulfill({
+      json: {
+        timezone: "Europe/Paris",
+        language: null,
+        unitSystem: null,
+        units: {
+          weight: null,
+          distance: null,
+          height: null,
+          energy: null,
+          temperature: null,
+          elevation: null,
+        },
+        theme: null,
+        weekStart: null,
+        sleepWindowStart: null,
+        staleThresholdHours: null,
+        goals: {
+          steps: null,
+          sleepMinutes: null,
+          exerciseMinutesPerWeek: null,
+        },
+        heartRate: {
+          maxHeartRate: null,
+          restingHeartRate: null,
+          zoneMethod: null,
+          zoneBounds: null,
+        },
+        todayLayout: null,
+      },
+    }),
+  );
+}
+
+/**
  * Answers the status of the instance with the configuration warnings of
  * `codes`, which the navigation of an admin reads on every protected page:
  * the server would answer 401 to a session it did not open.
@@ -35,11 +76,12 @@ export const currentSession = {
 };
 
 /**
- * Fakes the session of an admin with a timezone, its imports, the list of its
- * sessions, with the current one only, and a configuration warning, which the
- * admin pages show at their top.
+ * Fakes the session of an admin with a timezone, its preferences, its
+ * imports, the list of its sessions, with the current one only, and a
+ * configuration warning, which the admin pages show at their top.
  */
 export async function fakeAdminSession(page: Page) {
+  await fakePreferences(page);
   await fakeImports(page);
   await fakeAdminStatus(page, "public_url_missing");
   await page.route("/api/v1/account/sessions", (route) =>
