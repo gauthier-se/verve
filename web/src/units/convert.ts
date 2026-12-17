@@ -24,11 +24,13 @@ export type DisplayUnit =
   | "ft"
   | "km/h"
   | "mph"
-  | "min/km"
-  | "min/mi"
+  | PaceUnit
   | "g"
   | "mg"
   | "mcg";
+
+/** A unit of paces, in minutes per km or per mile. */
+export type PaceUnit = "min/km" | "min/mi";
 
 /** A unit written as two: stones and pounds, or feet and inches. */
 export type CompoundUnit = "st" | "ftin";
@@ -65,7 +67,7 @@ export interface Conversion {
  * canonical unit, past an offset of the scale: 1 lb is 0.45359237 kg, and
  * 9 degF are 5 degC above 32 degF.
  */
-function scale(
+function linear(
   unit: DisplayUnit | (string & {}),
   display: number,
   canonical: number,
@@ -80,8 +82,8 @@ function scale(
 }
 
 /** The conversion of a value that shows in its canonical unit. */
-function same(unit: DisplayUnit | (string & {})): Conversion {
-  return scale(unit, 1, 1);
+function identity(unit: DisplayUnit | (string & {})): Conversion {
+  return linear(unit, 1, 1);
 }
 
 // The exact factors of the international yard and pound, the thermochemical
@@ -95,64 +97,67 @@ const mpsPerMph = 0.44704;
 
 /** The weights, in kg. */
 const weight: Record<ResolvedUnits["weight"], Conversion> = {
-  kg: same("kg"),
-  lb: scale("lb", 1, kgPerLb),
-  st: scale("st", 1, kgPerLb * compoundParts.st),
+  kg: identity("kg"),
+  lb: linear("lb", 1, kgPerLb),
+  st: linear("st", 1, kgPerLb * compoundParts.st),
 };
 
 /** The distances, in m. */
 const distance: Record<ResolvedUnits["distance"], Conversion> = {
-  km: scale("km", 1, 1_000),
-  mi: scale("mi", 1, mPerMi),
+  km: linear("km", 1, 1_000),
+  mi: linear("mi", 1, mPerMi),
 };
+
+/** Heights and short lengths in cm, from m. */
+const centimeters = linear("cm", 100, 1);
 
 /** The heights of a person, in m. */
 const height: Record<ResolvedUnits["height"], Conversion> = {
-  cm: scale("cm", 100, 1),
-  ftin: scale("ftin", 1, mPerFt),
+  cm: centimeters,
+  ftin: linear("ftin", 1, mPerFt),
 };
 
 /** The short lengths, in m, by the Height unit. */
 const length: Record<ResolvedUnits["height"], Conversion> = {
-  cm: scale("cm", 100, 1),
-  ftin: scale("in", 1, mPerIn),
+  cm: centimeters,
+  ftin: linear("in", 1, mPerIn),
 };
 
 /** The energies, in kcal. */
 const energy: Record<ResolvedUnits["energy"], Conversion> = {
-  kcal: same("kcal"),
-  kJ: scale("kJ", kJPerKcal, 1),
+  kcal: identity("kcal"),
+  kJ: linear("kJ", kJPerKcal, 1),
 };
 
 /** The temperatures, in degC. */
 const temperature: Record<ResolvedUnits["temperature"], Conversion> = {
-  degC: same("degC"),
-  degF: scale("degF", 9, 5, 32),
+  degC: identity("degC"),
+  degF: linear("degF", 9, 5, 32),
 };
 
 /** The elevations and depths, in m. */
 const elevation: Record<ResolvedUnits["elevation"], Conversion> = {
-  m: same("m"),
-  ft: scale("ft", 1, mPerFt),
+  m: identity("m"),
+  ft: linear("ft", 1, mPerFt),
 };
 
 /** The speeds, in m/s, by the Distance unit. */
 const speed: Record<ResolvedUnits["distance"], Conversion> = {
-  km: scale("km/h", 3_600, 1_000),
-  mi: scale("mph", 1, mpsPerMph),
+  km: linear("km/h", 3_600, 1_000),
+  mi: linear("mph", 1, mpsPerMph),
 };
 
 /** The paces, in s/m, by the Distance unit: minutes per km or per mile. */
 const pace: Record<ResolvedUnits["distance"], Conversion> = {
-  km: scale("min/km", 1_000, 60),
-  mi: scale("min/mi", mPerMi, 60),
+  km: linear("min/km", 1_000, 60),
+  mi: linear("min/mi", mPerMi, 60),
 };
 
 /** The masses of nutrients, in kg, by the display unit of their type. */
 const mass: Record<NonNullable<Metric["displayUnit"]>, Conversion> = {
-  g: scale("g", 1_000, 1),
-  mg: scale("mg", 1_000_000, 1),
-  mcg: scale("mcg", 1_000_000_000, 1),
+  g: linear("g", 1_000, 1),
+  mg: linear("mg", 1_000_000, 1),
+  mcg: linear("mcg", 1_000_000_000, 1),
 };
 
 /**
@@ -184,12 +189,12 @@ export function metricConversion(
       return speed[units.distance];
     case "mass":
       return type.displayUnit === undefined
-        ? same(type.unit)
+        ? identity(type.unit)
         : mass[type.displayUnit];
     default:
       // No dimension, or one that a newer server sends and this client does
       // not know: the canonical unit, which is right whatever the units.
-      return same(type.unit);
+      return identity(type.unit);
   }
 }
 

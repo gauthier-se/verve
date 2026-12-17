@@ -946,7 +946,7 @@
     "degC": "{{value}} °C",
     "degF": "{{value}} °F",
     "ft": "{{value}} ft",
-    "ftIn": "{{ft}} ft {{in}} in",
+    "ftIn": "{{whole}} ft {{rest}} in",
     "g": "{{value}} g",
     "in": "{{value}} in",
     "kcal": "{{value}} kcal",
@@ -964,7 +964,7 @@
     "mph": "{{value}} mph",
     "other": "{{value}} {{unit}}",
     "st": "{{value}} st",
-    "stLb": "{{st}} st {{lb}} lb"
+    "stLb": "{{whole}} st {{rest}} lb"
   },
   "upload": {
     "announce": "{{percent}} envoyés.",

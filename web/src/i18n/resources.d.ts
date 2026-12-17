@@ -1023,7 +1023,7 @@ export default interface Resources {
       "degC": "{{value}} °C",
       "degF": "{{value}} °F",
       "ft": "{{value}} ft",
-      "ftIn": "{{ft}} ft {{in}} in",
+      "ftIn": "{{whole}} ft {{rest}} in",
       "g": "{{value}} g",
       "in": "{{value}} in",
       "kJ": "{{value}} kJ",
@@ -1041,7 +1041,7 @@ export default interface Resources {
       "mph": "{{value}} mph",
       "other": "{{value}} {{unit}}",
       "st": "{{value}} st",
-      "stLb": "{{st}} st {{lb}} lb"
+      "stLb": "{{whole}} st {{rest}} lb"
     },
     "upload": {
       "announce": "Upload {{percent}} done.",

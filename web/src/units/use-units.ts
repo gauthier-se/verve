@@ -13,7 +13,11 @@ import {
   workoutConversion,
   type WorkoutField,
 } from "@/units/convert";
-import { type Formatter, unitFormatter } from "@/units/format";
+import {
+  differenceFormatter,
+  type Formatter,
+  unitFormatter,
+} from "@/units/format";
 import { type ResolvedUnits, resolveUnits } from "@/units/resolve";
 
 /**
@@ -24,6 +28,11 @@ import { type ResolvedUnits, resolveUnits } from "@/units/resolve";
 export interface UnitView extends Conversion {
   /** Writes a value in the unit shown, already converted, with its unit. */
   readonly format: Formatter;
+  /**
+   * Writes a difference in the unit shown, already converted with
+   * `toDisplayDifference`, with its sign, such as "+1.8 °F".
+   */
+  readonly formatDifference: Formatter;
 }
 
 /** The units of the user, and the views of their types and workouts. */
@@ -62,34 +71,37 @@ const unknownType = { unit: "count" } as const;
  * of the formatters. The view of a type or a field is made once, so that a
  * chart that receives its formatter again receives the same function.
  */
-export function userUnits(
+function userUnits(
   preferences: Pick<Preferences, "unitSystem" | "units">,
   types: readonly Pick<Metric, "key" | "unit" | "dimension" | "displayUnit">[],
-  locale: string,
-  lng: string,
+  { locale, lng }: { locale: string; lng: string },
 ): UserUnits {
   const units = resolveUnits(preferences, locale);
-  const byKey = new Map(types.map((type) => [type.key, type]));
+  const typesByKey = new Map(types.map((type) => [type.key, type]));
   const views = new Map<string, UnitView>();
 
-  function view(id: string, conversion: () => Conversion): UnitView {
-    let made = views.get(id);
-    if (made === undefined) {
-      const converts = conversion();
-      made = { ...converts, format: unitFormatter(converts.unit, lng) };
-      views.set(id, made);
+  function cachedView(id: string, convert: () => Conversion): UnitView {
+    let view = views.get(id);
+    if (view === undefined) {
+      const conversion = convert();
+      view = {
+        ...conversion,
+        format: unitFormatter(conversion.unit, lng),
+        formatDifference: differenceFormatter(conversion.unit, lng),
+      };
+      views.set(id, view);
     }
-    return made;
+    return view;
   }
 
   return {
     units,
     metric: (key) =>
-      view(`metric:${key}`, () =>
-        metricConversion(byKey.get(key) ?? unknownType, units),
+      cachedView(`metric:${key}`, () =>
+        metricConversion(typesByKey.get(key) ?? unknownType, units),
       ),
     workout: (field) =>
-      view(`workout:${field}`, () => workoutConversion(field, units)),
+      cachedView(`workout:${field}`, () => workoutConversion(field, units)),
   };
 }
 
@@ -108,12 +120,10 @@ export function useUnits(): UnitsQuery {
   const data = useMemo(
     () =>
       preferences.data && metrics.data
-        ? userUnits(
-            preferences.data,
-            metrics.data.items,
-            navigator.language,
+        ? userUnits(preferences.data, metrics.data.items, {
+            locale: navigator.language,
             lng,
-          )
+          })
         : undefined,
     [preferences.data, metrics.data, lng],
   );
