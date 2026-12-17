@@ -38,9 +38,15 @@ type ProfileHeight struct {
 	Origin string  `json:"origin" enum:"user,apple_health" doc:"user for a value that the user set, apple_health for the latest value of height."`
 }
 
-// TransformSchema makes each field of the profile take null: Huma cannot make an object nullable,
-// so that the generated client would type the fields without null.
+// TransformSchema makes each field of the profile take null.
 func (Profile) TransformSchema(_ huma.Registry, s *huma.Schema) *huma.Schema {
+	return nullableObjects(s)
+}
+
+// nullableObjects makes each property of s that is an object, a reference to another schema, take
+// null: Huma cannot make an object nullable, so that the generated client would type it without
+// null.
+func nullableObjects(s *huma.Schema) *huma.Schema {
 	for name, property := range s.Properties {
 		if property.Ref == "" {
 			continue

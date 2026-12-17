@@ -91,7 +91,10 @@ func EffectiveHeartRate(ctx context.Context, repos store.Repositories, clk clock
 
 	today := clk.Now().In(loc)
 	year, month, date := today.Date()
-	tomorrow := time.Date(year, month, date+1, 0, 0, 0, 0, loc).UTC()
+	// midnight returns the local midnight that starts the day years and days after today.
+	midnight := func(years, days int) time.Time {
+		return time.Date(year+years, month, date+days, 0, 0, 0, 0, loc).UTC()
+	}
 
 	in := heartRateInputs{settings: prefs.HeartRate, today: today}
 	if profile.DateOfBirth != nil {
@@ -100,7 +103,7 @@ func EffectiveHeartRate(ctx context.Context, repos store.Repositories, clk clock
 
 	if prefs.HeartRate.RestingHeartRate == nil {
 		rows, err := listDaily(ctx, repos, userID, restingHeartRateKey,
-			time.Date(year, month, date-29, 0, 0, 0, 0, loc).UTC(), tomorrow)
+			midnight(0, -29), midnight(0, 1))
 		if err != nil {
 			return HeartRate{}, err
 		}
@@ -111,7 +114,7 @@ func EffectiveHeartRate(ctx context.Context, repos store.Repositories, clk clock
 	}
 
 	rows, err := listDaily(ctx, repos, userID, heartRateKey,
-		time.Date(year-1, month, date+1, 0, 0, 0, 0, loc).UTC(), tomorrow)
+		midnight(-1, 1), midnight(0, 1))
 	if err != nil {
 		return HeartRate{}, err
 	}
@@ -234,7 +237,7 @@ func manualValue(bpm *int) *HeartRateValue {
 // custom. It returns nil when the method needs a value that hr lacks.
 func zones(hr HeartRate, bounds []int) []int {
 	if hr.ZoneMethod == ZoneMethodCustom {
-		return bounds
+		return slices.Clone(bounds)
 	}
 
 	if bounds == nil {
@@ -245,20 +248,21 @@ func zones(hr HeartRate, bounds []int) []int {
 		return nil
 	}
 
-	floor, reserve := 0, hr.MaxHeartRate.Value
+	// Each zone starts at base plus its bound in percent of span: the maximum for percent_max.
+	base, span := 0, hr.MaxHeartRate.Value
 
 	if hr.ZoneMethod == ZoneMethodKarvonen {
 		if hr.RestingHeartRate == nil {
 			return nil
 		}
 
-		floor, reserve = hr.RestingHeartRate.Value, hr.MaxHeartRate.Value-hr.RestingHeartRate.Value
+		base, span = hr.RestingHeartRate.Value, hr.MaxHeartRate.Value-hr.RestingHeartRate.Value
 	}
 
 	lowers := make([]int, len(bounds))
 	for i, bound := range bounds {
-		// bound x reserve / 100 is exact in floating point at its halves, which round up.
-		lowers[i] = floor + int(math.Round(float64(bound*reserve)/100))
+		// bound x span / 100 is exact in floating point at its halves, which round up.
+		lowers[i] = base + int(math.Round(float64(bound*span)/100))
 	}
 
 	return lowers

@@ -33,21 +33,9 @@ type EffectiveRestingHeartRate struct {
 	Origin string `json:"origin" enum:"manual,median" doc:"manual for a value that the user set, median for the median of the daily means of resting_heart_rate of the last 30 days."`
 }
 
-// TransformSchema makes the maximum and the resting heart rate take null: Huma cannot make an object
-// nullable, so that the generated client would type them without null.
+// TransformSchema makes the maximum and the resting heart rate take null.
 func (EffectiveHeartRate) TransformSchema(_ huma.Registry, s *huma.Schema) *huma.Schema {
-	for name, property := range s.Properties {
-		if property.Ref == "" {
-			continue
-		}
-
-		s.Properties[name] = &huma.Schema{
-			Description: property.Description,
-			AnyOf:       []*huma.Schema{{Ref: property.Ref}, {Type: huma.TypeNull}},
-		}
-	}
-
-	return s
+	return nullableObjects(s)
 }
 
 // heartRateOutput is the response of GET /api/v1/account/heart-rate.
