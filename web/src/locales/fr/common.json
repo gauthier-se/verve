@@ -627,6 +627,55 @@
     "home": "Retour à l'accueil",
     "title": "Page introuvable"
   },
+  "preferences": {
+    "default": "{{value}} (par défaut)",
+    "display": {
+      "dimensions": {
+        "distance": "Distance",
+        "elevation": "Altitude",
+        "energy": "Énergie",
+        "height": "Taille",
+        "temperature": "Température",
+        "weight": "Poids"
+      },
+      "language": "Langue",
+      "languages": {
+        "en": "English",
+        "fr": "Français"
+      },
+      "saved": "Préférences d'affichage enregistrées.",
+      "theme": "Thème",
+      "themes": {
+        "dark": "Sombre",
+        "light": "Clair",
+        "system": "Système"
+      },
+      "title": "Affichage",
+      "unitNames": {
+        "cm": "cm",
+        "degC": "°C",
+        "degF": "°F",
+        "ft": "ft",
+        "ftin": "ft et in",
+        "kcal": "kcal",
+        "kg": "kg",
+        "kJ": "kJ",
+        "km": "km",
+        "lb": "lb",
+        "m": "m",
+        "mi": "mi",
+        "st": "st et lb"
+      },
+      "units": "Unités",
+      "unitSystem": "Système d'unités",
+      "unitSystems": {
+        "imperial": "Impérial",
+        "metric": "Métrique"
+      }
+    },
+    "save": "Enregistrer",
+    "title": "Préférences"
+  },
   "rateLimitedWait": "Trop de tentatives. Réessayez dans {{wait}}.",
   "resetPassword": {
     "confirmation": "Confirmer le mot de passe",

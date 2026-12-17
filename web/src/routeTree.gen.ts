@@ -28,6 +28,7 @@ import { Route as AuthenticatedSettingsIndexRouteImport } from './routes/_authen
 import { Route as AuthenticatedSettingsAccountRouteImport } from './routes/_authenticated/settings/account'
 import { Route as AuthenticatedSettingsBlockRulesRouteImport } from './routes/_authenticated/settings/block-rules'
 import { Route as AuthenticatedSettingsHealthAutoExportRouteImport } from './routes/_authenticated/settings/health-auto-export'
+import { Route as AuthenticatedSettingsPreferencesRouteImport } from './routes/_authenticated/settings/preferences'
 import { Route as AuthenticatedSettingsPrioritiesRouteImport } from './routes/_authenticated/settings/priorities'
 import { Route as AuthenticatedSettingsSecurityRouteImport } from './routes/_authenticated/settings/security'
 import { Route as AuthenticatedSettingsSessionsRouteImport } from './routes/_authenticated/settings/sessions'
@@ -134,6 +135,12 @@ const AuthenticatedSettingsHealthAutoExportRoute =
     path: '/health-auto-export',
     getParentRoute: () => AuthenticatedSettingsRoute,
   } as any)
+const AuthenticatedSettingsPreferencesRoute =
+  AuthenticatedSettingsPreferencesRouteImport.update({
+    id: '/preferences',
+    path: '/preferences',
+    getParentRoute: () => AuthenticatedSettingsRoute,
+  } as any)
 const AuthenticatedSettingsPrioritiesRoute =
   AuthenticatedSettingsPrioritiesRouteImport.update({
     id: '/priorities',
@@ -188,6 +195,7 @@ export interface FileRoutesByFullPath {
   '/settings/account': typeof AuthenticatedSettingsAccountRoute
   '/settings/block-rules': typeof AuthenticatedSettingsBlockRulesRoute
   '/settings/health-auto-export': typeof AuthenticatedSettingsHealthAutoExportRoute
+  '/settings/preferences': typeof AuthenticatedSettingsPreferencesRoute
   '/settings/priorities': typeof AuthenticatedSettingsPrioritiesRoute
   '/settings/security': typeof AuthenticatedSettingsSecurityRoute
   '/settings/sessions': typeof AuthenticatedSettingsSessionsRoute
@@ -212,6 +220,7 @@ export interface FileRoutesByTo {
   '/settings/account': typeof AuthenticatedSettingsAccountRoute
   '/settings/block-rules': typeof AuthenticatedSettingsBlockRulesRoute
   '/settings/health-auto-export': typeof AuthenticatedSettingsHealthAutoExportRoute
+  '/settings/preferences': typeof AuthenticatedSettingsPreferencesRoute
   '/settings/priorities': typeof AuthenticatedSettingsPrioritiesRoute
   '/settings/security': typeof AuthenticatedSettingsSecurityRoute
   '/settings/sessions': typeof AuthenticatedSettingsSessionsRoute
@@ -240,6 +249,7 @@ export interface FileRoutesById {
   '/_authenticated/settings/account': typeof AuthenticatedSettingsAccountRoute
   '/_authenticated/settings/block-rules': typeof AuthenticatedSettingsBlockRulesRoute
   '/_authenticated/settings/health-auto-export': typeof AuthenticatedSettingsHealthAutoExportRoute
+  '/_authenticated/settings/preferences': typeof AuthenticatedSettingsPreferencesRoute
   '/_authenticated/settings/priorities': typeof AuthenticatedSettingsPrioritiesRoute
   '/_authenticated/settings/security': typeof AuthenticatedSettingsSecurityRoute
   '/_authenticated/settings/sessions': typeof AuthenticatedSettingsSessionsRoute
@@ -268,6 +278,7 @@ export interface FileRouteTypes {
     | '/settings/account'
     | '/settings/block-rules'
     | '/settings/health-auto-export'
+    | '/settings/preferences'
     | '/settings/priorities'
     | '/settings/security'
     | '/settings/sessions'
@@ -292,6 +303,7 @@ export interface FileRouteTypes {
     | '/settings/account'
     | '/settings/block-rules'
     | '/settings/health-auto-export'
+    | '/settings/preferences'
     | '/settings/priorities'
     | '/settings/security'
     | '/settings/sessions'
@@ -319,6 +331,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings/account'
     | '/_authenticated/settings/block-rules'
     | '/_authenticated/settings/health-auto-export'
+    | '/_authenticated/settings/preferences'
     | '/_authenticated/settings/priorities'
     | '/_authenticated/settings/security'
     | '/_authenticated/settings/sessions'
@@ -472,6 +485,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSettingsHealthAutoExportRouteImport
       parentRoute: typeof AuthenticatedSettingsRoute
     }
+    '/_authenticated/settings/preferences': {
+      id: '/_authenticated/settings/preferences'
+      path: '/preferences'
+      fullPath: '/settings/preferences'
+      preLoaderRoute: typeof AuthenticatedSettingsPreferencesRouteImport
+      parentRoute: typeof AuthenticatedSettingsRoute
+    }
     '/_authenticated/settings/priorities': {
       id: '/_authenticated/settings/priorities'
       path: '/priorities'
@@ -540,6 +560,7 @@ interface AuthenticatedSettingsRouteChildren {
   AuthenticatedSettingsAccountRoute: typeof AuthenticatedSettingsAccountRoute
   AuthenticatedSettingsBlockRulesRoute: typeof AuthenticatedSettingsBlockRulesRoute
   AuthenticatedSettingsHealthAutoExportRoute: typeof AuthenticatedSettingsHealthAutoExportRoute
+  AuthenticatedSettingsPreferencesRoute: typeof AuthenticatedSettingsPreferencesRoute
   AuthenticatedSettingsPrioritiesRoute: typeof AuthenticatedSettingsPrioritiesRoute
   AuthenticatedSettingsSecurityRoute: typeof AuthenticatedSettingsSecurityRoute
   AuthenticatedSettingsSessionsRoute: typeof AuthenticatedSettingsSessionsRoute
@@ -554,6 +575,7 @@ const AuthenticatedSettingsRouteChildren: AuthenticatedSettingsRouteChildren = {
   AuthenticatedSettingsBlockRulesRoute: AuthenticatedSettingsBlockRulesRoute,
   AuthenticatedSettingsHealthAutoExportRoute:
     AuthenticatedSettingsHealthAutoExportRoute,
+  AuthenticatedSettingsPreferencesRoute: AuthenticatedSettingsPreferencesRoute,
   AuthenticatedSettingsPrioritiesRoute: AuthenticatedSettingsPrioritiesRoute,
   AuthenticatedSettingsSecurityRoute: AuthenticatedSettingsSecurityRoute,
   AuthenticatedSettingsSessionsRoute: AuthenticatedSettingsSessionsRoute,

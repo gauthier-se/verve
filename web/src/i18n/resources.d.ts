@@ -708,6 +708,55 @@ export default interface Resources {
       "home": "Back to home",
       "title": "Page not found"
     },
+    "preferences": {
+      "default": "{{value}} (default)",
+      "display": {
+        "dimensions": {
+          "distance": "Distance",
+          "elevation": "Elevation",
+          "energy": "Energy",
+          "height": "Height",
+          "temperature": "Temperature",
+          "weight": "Weight"
+        },
+        "language": "Language",
+        "languages": {
+          "en": "English",
+          "fr": "Français"
+        },
+        "saved": "Display preferences saved.",
+        "theme": "Theme",
+        "themes": {
+          "dark": "Dark",
+          "light": "Light",
+          "system": "System"
+        },
+        "title": "Display",
+        "unitNames": {
+          "cm": "cm",
+          "degC": "°C",
+          "degF": "°F",
+          "ft": "ft",
+          "ftin": "ft and in",
+          "kJ": "kJ",
+          "kcal": "kcal",
+          "kg": "kg",
+          "km": "km",
+          "lb": "lb",
+          "m": "m",
+          "mi": "mi",
+          "st": "st and lb"
+        },
+        "unitSystem": "Unit system",
+        "unitSystems": {
+          "imperial": "Imperial",
+          "metric": "Metric"
+        },
+        "units": "Units"
+      },
+      "save": "Save",
+      "title": "Preferences"
+    },
     "rateLimitedWait": "Too many attempts. Try again in {{wait}}.",
     "resetPassword": {
       "confirmation": "Confirm password",
