@@ -1,8 +1,9 @@
-import { act, screen, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
+import { stubColorScheme } from "@/test/color-scheme";
 import { answerDefaultLanguage, stubBrowserLanguages } from "@/test/language";
 import { stubLocationAssign } from "@/test/location";
 import { answerPreferences, noPreferences } from "@/test/preferences";
@@ -197,5 +198,75 @@ describe("language", () => {
       await screen.findByRole("heading", { level: 1, name: "Log in" }),
     ).toBeInTheDocument();
     expect(document.documentElement.lang).toBe("en");
+  });
+});
+
+describe("theme", () => {
+  /** Whether `<html>` shows the dark theme. */
+  function isDark() {
+    return document.documentElement.classList.contains("dark");
+  }
+
+  it("given a signed-in user with the theme dark and a light system, then the app is dark", async () => {
+    stubColorScheme("light");
+    answerPreferences({ ...noPreferences, theme: "dark" });
+    renderWithSession("/");
+    await screen.findByRole("button", { name: "Sign out" });
+
+    await waitFor(() => {
+      expect(isDark()).toBe(true);
+    });
+  });
+
+  it("given a signed-in user with the theme light and a dark system, then the app is light", async () => {
+    stubColorScheme("dark");
+    answerPreferences({ ...noPreferences, theme: "light" });
+    renderWithSession("/");
+    await screen.findByRole("button", { name: "Sign out" });
+
+    await waitFor(() => {
+      expect(isDark()).toBe(false);
+    });
+  });
+
+  it("given a signed-in user without a theme and a dark system, when the system turns light while the app is open, then the app follows it", async () => {
+    const system = stubColorScheme("dark");
+    renderWithSession("/");
+    await screen.findByRole("button", { name: "Sign out" });
+    await waitFor(() => {
+      expect(isDark()).toBe(true);
+    });
+
+    act(() => {
+      system.change("light");
+    });
+
+    expect(isDark()).toBe(false);
+  });
+
+  it("given a dark system, when the login page opens, then it is dark", async () => {
+    stubColorScheme("dark");
+    server.use(...fakeAuth({ user: member }));
+    renderRoute("/login");
+
+    await screen.findByRole("heading", { level: 1, name: "Log in" });
+    expect(isDark()).toBe(true);
+  });
+
+  it("given a signed-in user with the theme dark and a light system, when they sign out, then the login page is light", async () => {
+    const user = userEvent.setup();
+    stubColorScheme("light");
+    answerPreferences({ ...noPreferences, theme: "dark" });
+    renderWithSession("/");
+    await waitFor(() => {
+      expect(isDark()).toBe(true);
+    });
+
+    await user.click(screen.getByRole("button", { name: "Sign out" }));
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Log in" }),
+    ).toBeInTheDocument();
+    expect(isDark()).toBe(false);
   });
 });
