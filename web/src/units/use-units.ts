@@ -97,7 +97,7 @@ export function userUnits(
  * The units and the formatters of the user, from their preferences and the
  * metric types, read through the generated client, in the language of the
  * app. The only place where components get them: no other code converts
- * units ([ADR 0016], Units).
+ * units (ADR 0016, Units).
  */
 export function useUnits(): UnitsQuery {
   const { i18n } = useTranslation();

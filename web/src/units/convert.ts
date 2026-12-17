@@ -157,7 +157,7 @@ const mass: Record<NonNullable<Metric["displayUnit"]>, Conversion> = {
 
 /**
  * How the values of a metric type show in `units`, from the dimension of the
- * type ([User preferences and profile] FR-2): a type without a dimension,
+ * type (FR-2 of docs/features/user-preferences-and-profile.md): a type without a dimension,
  * uncurated types included, keeps its canonical unit, and a `mass` shows in
  * the display unit of its type whatever the units of the user.
  */
