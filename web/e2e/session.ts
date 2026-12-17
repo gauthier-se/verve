@@ -12,6 +12,37 @@ export async function fakeImports(page: Page, items: unknown[] = []) {
   );
 }
 
+/** The preferences of the faked session, without any choice. */
+const noPreferences = {
+  timezone: "Europe/Paris",
+  language: null,
+  unitSystem: null,
+  units: {
+    weight: null,
+    distance: null,
+    height: null,
+    energy: null,
+    temperature: null,
+    elevation: null,
+  },
+  theme: null,
+  weekStart: null,
+  sleepWindowStart: null,
+  staleThresholdHours: null,
+  goals: {
+    steps: null,
+    sleepMinutes: null,
+    exerciseMinutesPerWeek: null,
+  },
+  heartRate: {
+    maxHeartRate: null,
+    restingHeartRate: null,
+    zoneMethod: null,
+    zoneBounds: null,
+  },
+  todayLayout: null,
+};
+
 /**
  * Answers the preferences of the faked session, without any choice, which
  * the app shell reads on every protected page to apply the language and the
@@ -19,38 +50,26 @@ export async function fakeImports(page: Page, items: unknown[] = []) {
  */
 export async function fakePreferences(page: Page) {
   await page.route("/api/v1/account/preferences", (route) =>
-    route.fulfill({
-      json: {
-        timezone: "Europe/Paris",
-        language: null,
-        unitSystem: null,
-        units: {
-          weight: null,
-          distance: null,
-          height: null,
-          energy: null,
-          temperature: null,
-          elevation: null,
-        },
-        theme: null,
-        weekStart: null,
-        sleepWindowStart: null,
-        staleThresholdHours: null,
-        goals: {
-          steps: null,
-          sleepMinutes: null,
-          exerciseMinutesPerWeek: null,
-        },
-        heartRate: {
-          maxHeartRate: null,
-          restingHeartRate: null,
-          zoneMethod: null,
-          zoneBounds: null,
-        },
-        todayLayout: null,
-      },
-    }),
+    route.fulfill({ json: noPreferences }),
   );
+}
+
+/**
+ * Answers the preferences of the faked session, starting without any
+ * choice, and stores the preferences that a PATCH sends, as the server does
+ * for the whole objects that the preferences page sends.
+ */
+export async function fakeEditablePreferences(page: Page) {
+  let stored: Record<string, unknown> = noPreferences;
+  await page.route("/api/v1/account/preferences", async (route) => {
+    if (route.request().method() === "PATCH") {
+      stored = {
+        ...stored,
+        ...(route.request().postDataJSON() as Record<string, unknown>),
+      };
+    }
+    await route.fulfill({ json: stored });
+  });
 }
 
 /**

@@ -4,7 +4,6 @@ import { useTranslation } from "react-i18next";
 import { AccountDetails } from "@/components/account/account-details";
 import { DeleteAccount } from "@/components/account/delete-account";
 import { PasswordForm } from "@/components/account/password-form";
-import { TimezoneForm } from "@/components/account/timezone-form";
 
 export const Route = createFileRoute("/_authenticated/settings/account")({
   component: Account,
@@ -12,7 +11,8 @@ export const Route = createFileRoute("/_authenticated/settings/account")({
 
 /**
  * The account of the user of the session: its details, the change of its
- * password and of its timezone, and its deletion.
+ * password, and its deletion. Its timezone is in the Time section of the
+ * preferences page.
  */
 function Account() {
   const { t } = useTranslation();
@@ -27,7 +27,6 @@ function Account() {
         <AccountDetails user={user} />
       </div>
       <PasswordForm />
-      <TimezoneForm user={user} />
       <DeleteAccount />
     </div>
   );

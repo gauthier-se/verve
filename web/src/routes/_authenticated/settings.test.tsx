@@ -13,6 +13,7 @@ const settings = {
     navigation: "Settings",
     pages: [
       { name: "Account", path: "/settings/account" },
+      { name: "Preferences", path: "/settings/preferences" },
       { name: "Sessions", path: "/settings/sessions" },
       { name: "Security activity", path: "/settings/security" },
       { name: "API tokens", path: "/settings/tokens" },
@@ -26,6 +27,7 @@ const settings = {
     navigation: "Paramètres",
     pages: [
       { name: "Compte", path: "/settings/account" },
+      { name: "Préférences", path: "/settings/preferences" },
       { name: "Sessions", path: "/settings/sessions" },
       { name: "Activité de sécurité", path: "/settings/security" },
       { name: "Jetons d'API", path: "/settings/tokens" },
