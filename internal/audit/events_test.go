@@ -56,7 +56,8 @@ func eventsByConstructor() map[string]Event {
 		"BlockRuleCreated": BlockRuleCreated(7, BlockRule{
 			ID: 5, Level: store.BlockSourceAndType, SourceID: 3, Type: "body_mass", Origin: store.BlockManual,
 		}),
-		"BlockRuleRemoved": BlockRuleRemoved(7, BlockRule{ID: 5, Level: store.BlockRecord, Origin: store.BlockDeletion}),
+		"BlockRuleRemoved":        BlockRuleRemoved(7, BlockRule{ID: 5, Level: store.BlockRecord, Origin: store.BlockDeletion}),
+		"InstanceSettingsChanged": InstanceSettingsChanged(1, []string{"default_language"}),
 	}
 }
 
@@ -808,4 +809,25 @@ func TestBlockRuleCreatedAndRemoved(t *testing.T) {
 
 	require.Equal(t, "block_rule.created", TypeBlockRuleCreated)
 	require.Equal(t, "block_rule.removed", TypeBlockRuleRemoved)
+}
+
+// Given a change of the instance settings, then instance.settings_changed has the admin as actor, no
+// subject, and the keys of the settings it changed in the payload, never their values. It is never
+// aggregated.
+func TestInstanceSettingsChanged(t *testing.T) {
+	t.Parallel()
+
+	event := InstanceSettingsChanged(1, []string{"default_language", "map_mode"})
+
+	require.Equal(t, TypeInstanceSettingsChanged, event.eventType)
+	require.Equal(t, int64(1), event.actorID)
+	require.Zero(t, event.subjectID)
+	require.False(t, event.aggregateOnClientIP)
+	require.Empty(t, event.aggregationKey)
+
+	data, err := json.Marshal(event.payload)
+	require.NoError(t, err)
+	require.JSONEq(t, `{"keys":["default_language","map_mode"]}`, string(data))
+
+	require.Equal(t, "instance.settings_changed", TypeInstanceSettingsChanged)
 }
