@@ -21,6 +21,7 @@ function Settings() {
       label={t("settings.navigation")}
       pages={[
         { to: "/settings/account", label: t("account.title") },
+        { to: "/settings/preferences", label: t("preferences.title") },
         { to: "/settings/sessions", label: t("sessions.title") },
         { to: "/settings/security", label: t("securityActivity.title") },
         { to: "/settings/tokens", label: t("tokens.title") },
