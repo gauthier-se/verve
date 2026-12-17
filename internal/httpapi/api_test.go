@@ -29,8 +29,8 @@ func apiHandler() http.Handler {
 	})
 }
 
-// Given GET /api/v1/meta without authentication, then 200 with the name of the application and the
-// build metadata.
+// Given GET /api/v1/meta without authentication, then 200 with the name of the application, the
+// build metadata and the default language of the instance.
 func TestAPI_GetMetaReturnsBuild(t *testing.T) {
 	t.Parallel()
 
@@ -38,7 +38,7 @@ func TestAPI_GetMetaReturnsBuild(t *testing.T) {
 
 	require.Equal(t, http.StatusOK, rec.Code)
 	require.Equal(t, "application/json", rec.Header().Get("Content-Type"))
-	require.JSONEq(t, `{"name":"Verve","version":"1.2.3","commit":"abc1234","buildDate":"2026-10-28T10:00:00Z"}`,
+	require.JSONEq(t, `{"name":"Verve","version":"1.2.3","commit":"abc1234","buildDate":"2026-10-28T10:00:00Z","defaultLanguage":"en"}`,
 		rec.Body.String())
 }
 
