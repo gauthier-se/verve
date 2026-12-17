@@ -65,6 +65,16 @@ describe("resolveLanguage", () => {
     },
   );
 
+  it("given a language preference that Verve does not know, as a newer server can send, then the order without a preference applies", () => {
+    expect(
+      resolveLanguage({
+        preference: "de",
+        browserLanguages: ["fr-FR"],
+        defaultLanguage: "en",
+      }),
+    ).toBe("fr");
+  });
+
   it("given a page without a session, which has no preference, then a French browser gives French whatever the default language", () => {
     expect(
       resolveLanguage({
