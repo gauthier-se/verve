@@ -1,10 +1,21 @@
 package preferences
 
 import (
+	"context"
+	"errors"
+	"fmt"
 	"math"
+	"slices"
 	"time"
 
+	"github.com/gauthier-se/verve/internal/clock"
 	"github.com/gauthier-se/verve/internal/store"
+)
+
+// The keys of the metric types that the effective heart rate values read.
+const (
+	heartRateKey        = "heart_rate"
+	restingHeartRateKey = "resting_heart_rate"
 )
 
 // HeartRateOrigin is where an effective heart rate comes from (FR-8).
@@ -36,6 +47,9 @@ type HeartRate struct {
 	ZoneMethod string
 	// Zones are the lower bounds of the 5 zones in bpm, nil when the method needs an unknown value.
 	Zones []int
+	// SuggestedMaxHeartRate is the highest daily maximum of heart_rate of the last 12 months, in
+	// bpm, when it exceeds the maximum or the maximum is unknown, and nil otherwise.
+	SuggestedMaxHeartRate *int
 }
 
 // defaultZoneBounds are the lower bounds of the zones in percent when the user set none (FR-8).
@@ -48,13 +62,94 @@ type heartRateInputs struct {
 	dateOfBirth *time.Time
 	// today is the date of the user, in their timezone: only its year, month and day count.
 	today time.Time
+	// restingMeans are the daily means of resting_heart_rate of the last 30 days.
+	restingMeans []float64
+	// highestMax is the highest daily maximum of heart_rate of the last 12 months, nil without one.
+	highestMax *float64
+}
+
+// EffectiveHeartRate returns the effective heart rate values of the user of userID (FR-8), read
+// through repos, today being the date of the time of clk in their timezone: from their heart rate
+// settings, their date of birth, the daily aggregates of resting_heart_rate of the 30 days that end
+// today, and those of heart_rate of the 12 months that end today, from the day after the same date
+// a year before. It returns store.ErrNotFound when no user has userID.
+func EffectiveHeartRate(ctx context.Context, repos store.Repositories, clk clock.Clock, userID int64) (HeartRate, error) {
+	prefs, err := repos.Preferences().Get(ctx, userID)
+	if err != nil {
+		return HeartRate{}, err
+	}
+
+	loc, err := LocationOf(prefs)
+	if err != nil {
+		return HeartRate{}, fmt.Errorf("load timezone of user %d: %w", userID, err)
+	}
+
+	profile, err := repos.Profiles().Get(ctx, userID)
+	if err != nil {
+		return HeartRate{}, err
+	}
+
+	today := clk.Now().In(loc)
+	year, month, date := today.Date()
+	tomorrow := time.Date(year, month, date+1, 0, 0, 0, 0, loc).UTC()
+
+	in := heartRateInputs{settings: prefs.HeartRate, today: today}
+	if profile.DateOfBirth != nil {
+		in.dateOfBirth = &profile.DateOfBirth.Value
+	}
+
+	if prefs.HeartRate.RestingHeartRate == nil {
+		rows, err := listDaily(ctx, repos, userID, restingHeartRateKey,
+			time.Date(year, month, date-29, 0, 0, 0, 0, loc).UTC(), tomorrow)
+		if err != nil {
+			return HeartRate{}, err
+		}
+
+		for _, row := range rows {
+			in.restingMeans = append(in.restingMeans, row.Sum/float64(row.Count))
+		}
+	}
+
+	rows, err := listDaily(ctx, repos, userID, heartRateKey,
+		time.Date(year-1, month, date+1, 0, 0, 0, 0, loc).UTC(), tomorrow)
+	if err != nil {
+		return HeartRate{}, err
+	}
+
+	for _, row := range rows {
+		if row.Max != nil && (in.highestMax == nil || *row.Max > *in.highestMax) {
+			in.highestMax = row.Max
+		}
+	}
+
+	return computeHeartRate(in), nil
+}
+
+// listDaily returns the daily rows of the user of userID and of the type of key that start in
+// [from, to), read through repos, or none without the type in the catalog.
+func listDaily(ctx context.Context, repos store.Repositories, userID int64, key string, from, to time.Time) ([]store.AggregateRow, error) {
+	metricType, err := repos.MetricTypes().GetByKey(ctx, key)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil, nil
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("read daily %s: %w", key, err)
+	}
+
+	rows, err := repos.Aggregates().ListDaily(ctx, userID, metricType.ID, from, to)
+	if err != nil {
+		return nil, fmt.Errorf("read daily %s: %w", key, err)
+	}
+
+	return rows, nil
 }
 
 // computeHeartRate returns the effective heart rate values of in (FR-8).
 func computeHeartRate(in heartRateInputs) HeartRate {
 	hr := HeartRate{
 		MaxHeartRate:     maxHeartRate(in),
-		RestingHeartRate: manualValue(in.settings.RestingHeartRate),
+		RestingHeartRate: restingHeartRate(in),
 		ZoneMethod:       ZoneMethodPercentMax,
 	}
 
@@ -64,7 +159,33 @@ func computeHeartRate(in heartRateInputs) HeartRate {
 
 	hr.Zones = zones(hr, in.settings.ZoneBounds)
 
+	if in.highestMax != nil {
+		highest := int(math.Round(*in.highestMax))
+		if hr.MaxHeartRate == nil || highest > hr.MaxHeartRate.Value {
+			hr.SuggestedMaxHeartRate = &highest
+		}
+	}
+
 	return hr
+}
+
+// restingHeartRate returns the manual resting heart rate of in, or without one the median of its
+// daily means rounded to the nearest bpm, the mean of the two middle ones for an even count, or nil
+// without a daily mean.
+func restingHeartRate(in heartRateInputs) *HeartRateValue {
+	if in.settings.RestingHeartRate != nil || len(in.restingMeans) == 0 {
+		return manualValue(in.settings.RestingHeartRate)
+	}
+
+	means := slices.Sorted(slices.Values(in.restingMeans))
+	middle := len(means) / 2
+
+	value := means[middle]
+	if len(means)%2 == 0 {
+		value = (means[middle-1] + means[middle]) / 2
+	}
+
+	return &HeartRateValue{Value: int(math.Round(value)), Origin: HeartRateMedian}
 }
 
 // maxHeartRate returns the manual maximum of in, or without one the Tanaka estimate of the age of
