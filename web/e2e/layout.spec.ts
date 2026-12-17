@@ -9,6 +9,7 @@ import {
   currentSession,
   fakeAdminSession,
   fakeAdminStatus,
+  fakeEditablePreferences,
   fakeImports,
   fakePreferences,
 } from "./session";
@@ -336,6 +337,7 @@ test("given a phone screen and tokens, when the tokens page loads, then the page
 /** The settings pages, in the order of their navigation. */
 const settingsPages = [
   "Account",
+  "Preferences",
   "Sessions",
   "Security activity",
   "API tokens",
@@ -360,7 +362,7 @@ test("given a phone screen, when a settings page loads, then its navigation is a
   // The side list of wide screens is in the page, hidden.
   await expect(
     navigation.getByRole("link", { includeHidden: true }),
-  ).toHaveCount(8);
+  ).toHaveCount(settingsPages.length);
   await expect(navigation.getByRole("link")).toHaveCount(0);
   const triggerBox = await visibleBounds(trigger);
   expect(triggerBox.y + triggerBox.height).toBeLessThanOrEqual(
@@ -383,15 +385,69 @@ test("given a phone screen, when a settings page loads, then its navigation is a
   await expect(menu.getByRole("menuitem", { name: "Account" })).toBeFocused();
   await page.keyboard.press("ArrowDown");
   // The menu moves the focus after the key press.
-  await expect(menu.getByRole("menuitem", { name: "Sessions" })).toBeFocused();
+  await expect(
+    menu.getByRole("menuitem", { name: "Preferences" }),
+  ).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(
-    main.getByRole("heading", { level: 1, name: "Sessions" }),
+    main.getByRole("heading", { level: 1, name: "Preferences" }),
   ).toBeVisible();
-  expect(new URL(page.url()).pathname).toBe("/settings/sessions");
+  expect(new URL(page.url()).pathname).toBe("/settings/preferences");
   await expect(
-    navigation.getByRole("button", { name: "Sessions" }),
+    navigation.getByRole("button", { name: "Preferences" }),
   ).toBeVisible();
+});
+
+test("given a phone screen, when the preferences page loads, then it fits without horizontal scroll, its controls are touch targets, and a saved language and theme apply at once", async ({
+  page,
+}) => {
+  await fakeAdminSession(page);
+  // Registered last, it answers before the preferences of the session.
+  await fakeEditablePreferences(page);
+
+  await page.goto("/settings/preferences");
+  const main = page.getByRole("main");
+  const display = main.getByRole("form", { name: "Display" });
+  await expect(
+    main.getByRole("heading", { level: 1, name: "Preferences" }),
+  ).toBeVisible();
+  await expect(display).toBeVisible();
+  for (const name of ["Display", "Time", "Goals"]) {
+    await expect(main.getByRole("form", { name })).toBeVisible();
+  }
+  await expectNoHorizontalScroll(page);
+  for (const control of await main
+    .getByRole("form")
+    .locator("select, input, button")
+    .all()) {
+    await expectTouchTarget(control);
+  }
+
+  // The longest preview of a unit.
+  await display
+    .getByRole("combobox", { name: "Weight", exact: true })
+    .selectOption({ label: "st and lb" });
+  await expect(
+    display.getByText("11 st 5.6 lb", { exact: true }),
+  ).toBeVisible();
+  await expectNoHorizontalScroll(page);
+
+  await display
+    .getByRole("combobox", { name: "Language", exact: true })
+    .selectOption({ label: "Français" });
+  await display
+    .getByRole("combobox", { name: "Theme", exact: true })
+    .selectOption({ label: "Dark" });
+  await display.getByRole("button", { name: "Save" }).click();
+
+  await expect(
+    main.getByRole("heading", { level: 1, name: "Préférences" }),
+  ).toBeVisible();
+  await expect(page.locator("html")).toHaveClass(/(^|\s)dark(\s|$)/);
+  await expect(
+    main.getByRole("form", { name: "Affichage" }).getByRole("status"),
+  ).toHaveText("Préférences d'affichage enregistrées.");
+  await expectNoHorizontalScroll(page);
 });
 
 test("given a phone screen and sessions, when the sessions page loads, then the page fits without horizontal scroll, the table scrolls on its own with the current session highlighted, and the confirmations fit", async ({

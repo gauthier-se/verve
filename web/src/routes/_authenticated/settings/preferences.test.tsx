@@ -1,16 +1,20 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { http } from "msw";
+import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { CurrentUser, Preferences } from "@/api/generated";
 import { startInLanguage, stubBrowserLanguages } from "@/test/language";
 import { fakePreferences, noPreferences } from "@/test/preferences";
+import { fakeMetrics } from "@/test/priorities";
 import { rejection } from "@/test/problem";
 import { renderWithSession } from "@/test/render";
 import { member, server } from "@/test/server";
 import { preferencesPath, stubBrowserTimezone } from "@/test/timezone";
 import { dashboardToken, fakeTokens } from "@/test/tokens";
+import { useUnits } from "@/units/use-units";
 
 /**
  * Opens the preferences page with `preferences` stored for the user of the
@@ -59,9 +63,9 @@ function option(select: HTMLElement, name: string | RegExp) {
   return within(select).getByRole<HTMLOptionElement>("option", { name });
 }
 
-/** Saves the section of `form` with its button. */
-async function save(user: UserEvent, form: HTMLElement) {
-  await user.click(within(form).getByRole("button", { name: "Save" }));
+/** Saves the section of `form` with its button, named `name`. */
+async function save(user: UserEvent, form: HTMLElement, name = "Save") {
+  await user.click(within(form).getByRole("button", { name }));
 }
 
 /** Replaces the text of `field` with `text`. */
@@ -74,6 +78,19 @@ async function retype(user: UserEvent, field: HTMLElement, text: string) {
 function englishHour(hour: string, suffix = "") {
   const [time, period] = hour.split(" ");
   return new RegExp(`^${time ?? ""}\\s${period ?? ""}${suffix}$`);
+}
+
+/** Moves the focus with Tab until it reaches `target`. */
+async function tabTo(user: UserEvent, target: HTMLElement) {
+  for (let i = 0; i < 60 && document.activeElement !== target; i++) {
+    await user.tab();
+  }
+  expect(target).toHaveFocus();
+}
+
+/** Whether `<html>` shows the dark theme. */
+function showsDark() {
+  return document.documentElement.classList.contains("dark");
 }
 
 afterEach(() => {
@@ -963,5 +980,393 @@ describe("preferences page", () => {
       expect(theme).toHaveAttribute("aria-invalid", "false");
       expect(theme).not.toHaveAccessibleDescription();
     });
+  });
+
+  describe("applied at once", () => {
+    it("given the display section, when the user saves French as the language, then the page shows in French at once", async () => {
+      const user = userEvent.setup();
+      stubBrowserLanguages(["en-GB"]);
+      await openPreferencesPage();
+      const form = await section("Display");
+
+      await user.selectOptions(
+        within(form).getByRole("combobox", { name: "Language" }),
+        "Français",
+      );
+      await save(user, form);
+
+      expect(
+        await screen.findByRole("heading", { level: 1, name: "Préférences" }),
+      ).toBeInTheDocument();
+      expect(within(form).getByRole("status")).toHaveTextContent(
+        "Préférences d'affichage enregistrées.",
+      );
+      expect(
+        within(form).getByRole("combobox", { name: "Langue" }),
+      ).toHaveDisplayValue("Français");
+    });
+
+    it("given a light system, when the user saves the dark theme, then the page turns dark at once", async () => {
+      const user = userEvent.setup();
+      stubBrowserLanguages(["en-GB"]);
+      await openPreferencesPage();
+      const form = await section("Display");
+      expect(showsDark()).toBe(false);
+
+      await user.selectOptions(
+        within(form).getByRole("combobox", { name: "Theme" }),
+        "Dark",
+      );
+      await save(user, form);
+
+      await waitFor(() => {
+        expect(showsDark()).toBe(true);
+      });
+    });
+
+    it("given the display section, when the user saves units, then the units of the app follow at once", async () => {
+      const user = userEvent.setup();
+      stubBrowserLanguages(["en-GB"]);
+      fakeMetrics();
+      const { queryClient } = await openPreferencesPage();
+      const { result } = renderHook(() => useUnits(), {
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <QueryClientProvider client={queryClient}>
+            {children}
+          </QueryClientProvider>
+        ),
+      });
+      await waitFor(() => {
+        expect(result.current.data?.units.weight).toBe("kg");
+      });
+      const form = await section("Display");
+      const units = within(form).getByRole("group", { name: "Units" });
+
+      await user.selectOptions(
+        within(units).getByRole("combobox", { name: "Weight" }),
+        "lb",
+      );
+      await user.selectOptions(
+        within(form).getByRole("combobox", { name: "Unit system" }),
+        "Imperial",
+      );
+      await save(user, form);
+      await within(form).findByRole("status");
+
+      expect(result.current.data?.units).toEqual({
+        weight: "lb",
+        distance: "mi",
+        height: "ftin",
+        energy: "kcal",
+        temperature: "degF",
+        elevation: "ft",
+      });
+    });
+  });
+
+  describe("keyboard", () => {
+    it("given the keyboard only, when the user tabs through the page, then every control of each section takes the focus in order, labeled", async () => {
+      const user = userEvent.setup();
+      stubBrowserLanguages(["en-GB"]);
+      await openPreferencesPage();
+      const display = await section("Display");
+      const time = await section("Time");
+      const goals = await section("Goals");
+      const units = within(display).getByRole("group", { name: "Units" });
+      const sleep = within(goals).getByRole("group", { name: "Sleep goal" });
+      const controls = [
+        within(display).getByRole("combobox", { name: "Language" }),
+        within(display).getByRole("combobox", { name: "Unit system" }),
+        ...dimensions.map((name) =>
+          within(units).getByRole("combobox", { name }),
+        ),
+        within(display).getByRole("combobox", { name: "Theme" }),
+        within(display).getByRole("button", { name: "Save" }),
+        within(time).getByRole("textbox", { name: "Timezone" }),
+        within(time).getByRole("combobox", { name: "Week start" }),
+        within(time).getByRole("combobox", { name: "Sleep window start" }),
+        within(time).getByRole("textbox", { name: "Stale threshold (hours)" }),
+        within(time).getByRole("button", { name: "Save" }),
+        within(goals).getByRole("textbox", { name: "Daily steps" }),
+        within(sleep).getByRole("textbox", { name: "Hours" }),
+        within(sleep).getByRole("textbox", { name: "Minutes" }),
+        within(goals).getByRole("textbox", {
+          name: "Weekly exercise (minutes)",
+        }),
+        within(goals).getByRole("button", { name: "Save" }),
+      ];
+
+      const [first, ...rest] = controls;
+      if (first === undefined) {
+        throw new Error("the page has no control");
+      }
+      await tabTo(user, first);
+      for (const control of rest) {
+        await user.tab();
+        expect(control).toHaveFocus();
+      }
+    });
+
+    it("given the keyboard only, when the user saves a timezone, then the time section submits with Enter", async () => {
+      const user = userEvent.setup();
+      const { bodies } = await openPreferencesPage();
+      const form = await section("Time");
+
+      await tabTo(
+        user,
+        within(form).getByRole("textbox", { name: "Timezone" }),
+      );
+      await user.keyboard("{Control>}a{/Control}America/New_York{Enter}");
+
+      expect(await within(form).findByRole("status")).toHaveTextContent(
+        "Time preferences saved.",
+      );
+      expect(bodies).toEqual([
+        {
+          timezone: "America/New_York",
+          weekStart: null,
+          sleepWindowStart: null,
+          staleThresholdHours: null,
+        },
+      ]);
+    });
+
+    it("given the keyboard only, when the user goes back to the default of a goal, then the focus goes back to its field", async () => {
+      const user = userEvent.setup();
+      await openPreferencesPage({
+        ...noPreferences,
+        goals: { ...noPreferences.goals, steps: 8000 },
+      });
+      const form = await section("Goals");
+      const steps = within(form).getByRole("textbox", { name: "Daily steps" });
+
+      await tabTo(
+        user,
+        within(form).getByRole("button", {
+          name: "Use the default for Daily steps",
+        }),
+      );
+      await user.keyboard("{Enter}");
+
+      expect(steps).toHaveFocus();
+      expect(steps).toHaveValue("10000");
+      expect(steps).toHaveAccessibleDescription("Default value.");
+    });
+  });
+
+  describe("translation", () => {
+    it("given the app in French, then every text of the page is translated", async () => {
+      await startInLanguage("fr");
+      await openPreferencesPage(noPreferences, "Préférences");
+
+      const display = await section("Affichage");
+      expect(
+        within(display).getByRole("combobox", { name: "Langue" }),
+      ).toHaveDisplayValue("Français (par défaut)");
+      expect(
+        within(display).getByRole("combobox", { name: "Système d'unités" }),
+      ).toHaveDisplayValue("Métrique (par défaut)");
+      const units = within(display).getByRole("group", { name: "Unités" });
+      const frenchUnits = [
+        ["Poids", "kg (par défaut)"],
+        ["Distance", "km (par défaut)"],
+        ["Taille", "cm (par défaut)"],
+        ["Énergie", "kcal (par défaut)"],
+        ["Température", "°C (par défaut)"],
+        ["Altitude", "m (par défaut)"],
+      ];
+      expect(
+        frenchUnits.map(([name = ""]) => [
+          name,
+          within(units).getByRole<HTMLSelectElement>("combobox", { name })
+            .selectedOptions[0]?.textContent,
+        ]),
+      ).toEqual(frenchUnits);
+      expect(
+        within(units).getByRole("combobox", { name: "Poids" }),
+      ).toHaveAccessibleDescription("72,4 kg");
+      expect(
+        within(units).getByRole("combobox", { name: "Énergie" }),
+      ).toHaveAccessibleDescription(/^2\s150 kcal$/);
+      expect(
+        within(display).getByRole("combobox", { name: "Thème" }),
+      ).toHaveDisplayValue("Système (par défaut)");
+      expect(
+        within(display).getByRole("button", { name: "Enregistrer" }),
+      ).toBeInTheDocument();
+
+      const time = await section("Heure");
+      expect(
+        within(time).getByRole("textbox", { name: "Fuseau horaire" }),
+      ).toHaveAccessibleDescription(
+        "Vos journées commencent à minuit dans ce fuseau horaire. Le changer recalcule vos valeurs horaires et quotidiennes en arrière-plan.",
+      );
+      expect(
+        within(time).getByRole("combobox", { name: "Début de la semaine" }),
+      ).toHaveDisplayValue("Lundi (par défaut)");
+      expect(
+        within(time).getByRole("combobox", {
+          name: "Début de la fenêtre de sommeil",
+        }),
+      ).toHaveAccessibleDescription(
+        "Le sommeil des 24 heures qui suivent cette heure compte pour la nuit du jour où vous vous réveillez.",
+      );
+      expect(
+        within(time).getByRole("textbox", {
+          name: "Seuil d'inactivité (heures)",
+        }),
+      ).toHaveAccessibleDescription(
+        "Une source sans données depuis ce délai est considérée comme inactive. Valeur par défaut.",
+      );
+      expect(
+        within(time).getByRole("button", { name: "Enregistrer" }),
+      ).toBeInTheDocument();
+
+      const goals = await section("Objectifs");
+      expect(
+        within(goals).getByRole("textbox", { name: "Pas par jour" }),
+      ).toHaveAccessibleDescription("Valeur par défaut.");
+      const sleep = within(goals).getByRole("group", {
+        name: "Objectif de sommeil",
+      });
+      expect(
+        within(sleep).getByRole("textbox", { name: "Heures" }),
+      ).toBeInTheDocument();
+      expect(
+        within(sleep).getByRole("textbox", { name: "Minutes" }),
+      ).toBeInTheDocument();
+      expect(
+        within(goals).getByRole("textbox", {
+          name: "Exercice par semaine (minutes)",
+        }),
+      ).toHaveAccessibleDescription("Valeur par défaut.");
+      expect(
+        within(goals).getByRole("button", { name: "Enregistrer" }),
+      ).toBeInTheDocument();
+    });
+
+    it("given the app in French and goals, then the buttons that go back to their defaults are translated", async () => {
+      await startInLanguage("fr");
+      await openPreferencesPage(
+        {
+          ...noPreferences,
+          goals: {
+            steps: 8000,
+            sleepMinutes: 450,
+            exerciseMinutesPerWeek: 200,
+          },
+        },
+        "Préférences",
+      );
+
+      const goals = await section("Objectifs");
+
+      expect(
+        within(goals)
+          .getAllByRole("button", { name: /^Utiliser la valeur par défaut/ })
+          .map((button) => button.getAttribute("aria-label")),
+      ).toEqual([
+        "Utiliser la valeur par défaut pour Pas par jour",
+        "Utiliser la valeur par défaut pour Objectif de sommeil",
+        "Utiliser la valeur par défaut pour Exercice par semaine (minutes)",
+      ]);
+    });
+
+    it.each([
+      {
+        name: "the display is saved",
+        section: "Affichage",
+        act: (user: UserEvent, form: HTMLElement) =>
+          save(user, form, "Enregistrer"),
+        role: "status",
+        message: "Préférences d'affichage enregistrées.",
+      },
+      {
+        name: "the time is saved",
+        section: "Heure",
+        act: (user: UserEvent, form: HTMLElement) =>
+          save(user, form, "Enregistrer"),
+        role: "status",
+        message: "Préférences d'heure enregistrées.",
+      },
+      {
+        name: "the goals are saved",
+        section: "Objectifs",
+        act: (user: UserEvent, form: HTMLElement) =>
+          save(user, form, "Enregistrer"),
+        role: "status",
+        message: "Objectifs enregistrés.",
+      },
+    ])(
+      "given the app in French, when $name, then the section says so in French",
+      async ({ section: name, act, role, message }) => {
+        const user = userEvent.setup();
+        await startInLanguage("fr");
+        await openPreferencesPage(noPreferences, "Préférences");
+        const form = await section(name);
+
+        await act(user, form);
+
+        expect(await within(form).findByRole(role)).toHaveTextContent(message);
+      },
+    );
+
+    it.each([
+      {
+        name: "100,001 daily steps",
+        field: (form: HTMLElement) =>
+          within(form).getByRole("textbox", { name: "Pas par jour" }),
+        text: "100001",
+        message: /^Saisissez un nombre entier de 1 à 100\s000\.$/,
+      },
+      {
+        name: "a sleep goal of 17 hours",
+        field: (form: HTMLElement) =>
+          within(
+            within(form).getByRole("group", { name: "Objectif de sommeil" }),
+          ).getByRole("textbox", { name: "Heures" }),
+        text: "17",
+        message: "Saisissez des heures et des minutes entières, de 1 h à 16 h.",
+      },
+    ])(
+      "given the app in French and $name, when the user saves the goals, then the field says what it takes in French",
+      async ({ field, text, message }) => {
+        const user = userEvent.setup();
+        await startInLanguage("fr");
+        await openPreferencesPage(noPreferences, "Préférences");
+        const form = await section("Objectifs");
+
+        await retype(user, field(form), text);
+        await save(user, form, "Enregistrer");
+
+        expect(field(form)).toHaveAccessibleDescription(message);
+      },
+    );
+
+    it.each([
+      {
+        code: "language_unsupported",
+        message: "Verve ne prend pas en charge cette langue.",
+      },
+      {
+        code: "theme_invalid",
+        message: "Choisissez un thème clair, sombre ou système.",
+      },
+    ])(
+      "given the app in French, when the API answers $code, then the field says so in French",
+      async ({ code, message }) => {
+        const user = userEvent.setup();
+        await startInLanguage("fr");
+        await openPreferencesPage(noPreferences, "Préférences");
+        server.use(
+          http.patch(preferencesPath, () => rejection({ status: 422, code })),
+        );
+        const form = await section("Affichage");
+
+        await save(user, form, "Enregistrer");
+
+        expect(await within(form).findByText(message)).toBeInTheDocument();
+      },
+    );
   });
 });
