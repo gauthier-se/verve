@@ -158,6 +158,8 @@ The root route renders the app shell. `ConnectionGate` (`web/src/components/stat
 
 Forms use TanStack Form through `useAppForm()` from `web/src/components/form/app-form.tsx`, whose `field.TextField` renders a labelled input that its first error describes once the field is touched, or that its `error` prop describes, such as the error that the API answered about its value. `Choice` from `web/src/components/form/choice.tsx` renders a radio button or a checkbox with its label and description, as in the token creation and the invite dialogs. Fields that several forms share are field groups built with `withFieldGroup()` from the same file, such as `NewPasswordFields`, the new password and its confirmation of the setup, invitation, password reset and account pages, `CurrentPasswordField`, the password that a user has, of the login page, the password change and the account deletion, and `TimezoneField`, the timezone of the setup, the first-login dialog and the account page.
 
+Values reach the pages in canonical units. `useUnits()` from `web/src/units/use-units.ts`, the only code that converts units, reads the preferences and the metric types through the generated client and gives the units of the user ([User preferences and profile](features/user-preferences-and-profile.md) FR-2) and, for a metric type or a field of a workout, its conversions to and from the unit shown and the formatter of the converted values, which a page passes to the chart wrappers ([ADR 0016](decisions/0016-chart-wrapper-contract.md)). Its pure functions resolve the units (`resolve.ts`), convert (`convert.ts`), and format with the decimals of each unit and the unit symbols of the `units` keys of `common` (`format.ts`).
+
 ## Data flows
 
 ### Ingestion
