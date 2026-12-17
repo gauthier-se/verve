@@ -13,6 +13,7 @@ import (
 	"github.com/gauthier-se/verve/internal/config"
 	"github.com/gauthier-se/verve/internal/httpapi"
 	"github.com/gauthier-se/verve/internal/jobs"
+	"github.com/gauthier-se/verve/internal/settings"
 	"github.com/gauthier-se/verve/internal/store/sqlite"
 	"github.com/gauthier-se/verve/internal/version"
 	"github.com/gauthier-se/verve/internal/webui"
@@ -122,6 +123,7 @@ func run(ctx context.Context, cfg config.Config, logger *slog.Logger, stderr io.
 		MaxUploadSize:  int64(cfg.MaxUploadSize),
 		RawMaxDays:     cfg.RawMaxDays,
 		Warnings:       warnings,
+		Settings:       settings.New(cfg),
 	})
 	srv := NewServer(ServerConfig{Addr: cfg.ListenAddr}, handler, logger)
 

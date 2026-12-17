@@ -44,10 +44,12 @@ var (
 	ErrUnknown = errors.New("unknown setting")
 )
 
-// definition is a setting of the registry.
-type definition struct {
+// entry is a setting of the registry.
+type entry struct {
 	key   string
 	group string
+	// doc describes the values that an admin can send, for the API documentation.
+	doc string
 	// fallback is the default value, nil for null.
 	fallback *string
 	// configPath is the YAML path of the configuration that sets the setting, such as public_url, or
@@ -66,9 +68,36 @@ var en = "en"
 
 // registry lists the settings by group, in the order of the instance settings page. A group of a
 // later feature adds its entries here. Never modified.
-var registry = []definition{
-	{key: KeyPublicURL, group: GroupGeneral, configPath: "public_url"},
-	{key: KeyDefaultLanguage, group: GroupGeneral, fallback: &en, editable: true, validate: validLanguage},
+var registry = []entry{
+	{
+		key: KeyPublicURL, group: GroupGeneral, configPath: "public_url",
+		doc: "The public URL, which only VERVE_PUBLIC_URL or public_url in the YAML file sets: any value, null " +
+			"included, answers 409 setting_locked.",
+	},
+	{
+		key: KeyDefaultLanguage, group: GroupGeneral, fallback: &en, editable: true, validate: validLanguage,
+		doc: "The default language of the instance, en or fr, or null for en. Any other answers 422 " +
+			"language_unsupported.",
+	},
+}
+
+// Definition describes a setting for the API.
+type Definition struct {
+	Key   string
+	Group string
+	// Doc describes the values that an admin can send.
+	Doc string
+}
+
+// Definitions returns the settings of the registry, by group, in the order of the instance settings
+// page.
+func Definitions() []Definition {
+	definitions := make([]Definition, 0, len(registry))
+	for _, e := range registry {
+		definitions = append(definitions, Definition{Key: e.key, Group: e.group, Doc: e.doc})
+	}
+
+	return definitions
 }
 
 // validLanguage refuses a language that Verve is not translated into, as the language preference
@@ -277,7 +306,7 @@ func (s *Settings) groupsOf(stored map[string]string) []Group {
 
 // resolve returns the effective value of d: the value of the environment, else the admin value
 // stored, else the default.
-func (s *Settings) resolve(d definition, stored map[string]string) Value {
+func (s *Settings) resolve(d entry, stored map[string]string) Value {
 	if override, ok := s.overrides[d.key]; ok {
 		return Value{Key: d.key, Value: &override.Value, Origin: OriginEnvironment, Variable: override.Variable}
 	}
