@@ -6,6 +6,7 @@ import {
   KeyRoundIcon,
   LogInIcon,
   type LucideIcon,
+  SettingsIcon,
   Trash2Icon,
   UploadIcon,
   UserCogIcon,
@@ -20,6 +21,7 @@ export const auditCategories = [
   "data",
   "block_rule",
   "backup",
+  "instance",
 ] as const;
 
 export type AuditCategory = (typeof auditCategories)[number];
@@ -57,6 +59,7 @@ export const auditEventTypes = [
   "backup.created",
   "backup.downloaded",
   "backup.restored",
+  "instance.settings_changed",
 ] as const satisfies readonly `${AuditCategory}.${string}`[];
 
 export type AuditEventType = (typeof auditEventTypes)[number];
@@ -69,6 +72,7 @@ const categoryIcons: Record<AuditCategory, LucideIcon> = {
   data: Trash2Icon,
   block_rule: BanIcon,
   backup: DatabaseBackupIcon,
+  instance: SettingsIcon,
 };
 
 /** The icon of an event type that the web app does not know. */
@@ -84,6 +88,7 @@ function categoryLabels(t: TFunction): Record<AuditCategory, string> {
     data: t("auditEvents.categories.data"),
     block_rule: t("auditEvents.categories.block_rule"),
     backup: t("auditEvents.categories.backup"),
+    instance: t("auditEvents.categories.instance"),
   };
 }
 
@@ -134,6 +139,9 @@ function typeLabels(t: TFunction): Record<AuditEventType, string> {
     "backup.created": t("auditEvents.types.backup.created"),
     "backup.downloaded": t("auditEvents.types.backup.downloaded"),
     "backup.restored": t("auditEvents.types.backup.restored"),
+    "instance.settings_changed": t(
+      "auditEvents.types.instance.settings_changed",
+    ),
   };
 }
 

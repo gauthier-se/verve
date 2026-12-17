@@ -47,6 +47,7 @@
       "block_rule": "Règle de blocage",
       "data": "Données",
       "import": "Importation",
+      "instance": "Instance",
       "other": "Autre",
       "token": "Jeton d'API",
       "user": "Compte"
@@ -77,6 +78,9 @@
         "completed": "Importation terminée",
         "failed": "Échec de l'importation",
         "started": "Importation démarrée"
+      },
+      "instance": {
+        "settings_changed": "Paramètres de l'instance modifiés"
       },
       "token": {
         "created": "Jeton d'API créé",
