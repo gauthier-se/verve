@@ -62,8 +62,8 @@ func loadConfig(t *testing.T, environ map[string]string, yaml string) config.Con
 }
 
 // general returns the groups of an instance whose general group holds publicURL and language.
-func general(publicURL, language settings.Value) []settings.Group {
-	return []settings.Group{{Key: settings.GroupGeneral, Settings: []settings.Value{publicURL, language}}}
+func general(publicURL, language settings.Setting) []settings.Group {
+	return []settings.Group{{Key: settings.GroupGeneral, Settings: []settings.Setting{publicURL, language}}}
 }
 
 // ptr returns a pointer to s.
@@ -73,9 +73,9 @@ func ptr(s string) *string {
 
 // The values of the settings of the general group that the tests expect.
 var (
-	publicURLUnset = settings.Value{Key: settings.KeyPublicURL, Origin: settings.OriginDefault}
-	languageEN     = settings.Value{Key: settings.KeyDefaultLanguage, Value: ptr("en"), Origin: settings.OriginDefault}
-	languageFR     = settings.Value{Key: settings.KeyDefaultLanguage, Value: ptr("fr"), Origin: settings.OriginAdmin}
+	publicURLUnset = settings.Setting{Key: settings.KeyPublicURL, Origin: settings.OriginDefault}
+	languageEN     = settings.Setting{Key: settings.KeyDefaultLanguage, Value: ptr("en"), Origin: settings.OriginDefault}
+	languageFR     = settings.Setting{Key: settings.KeyDefaultLanguage, Value: ptr("fr"), Origin: settings.OriginAdmin}
 )
 
 // groups reads the groups of s on env.
@@ -106,7 +106,7 @@ func (env settingsEnv) events(t *testing.T) []store.AuditEvent {
 func TestGroups_ResolvesEachSettingFromTheDefaultTheAdminValueAndTheEnvironment(t *testing.T) {
 	t.Parallel()
 
-	fromEnvironment := settings.Value{
+	fromEnvironment := settings.Setting{
 		Key: settings.KeyPublicURL, Value: ptr("https://verve.example.com"),
 		Origin: settings.OriginEnvironment, Variable: "VERVE_PUBLIC_URL",
 	}

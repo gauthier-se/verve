@@ -110,8 +110,8 @@ func validLanguage(value string) error {
 	return nil
 }
 
-// Value is a setting with its effective value.
-type Value struct {
+// Setting is a setting with its effective value.
+type Setting struct {
 	Key string
 	// Value is nil for null.
 	Value  *string
@@ -123,7 +123,7 @@ type Value struct {
 // Group is a group of settings, in the order of the registry.
 type Group struct {
 	Key      string
-	Settings []Value
+	Settings []Setting
 }
 
 // Patch changes settings by key: a value replaces the admin value of its setting, and nil removes
@@ -308,16 +308,16 @@ func (s *Settings) groupsOf(stored map[string]string) []Group {
 
 // resolve returns the effective value of d: the value of the environment, else the admin value
 // stored, else the default.
-func (s *Settings) resolve(d entry, stored map[string]string) Value {
+func (s *Settings) resolve(d entry, stored map[string]string) Setting {
 	if override, ok := s.overrides[d.key]; ok {
-		return Value{Key: d.key, Value: &override.Value, Origin: OriginEnvironment, Variable: override.Variable}
+		return Setting{Key: d.key, Value: &override.Value, Origin: OriginEnvironment, Variable: override.Variable}
 	}
 
 	if value, ok := stored[d.key]; ok && d.editable {
-		return Value{Key: d.key, Value: &value, Origin: OriginAdmin}
+		return Setting{Key: d.key, Value: &value, Origin: OriginAdmin}
 	}
 
-	value := Value{Key: d.key, Origin: OriginDefault}
+	value := Setting{Key: d.key, Origin: OriginDefault}
 	if d.fallback != nil {
 		fallback := *d.fallback
 		value.Value = &fallback
