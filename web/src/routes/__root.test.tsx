@@ -1,14 +1,17 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
+import { getPreferencesQueryKey } from "@/api/generated/@tanstack/react-query.gen";
 import { stubColorScheme } from "@/test/color-scheme";
 import { answerDefaultLanguage, stubBrowserLanguages } from "@/test/language";
 import { stubLocationAssign } from "@/test/location";
 import { answerPreferences, noPreferences } from "@/test/preferences";
 import { renderRoute, renderWithSession } from "@/test/render";
 import { fakeAuth, member, meta, server } from "@/test/server";
+import { preferencesPath } from "@/test/timezone";
+import { lastThemeKey } from "@/theme/theme";
 
 /** Renders the not-found page, whose link to the home page navigates client-side. */
 async function renderLoadedApp() {
@@ -268,5 +271,42 @@ describe("theme", () => {
       await screen.findByRole("heading", { level: 1, name: "Log in" }),
     ).toBeInTheDocument();
     expect(isDark()).toBe(false);
+    expect(localStorage.getItem(lastThemeKey)).toBeNull();
+  });
+
+  it("given a reload of a page of a session whose last theme is dark, on a light system, then <html> stays dark while the session and its preferences load", async () => {
+    stubColorScheme("light");
+    // What the theme script of index.html shows before the bundle.
+    localStorage.setItem(lastThemeKey, "dark");
+    document.documentElement.classList.add("dark");
+    // The class of <html> before each of its changes.
+    const classes: (string | null)[] = [];
+    const observer = new MutationObserver((records) => {
+      classes.push(...records.map((record) => record.oldValue));
+    });
+    observer.observe(document.documentElement, {
+      attributeFilter: ["class"],
+      attributeOldValue: true,
+    });
+    onTestFinished(() => {
+      observer.disconnect();
+    });
+    server.use(
+      http.get(preferencesPath, async () => {
+        await delay(50);
+        return HttpResponse.json({ ...noPreferences, theme: "dark" });
+      }),
+    );
+    const { queryClient } = renderWithSession("/");
+
+    await waitFor(() => {
+      expect(queryClient.getQueryState(getPreferencesQueryKey())?.status).toBe(
+        "success",
+      );
+    });
+
+    classes.push(...observer.takeRecords().map((record) => record.oldValue));
+    expect(classes.filter((value) => !value?.includes("dark"))).toEqual([]);
+    expect(isDark()).toBe(true);
   });
 });

@@ -4,7 +4,10 @@ import { describe, expect, it } from "vitest";
 import { stubColorScheme } from "@/test/color-scheme";
 import {
   type ColorScheme,
+  forgetLastTheme,
+  lastThemeKey,
   type ThemePreference,
+  type ThemeSource,
   useTheme,
 } from "@/theme/theme";
 
@@ -20,40 +23,101 @@ function shownTheme() {
 const dark = { dark: true, colorScheme: "dark" };
 const light = { dark: false, colorScheme: "light" };
 
+/** The source of a page of a session whose preferences loaded with `theme`. */
+function loaded(theme: ThemePreference): ThemeSource {
+  return { session: true, theme };
+}
+
+/** The source of a page of a session whose preferences are loading. */
+const loading: ThemeSource = { session: true, theme: undefined };
+
+/** The source of a page without a session. */
+const noSession: ThemeSource = { session: false };
+
+function renderTheme(source: ThemeSource) {
+  return renderHook(
+    (props: { source: ThemeSource }) => {
+      useTheme(props.source);
+    },
+    { initialProps: { source } },
+  );
+}
+
 describe("useTheme", () => {
   it.each<{
-    theme: ThemePreference | undefined;
+    given: string;
+    source: ThemeSource;
     system: ColorScheme;
     expected: typeof dark;
   }>([
-    { theme: "light", system: "dark", expected: light },
-    { theme: "dark", system: "light", expected: dark },
-    { theme: "system", system: "dark", expected: dark },
-    { theme: "system", system: "light", expected: light },
-    { theme: null, system: "dark", expected: dark },
-    { theme: null, system: "light", expected: light },
-    { theme: undefined, system: "dark", expected: dark },
-    { theme: undefined, system: "light", expected: light },
+    {
+      given: "the theme light",
+      source: loaded("light"),
+      system: "dark",
+      expected: light,
+    },
+    {
+      given: "the theme dark",
+      source: loaded("dark"),
+      system: "light",
+      expected: dark,
+    },
+    {
+      given: "the theme system",
+      source: loaded("system"),
+      system: "dark",
+      expected: dark,
+    },
+    {
+      given: "the theme system",
+      source: loaded("system"),
+      system: "light",
+      expected: light,
+    },
+    {
+      given: "no theme preference",
+      source: loaded(null),
+      system: "dark",
+      expected: dark,
+    },
+    {
+      given: "no theme preference",
+      source: loaded(null),
+      system: "light",
+      expected: light,
+    },
+    {
+      given: "a page without a session",
+      source: noSession,
+      system: "dark",
+      expected: dark,
+    },
+    {
+      given: "a page without a session",
+      source: noSession,
+      system: "light",
+      expected: light,
+    },
   ])(
-    "given the theme $theme and a $system system, then <html> shows it",
-    ({ theme, system, expected }) => {
+    "given $given and a $system system, then <html> shows it",
+    ({ source, system, expected }) => {
       stubColorScheme(system);
 
-      renderHook(() => {
-        useTheme(theme);
-      });
+      renderTheme(source);
 
       expect(shownTheme()).toEqual(expected);
     },
   );
 
-  it.each<ThemePreference | undefined>(["system", null, undefined])(
-    "given the theme %s, when the system preference changes while the app is open, then <html> follows it",
-    (theme) => {
+  it.each<{ given: string; source: ThemeSource }>([
+    { given: "the theme system", source: loaded("system") },
+    { given: "no theme preference", source: loaded(null) },
+    { given: "a page without a session", source: noSession },
+  ])(
+    "given $given, when the system preference changes while the app is open, then <html> follows it",
+    ({ source }) => {
       const system = stubColorScheme("light");
-      renderHook(() => {
-        useTheme(theme);
-      });
+      renderTheme(source);
 
       act(() => {
         system.change("dark");
@@ -67,16 +131,14 @@ describe("useTheme", () => {
     },
   );
 
-  it.each<{ theme: ThemePreference; expected: typeof dark }>([
+  it.each<{ theme: "light" | "dark"; expected: typeof dark }>([
     { theme: "light", expected: light },
     { theme: "dark", expected: dark },
   ])(
     "given the theme $theme, when the system preference changes, then <html> keeps it",
     ({ theme, expected }) => {
       const system = stubColorScheme(theme === "dark" ? "light" : "dark");
-      renderHook(() => {
-        useTheme(theme);
-      });
+      renderTheme(loaded(theme));
 
       act(() => {
         system.change(theme === "dark" ? "dark" : "light");
@@ -89,15 +151,10 @@ describe("useTheme", () => {
 
   it("given the theme system, when the user chooses dark, then a change of the system preference no longer changes it", () => {
     const system = stubColorScheme("light");
-    const { rerender } = renderHook(
-      ({ theme }: { theme: ThemePreference }) => {
-        useTheme(theme);
-      },
-      { initialProps: { theme: "system" } },
-    );
+    const { rerender } = renderTheme(loaded("system"));
     expect(shownTheme()).toEqual(light);
 
-    rerender({ theme: "dark" });
+    rerender({ source: loaded("dark") });
     expect(shownTheme()).toEqual(dark);
     act(() => {
       system.change("dark");
@@ -105,5 +162,68 @@ describe("useTheme", () => {
     });
 
     expect(shownTheme()).toEqual(dark);
+  });
+});
+
+describe("last theme of the session", () => {
+  it.each<{ theme: ThemePreference; stored: string }>([
+    { theme: "dark", stored: "dark" },
+    { theme: "light", stored: "light" },
+    { theme: "system", stored: "system" },
+    { theme: null, stored: "system" },
+  ])(
+    "given the preferences of the session load with the theme $theme, then the app keeps $stored as the last theme of the session",
+    ({ theme, stored }) => {
+      renderTheme(loaded(theme));
+
+      expect(localStorage.getItem(lastThemeKey)).toBe(stored);
+    },
+  );
+
+  it("given the theme changes, then the app keeps the new one as the last theme of the session", () => {
+    const { rerender } = renderTheme(loaded("dark"));
+
+    rerender({ source: loaded("light") });
+
+    expect(localStorage.getItem(lastThemeKey)).toBe("light");
+  });
+
+  it.each<{ last: string | null; system: ColorScheme; expected: typeof dark }>([
+    { last: "dark", system: "light", expected: dark },
+    { last: "light", system: "dark", expected: light },
+    { last: "system", system: "dark", expected: dark },
+    { last: null, system: "dark", expected: dark },
+    { last: null, system: "light", expected: light },
+  ])(
+    "given the last theme $last of the session and a $system system, while the preferences of the session load, then <html> shows the last theme, else the system preference",
+    ({ last, system, expected }) => {
+      if (last !== null) {
+        localStorage.setItem(lastThemeKey, last);
+      }
+      stubColorScheme(system);
+
+      renderTheme(loading);
+
+      expect(shownTheme()).toEqual(expected);
+      expect(localStorage.getItem(lastThemeKey)).toBe(last);
+    },
+  );
+
+  it("given the last theme dark and a light system, when a page without a session shows, then it follows the system preference and keeps the entry", () => {
+    localStorage.setItem(lastThemeKey, "dark");
+    stubColorScheme("light");
+
+    renderTheme(noSession);
+
+    expect(shownTheme()).toEqual(light);
+    expect(localStorage.getItem(lastThemeKey)).toBe("dark");
+  });
+
+  it("given a last theme, when the session ends, then the app forgets it", () => {
+    localStorage.setItem(lastThemeKey, "dark");
+
+    forgetLastTheme();
+
+    expect(localStorage.getItem(lastThemeKey)).toBeNull();
   });
 });
