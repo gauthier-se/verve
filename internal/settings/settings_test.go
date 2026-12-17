@@ -249,7 +249,7 @@ func TestUpdate_RefusesAnUnknownKey(t *testing.T) {
 
 // Given a change, then instance.settings_changed is recorded with the admin as actor, no subject,
 // the client of the request and the keys whose value changed, never the values. A patch that changes
-// no admin value records nothing: the value it already has, or null without an admin value.
+// no value records nothing: the value it already has, or null without an admin value.
 func TestUpdate_RecordsTheChangedKeys(t *testing.T) {
 	t.Parallel()
 
@@ -282,6 +282,26 @@ func TestUpdate_RecordsTheChangedKeys(t *testing.T) {
 	events = env.events(t)
 	require.Len(t, events, 2)
 	require.JSONEq(t, `{"keys":["default_language"]}`, string(events[0].Payload))
+}
+
+// Given no admin value, when an admin stores the default value, then it is stored with the origin
+// admin, but its value stays the same and nothing is recorded. Removing it records nothing either.
+func TestUpdate_RecordsNothingWhenOnlyTheOriginChanges(t *testing.T) {
+	t.Parallel()
+
+	env := newSettingsEnv(t)
+	s := settings.New(loadConfig(t, nil, ""))
+	pinned := settings.Setting{Key: settings.KeyDefaultLanguage, Value: ptr("en"), Origin: settings.OriginAdmin}
+
+	groups, err := s.Update(t.Context(), env.store, env.admin.ID, settings.Patch{settings.KeyDefaultLanguage: ptr("en")})
+	require.NoError(t, err)
+	require.Equal(t, general(publicURLUnset, pinned), groups)
+	require.Empty(t, env.events(t))
+
+	groups, err = s.Update(t.Context(), env.store, env.admin.ID, settings.Patch{settings.KeyDefaultLanguage: nil})
+	require.NoError(t, err)
+	require.Equal(t, general(publicURLUnset, languageEN), groups)
+	require.Empty(t, env.events(t))
 }
 
 // errAuditRefused is the error of the audit log of auditFailingStore.
