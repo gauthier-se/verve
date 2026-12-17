@@ -3,8 +3,10 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
+import { answerDefaultLanguage, stubBrowserLanguages } from "@/test/language";
 import { stubLocationAssign } from "@/test/location";
-import { renderRoute } from "@/test/render";
+import { answerPreferences, noPreferences } from "@/test/preferences";
+import { renderRoute, renderWithSession } from "@/test/render";
 import { fakeAuth, member, meta, server } from "@/test/server";
 
 /** Renders the not-found page, whose link to the home page navigates client-side. */
@@ -72,5 +74,127 @@ describe("root route", () => {
     ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/");
     expect(assign).not.toHaveBeenCalled();
+  });
+});
+
+describe("language", () => {
+  /** The sign out button of the sidebar, in French. */
+  function findFrenchSignOut() {
+    return screen.findByRole("button", { name: "Se déconnecter" });
+  }
+
+  it("given a signed-in user with the language preference fr and an English browser, then the app shows French and <html lang> is fr", async () => {
+    stubBrowserLanguages(["en-US", "en"]);
+    answerPreferences({ ...noPreferences, language: "fr" });
+    renderWithSession("/");
+
+    expect(await findFrenchSignOut()).toBeInTheDocument();
+    expect(document.documentElement.lang).toBe("fr");
+  });
+
+  it("given the app in the language of the preference, when the preference changes and the app reads it again, then the app shows the new language at once, without a reload", async () => {
+    const assign = stubLocationAssign();
+    answerPreferences({ ...noPreferences, language: "fr" });
+    renderWithSession("/");
+    await findFrenchSignOut();
+
+    answerPreferences({ ...noPreferences, language: "en" });
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+    });
+
+    expect(
+      await screen.findByRole("button", { name: "Sign out" }),
+    ).toBeInTheDocument();
+    expect(document.documentElement.lang).toBe("en");
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it("given a signed-in user without a language preference and a French browser, then the app shows French", async () => {
+    stubBrowserLanguages(["fr-FR", "fr"]);
+    renderWithSession("/");
+
+    expect(await findFrenchSignOut()).toBeInTheDocument();
+    expect(document.documentElement.lang).toBe("fr");
+  });
+
+  it("given a signed-in user without a language preference, a German browser and an instance in French, then the app shows the default language of the instance", async () => {
+    stubBrowserLanguages(["de-DE", "de"]);
+    answerDefaultLanguage("fr");
+    renderWithSession("/");
+
+    expect(await findFrenchSignOut()).toBeInTheDocument();
+    expect(document.documentElement.lang).toBe("fr");
+  });
+
+  it.each([
+    {
+      given: "a French browser and an instance in English",
+      browserLanguages: ["fr-FR"],
+      defaultLanguage: "en",
+      lang: "fr",
+      title: "Connexion",
+    },
+    {
+      given: "a German browser and an instance in French",
+      browserLanguages: ["de-DE"],
+      defaultLanguage: "fr",
+      lang: "fr",
+      title: "Connexion",
+    },
+    {
+      given: "a German browser and an instance in a language that Verve does not know",
+      browserLanguages: ["de-DE"],
+      defaultLanguage: "it",
+      lang: "en",
+      title: "Log in",
+    },
+  ])(
+    "given $given, when the login page opens, then it shows $lang",
+    async ({ browserLanguages, defaultLanguage, lang, title }) => {
+      stubBrowserLanguages(browserLanguages);
+      answerDefaultLanguage(defaultLanguage);
+      server.use(...fakeAuth({ user: member }));
+      renderRoute("/login");
+
+      expect(
+        await screen.findByRole("heading", { level: 1, name: title }),
+      ).toBeInTheDocument();
+      expect(document.documentElement.lang).toBe(lang);
+    },
+  );
+
+  it('given localStorage["verve.language"] = "en" and a French browser, when the app loads, then it is no longer read: the app shows French', async () => {
+    localStorage.setItem("verve.language", "en");
+    stubBrowserLanguages(["fr-FR", "fr"]);
+    renderWithSession("/");
+
+    expect(await findFrenchSignOut()).toBeInTheDocument();
+    expect(document.documentElement.lang).toBe("fr");
+  });
+
+  it("given a French browser and an instance in English, when the app detects the language, then it writes nothing to localStorage", async () => {
+    stubBrowserLanguages(["fr-FR", "fr"]);
+    server.use(...fakeAuth({ user: member }));
+    renderRoute("/login");
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Connexion" }),
+    ).toBeInTheDocument();
+    expect(localStorage.length).toBe(0);
+  });
+
+  it("given a signed-in user with the language preference fr and an English browser, when they sign out, then the login page shows English", async () => {
+    const user = userEvent.setup();
+    stubBrowserLanguages(["en-US", "en"]);
+    answerPreferences({ ...noPreferences, language: "fr" });
+    renderWithSession("/");
+
+    await user.click(await findFrenchSignOut());
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Log in" }),
+    ).toBeInTheDocument();
+    expect(document.documentElement.lang).toBe("en");
   });
 });
