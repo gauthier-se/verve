@@ -762,6 +762,42 @@ describe("preferences page", () => {
 
       expect(timezone).toHaveValue("America/New_York");
     });
+    it("given edits in the display and the goals sections, when the user saves a new timezone, which loads the page again, then the edits of the other sections stay", async () => {
+      const user = userEvent.setup();
+      stubBrowserLanguages(["en-GB"]);
+      await openPreferencesPage();
+      const display = await section("Display");
+      const time = await section("Time");
+      const goals = await section("Goals");
+
+      await user.selectOptions(
+        within(display).getByRole("combobox", { name: "Theme" }),
+        "Dark",
+      );
+      await retype(
+        user,
+        within(goals).getByRole("textbox", { name: "Daily steps" }),
+        "8000",
+      );
+      await retype(
+        user,
+        within(time).getByRole("textbox", { name: "Timezone" }),
+        "America/New_York",
+      );
+      await save(user, time);
+      await within(time).findByRole("status");
+
+      expect(
+        within(await section("Display")).getByRole("combobox", {
+          name: "Theme",
+        }),
+      ).toHaveDisplayValue("Dark");
+      expect(
+        within(await section("Goals")).getByRole("textbox", {
+          name: "Daily steps",
+        }),
+      ).toHaveValue("8000");
+    });
   });
 
   describe("errors", () => {
