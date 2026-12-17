@@ -143,7 +143,8 @@ describe("language", () => {
       title: "Connexion",
     },
     {
-      given: "a German browser and an instance in a language that Verve does not know",
+      given:
+        "a German browser and an instance in a language that Verve does not know",
       browserLanguages: ["de-DE"],
       defaultLanguage: "it",
       lang: "en",

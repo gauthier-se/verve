@@ -5,10 +5,12 @@ import {
   useMatch,
 } from "@tanstack/react-router";
 
+import { getPreferencesOptions } from "@/api/generated/@tanstack/react-query.gen";
 import { metaQueryOptions } from "@/api/meta";
 import { AppLayout } from "@/components/layout/app-layout";
 import { NotFound } from "@/components/not-found";
 import { ConnectionGate } from "@/components/status/connection-gate";
+import { useAppLanguage } from "@/i18n/use-app-language";
 import { useVersionWatch } from "@/lib/version-watch";
 
 export interface RouterContext {
@@ -33,6 +35,17 @@ function Root() {
     from: "/_authenticated",
     shouldThrow: false,
     select: (match) => match.context.user,
+  });
+  // The preferences of the user of the session: a page without a session,
+  // such as the login page once they signed out, has none.
+  const { data: preferences } = useQuery({
+    ...getPreferencesOptions(),
+    enabled: user !== undefined,
+  });
+  const sessionPreferences = user === undefined ? undefined : preferences;
+  useAppLanguage({
+    preference: sessionPreferences?.language,
+    defaultLanguage: meta?.defaultLanguage,
   });
 
   return (

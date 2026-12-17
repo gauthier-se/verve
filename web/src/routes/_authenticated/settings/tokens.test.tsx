@@ -13,7 +13,7 @@ import {
 } from "vitest";
 
 import type { ApiToken } from "@/api/generated";
-import { initI18n } from "@/i18n";
+import { startInLanguage } from "@/test/language";
 import { problemResponse } from "@/test/problem";
 import { renderRoute } from "@/test/render";
 import { fakeAuth, member, server } from "@/test/server";
@@ -750,8 +750,7 @@ describe("tokens page", () => {
   describe("translation", () => {
     it("given the app in French, then the page, its table and its creation dialog are translated", async () => {
       const user = userEvent.setup();
-      const i18n = await initI18n();
-      await i18n.changeLanguage("fr");
+      await startInLanguage("fr");
       fakeTokens([iPhoneToken]);
       server.use(...fakeAuth({ user: member, signedIn: true }));
       renderRoute("/settings/tokens");
@@ -805,8 +804,7 @@ describe("tokens page", () => {
     });
 
     it("given the app in French and no token, then the empty state is translated", async () => {
-      const i18n = await initI18n();
-      await i18n.changeLanguage("fr");
+      await startInLanguage("fr");
       fakeTokens();
       server.use(...fakeAuth({ user: member, signedIn: true }));
       renderRoute("/settings/tokens");

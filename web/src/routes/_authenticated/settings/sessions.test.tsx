@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import type { CurrentUser } from "@/api/generated";
 import { getCurrentUserQueryKey } from "@/api/generated/@tanstack/react-query.gen";
-import { initI18n } from "@/i18n";
+import { startInLanguage } from "@/test/language";
 import { rejection } from "@/test/problem";
 import { renderRoute } from "@/test/render";
 import { fakeAuth, member, server } from "@/test/server";
@@ -73,8 +73,7 @@ async function tabTo(user: UserEvent, target: HTMLElement) {
 
 /** Opens the sessions page for `member` in French. */
 async function openFrenchSessionsPage() {
-  const i18n = await initI18n();
-  await i18n.changeLanguage("fr");
+  await startInLanguage("fr");
   return openSessionsPage();
 }
 

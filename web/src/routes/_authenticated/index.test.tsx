@@ -1,7 +1,7 @@
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { initI18n } from "@/i18n";
+import { startInLanguage } from "@/test/language";
 import { renderRoute } from "@/test/render";
 import { fakeAuth, member, server } from "@/test/server";
 
@@ -21,8 +21,7 @@ describe("index route", () => {
   ])(
     "given the index route in $lng, when it renders, then it shows the translated tagline below the heading",
     async ({ lng, tagline }) => {
-      const i18n = await initI18n();
-      await i18n.changeLanguage(lng);
+      await startInLanguage(lng);
       server.use(...fakeAuth({ user: member, signedIn: true }));
 
       renderRoute("/");

@@ -2,7 +2,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
-import { initI18n } from "@/i18n";
+import { startInLanguage } from "@/test/language";
 import { renderRoute } from "@/test/render";
 import { fakeAuth, member, server } from "@/test/server";
 
@@ -13,8 +13,7 @@ describe("not-found page", () => {
   ])(
     "given an unknown client route in $lng, then the layout shows a translated not-found page with a link to the home page",
     async ({ lng, title, home }) => {
-      const i18n = await initI18n();
-      await i18n.changeLanguage(lng);
+      await startInLanguage(lng);
 
       renderRoute("/does-not-exist");
 

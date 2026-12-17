@@ -6,7 +6,7 @@ export type Language = (typeof supportedLanguages)[number];
 
 interface LanguageSources {
   /** The language preference of the user, which a page without a session has not. */
-  preference?: Language | null;
+  preference?: Language | null | undefined;
   /** The languages of the browser, in its order, such as `navigator.languages`. */
   browserLanguages: readonly string[];
   /**
@@ -14,7 +14,7 @@ interface LanguageSources {
    * newer server can give in a language that Verve does not know, and which
    * is unknown until the metadata loads.
    */
-  defaultLanguage?: string;
+  defaultLanguage?: string | undefined;
 }
 
 /**

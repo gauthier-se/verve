@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import type { AdminUser, CurrentUser } from "@/api/generated";
 import { getCurrentUserQueryKey } from "@/api/generated/@tanstack/react-query.gen";
-import { initI18n } from "@/i18n";
+import { startInLanguage } from "@/test/language";
 import { rejection } from "@/test/problem";
 import { renderRoute } from "@/test/render";
 import { admin, fakeAuth, server } from "@/test/server";
@@ -1444,8 +1444,7 @@ describe("users page", () => {
     it.each(languages)(
       "given the app in $lng, then the page, its table and its more button are translated",
       async ({ lng, title, columns, rows, more }) => {
-        const i18n = await initI18n();
-        await i18n.changeLanguage(lng);
+        await startInLanguage(lng);
         fakeAdminUsers(allUsers, { pageSize: 3 });
         await openUsersPage(admin, title);
 
@@ -1473,8 +1472,7 @@ describe("users page", () => {
       "given the app in $lng, then the invite dialog, its errors and its link are translated",
       async ({ lng, title, invite, invited }) => {
         const user = userEvent.setup();
-        const i18n = await initI18n();
-        await i18n.changeLanguage(lng);
+        await startInLanguage(lng);
         fakeAdminUsers();
         fakeInvitations();
         await openUsersPage(admin, title);
@@ -1537,8 +1535,7 @@ describe("users page", () => {
       "given the app in $lng, then the actions menu of each row and the confirmation of each action are translated",
       async ({ lng, title, actions }) => {
         const user = userEvent.setup();
-        const i18n = await initI18n();
-        await i18n.changeLanguage(lng);
+        await startInLanguage(lng);
         fakeAdminUsers([daveAdmin, carol, alice, adminUser]);
         await openUsersPage(admin, title);
 
@@ -1589,8 +1586,7 @@ describe("users page", () => {
       "given the app in $lng, then the dialog of a password reset link is translated",
       async ({ lng, title, actions: { label, reset, cancel } }) => {
         const user = userEvent.setup();
-        const i18n = await initI18n();
-        await i18n.changeLanguage(lng);
+        await startInLanguage(lng);
         fakeAdminUsers();
         fakeUserActions();
         await openUsersPage(admin, title);
@@ -1628,8 +1624,7 @@ describe("users page", () => {
       "given the app in $lng, then confirmation_mismatch, user_deleting and not_found are translated",
       async ({ lng, title, actions: { label, confirmations, errors } }) => {
         const user = userEvent.setup();
-        const i18n = await initI18n();
-        await i18n.changeLanguage(lng);
+        await startInLanguage(lng);
         const answers = [
           { status: 422, code: "confirmation_mismatch" },
           { status: 409, code: "user_deleting" },

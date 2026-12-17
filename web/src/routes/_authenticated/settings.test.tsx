@@ -1,7 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { initI18n } from "@/i18n";
+import { startInLanguage } from "@/test/language";
 import { fakeMetrics, fakeMetricSources } from "@/test/priorities";
 import { currentPages, linkedPages, openSection } from "@/test/sections";
 import { member } from "@/test/server";
@@ -61,8 +61,7 @@ describe("settings layout", () => {
   )(
     "given any settings page in $lng, then its navigation lists the settings pages in order",
     async ({ lng, navigation, pages }) => {
-      const i18n = await initI18n();
-      await i18n.changeLanguage(lng);
+      await startInLanguage(lng);
 
       const { nav } = await openSettings("/settings/sessions", navigation);
 
@@ -97,8 +96,7 @@ describe("settings layout", () => {
   )(
     "given $path in $lng, then the page shows its heading $heading",
     async ({ lng, navigation, path, heading }) => {
-      const i18n = await initI18n();
-      await i18n.changeLanguage(lng);
+      await startInLanguage(lng);
       fakeMetrics();
 
       const { router } = await openSettings(path, navigation);

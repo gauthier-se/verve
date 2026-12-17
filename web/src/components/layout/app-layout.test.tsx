@@ -7,8 +7,8 @@ import {
   getAdminStatusQueryKey,
   getMetaQueryKey,
 } from "@/api/generated/@tanstack/react-query.gen";
-import { initI18n } from "@/i18n";
 import { adminStatusPath, answerWarnings } from "@/test/admin-status";
+import { startInLanguage } from "@/test/language";
 import { problemResponse } from "@/test/problem";
 import { admin, fakeAuth, member, meta, server } from "@/test/server";
 import { renderRoute, renderWithSession } from "@/test/render";
@@ -242,8 +242,7 @@ describe("AppLayout", () => {
     ])(
       "given an admin in $lng and $codes.length warnings, then the Admin link of the sidebar carries a warning mark named $mark",
       async ({ lng, codes, mark, sidebar: name }) => {
-        const i18n = await initI18n();
-        await i18n.changeLanguage(lng);
+        await startInLanguage(lng);
         server.use(answerWarnings(...codes));
         renderWithSession("/", admin);
 
@@ -380,8 +379,7 @@ describe("AppLayout", () => {
         more,
         signOut,
       }) => {
-        const i18n = await initI18n();
-        await i18n.changeLanguage(lng);
+        await startInLanguage(lng);
         const user = userEvent.setup();
         renderWithSession("/", admin);
 

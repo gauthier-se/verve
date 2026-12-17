@@ -19,7 +19,8 @@ describe("resolveLanguage", () => {
       expected: "fr",
     },
     {
-      given: "no preference and a supported browser language after an unsupported one",
+      given:
+        "no preference and a supported browser language after an unsupported one",
       preference: null,
       browserLanguages: ["de-DE", "fr"],
       defaultLanguage: "en",
@@ -40,14 +41,16 @@ describe("resolveLanguage", () => {
       expected: "fr",
     },
     {
-      given: "no preference, no supported browser language and a default language that Verve does not know",
+      given:
+        "no preference, no supported browser language and a default language that Verve does not know",
       preference: null,
       browserLanguages: ["de-DE"],
       defaultLanguage: "it",
       expected: "en",
     },
     {
-      given: "no preference, no supported browser language and no default language yet",
+      given:
+        "no preference, no supported browser language and no default language yet",
       preference: undefined,
       browserLanguages: ["de-DE"],
       defaultLanguage: undefined,

@@ -3,7 +3,6 @@ import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { http } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { initI18n } from "@/i18n";
 import {
   completedImport,
   completedXmlImport,
@@ -13,6 +12,7 @@ import {
   queuedImport,
   runningImport,
 } from "@/test/imports";
+import { startInLanguage } from "@/test/language";
 import { problemResponse } from "@/test/problem";
 import { renderRoute } from "@/test/render";
 import { fakeAuth, member, server } from "@/test/server";
@@ -631,8 +631,7 @@ describe("imports page", () => {
   describe("translation", () => {
     it("given the app in French, then the page, its table and its drawer are translated", async () => {
       const user = userEvent.setup();
-      const i18n = await initI18n();
-      await i18n.changeLanguage("fr");
+      await startInLanguage("fr");
       fakeImports([completedImport]);
       server.use(...fakeAuth({ user: member, signedIn: true }));
       renderRoute("/imports");
@@ -696,8 +695,7 @@ describe("imports page", () => {
 
     it("given the app in French, then the upload link and the period and routes of the drawer are translated", async () => {
       const user = userEvent.setup();
-      const i18n = await initI18n();
-      await i18n.changeLanguage("fr");
+      await startInLanguage("fr");
       fakeImports([completedXmlImport]);
       server.use(...fakeAuth({ user: member, signedIn: true }));
       renderRoute("/imports");
@@ -725,8 +723,7 @@ describe("imports page", () => {
     });
 
     it("given the app in French and no import, then the empty state is translated", async () => {
-      const i18n = await initI18n();
-      await i18n.changeLanguage("fr");
+      await startInLanguage("fr");
       fakeImports();
       server.use(...fakeAuth({ user: member, signedIn: true }));
       renderRoute("/imports");

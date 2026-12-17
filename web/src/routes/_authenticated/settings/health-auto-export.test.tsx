@@ -4,7 +4,6 @@ import { http } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { CurrentUser } from "@/api/generated";
-import { initI18n } from "@/i18n";
 import {
   automationsPath,
   eventsAutomation,
@@ -12,6 +11,7 @@ import {
   metricsAutomation,
   sleepAutomation,
 } from "@/test/hae-automations";
+import { startInLanguage } from "@/test/language";
 import { problemResponse } from "@/test/problem";
 import { renderRoute } from "@/test/render";
 import { fakeAuth, member, server } from "@/test/server";
@@ -393,8 +393,7 @@ describe("Health Auto Export page", () => {
 
     /** Opens the page in `lng`, whose heading stays Health Auto Export. */
     async function openTranslatedPage(lng: string) {
-      const i18n = await initI18n();
-      await i18n.changeLanguage(lng);
+      await startInLanguage(lng);
       return openPage();
     }
 

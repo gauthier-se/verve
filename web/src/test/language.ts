@@ -1,6 +1,8 @@
+import type { i18n } from "i18next";
 import { http, HttpResponse } from "msw";
 import { onTestFinished, vi } from "vitest";
 
+import { initI18n } from "@/i18n";
 import { meta, server } from "@/test/server";
 
 /**
@@ -18,6 +20,17 @@ export function stubBrowserLanguages(languages: string[]) {
     all.mockRestore();
     first.mockRestore();
   });
+}
+
+/**
+ * Shows the app in `lng` until the end of the test: the browser reports it as
+ * its only language, which the app shows on the pages without a session and
+ * for a user without a language preference, and a fresh i18n instance starts
+ * in it.
+ */
+export function startInLanguage(lng: string): Promise<i18n> {
+  stubBrowserLanguages([lng]);
+  return initI18n();
 }
 
 /** Answers GET /api/v1/meta with `defaultLanguage` as the default language of the instance. */

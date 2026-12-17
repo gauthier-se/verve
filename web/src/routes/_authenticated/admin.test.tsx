@@ -1,8 +1,8 @@
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { initI18n } from "@/i18n";
 import { answerWarnings } from "@/test/admin-status";
+import { startInLanguage } from "@/test/language";
 import { renderRoute } from "@/test/render";
 import { currentPages, linkedPages, openSection } from "@/test/sections";
 import { admin, fakeAuth, member, server } from "@/test/server";
@@ -53,8 +53,7 @@ describe("admin routes", () => {
   )(
     "given an admin page in $lng, then its navigation lists the admin pages in order",
     async ({ lng, navigation, pages }) => {
-      const i18n = await initI18n();
-      await i18n.changeLanguage(lng);
+      await startInLanguage(lng);
 
       const { nav } = await openAdminArea("/admin/audit", navigation);
 
@@ -80,8 +79,7 @@ describe("admin routes", () => {
   )(
     "given an admin, when opening $path in $lng, then the page shows its heading $heading",
     async ({ lng, navigation, path, heading }) => {
-      const i18n = await initI18n();
-      await i18n.changeLanguage(lng);
+      await startInLanguage(lng);
 
       const { router } = await openAdminArea(path, navigation);
 
@@ -203,8 +201,7 @@ describe("admin routes", () => {
     )(
       "given an admin in $lng and the warning public_url_missing, then the page translates it from its code",
       async ({ lng, navigation, warnings, title, action }) => {
-        const i18n = await initI18n();
-        await i18n.changeLanguage(lng);
+        await startInLanguage(lng);
         server.use(answerWarnings("public_url_missing"));
 
         await openAdminArea("/admin/users", navigation);
@@ -232,8 +229,7 @@ describe("admin routes", () => {
     ])(
       "given an admin in $lng and a code that the web app does not know, then the page shows a generic warning that names the code, after the known one",
       async ({ lng, navigation, warnings, expected }) => {
-        const i18n = await initI18n();
-        await i18n.changeLanguage(lng);
+        await startInLanguage(lng);
         server.use(answerWarnings("public_url_missing", "smtp_unreachable"));
 
         await openAdminArea("/admin/users", navigation);

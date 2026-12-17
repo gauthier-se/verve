@@ -4,7 +4,6 @@ import { http } from "msw";
 import { describe, expect, it } from "vitest";
 
 import type { CurrentUser } from "@/api/generated";
-import { initI18n } from "@/i18n";
 import {
   adminJobsPath,
   failedBackup,
@@ -12,6 +11,7 @@ import {
   failedXmlImport,
   fakeAdminJobs,
 } from "@/test/jobs";
+import { startInLanguage } from "@/test/language";
 import { rejection } from "@/test/problem";
 import { renderRoute } from "@/test/render";
 import { admin, fakeAuth, server } from "@/test/server";
@@ -364,8 +364,7 @@ describe("failed jobs page", () => {
 
     /** Opens the failed jobs page in `lng`. */
     async function openTranslatedPage(lng: string, heading: string) {
-      const i18n = await initI18n();
-      await i18n.changeLanguage(lng);
+      await startInLanguage(lng);
       return openJobsPage({ heading });
     }
 

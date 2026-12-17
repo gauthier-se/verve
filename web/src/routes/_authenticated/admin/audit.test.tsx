@@ -4,7 +4,6 @@ import { delay, http } from "msw";
 import { describe, expect, it } from "vitest";
 
 import type { CurrentUser } from "@/api/generated";
-import { initI18n } from "@/i18n";
 import {
   adminAuditPath,
   aliceEvents,
@@ -17,6 +16,7 @@ import {
   roleChangedByDeletedUser,
   scheduledBackup,
 } from "@/test/audit";
+import { startInLanguage } from "@/test/language";
 import { rejection } from "@/test/problem";
 import { renderRoute } from "@/test/render";
 import { admin, fakeAuth, server } from "@/test/server";
@@ -968,8 +968,7 @@ describe("audit log page", () => {
       heading: string,
       path?: string,
     ) {
-      const i18n = await initI18n();
-      await i18n.changeLanguage(lng);
+      await startInLanguage(lng);
       return openAuditPage({ heading, ...(path !== undefined && { path }) });
     }
 
@@ -1052,8 +1051,7 @@ describe("audit log page", () => {
             await delay("infinite");
           }),
         );
-        const i18n = await initI18n();
-        await i18n.changeLanguage(lng);
+        await startInLanguage(lng);
         server.use(...fakeAuth({ user: admin, signedIn: true }));
         renderRoute("/admin/audit?actor=7");
         await screen.findByRole("heading", { level: 1, name: title });
@@ -1073,8 +1071,7 @@ describe("audit log page", () => {
             rejection({ status: 403, code: "forbidden" }),
           ),
         );
-        const i18n = await initI18n();
-        await i18n.changeLanguage(lng);
+        await startInLanguage(lng);
         server.use(...fakeAuth({ user: admin, signedIn: true }));
         renderRoute("/admin/audit?subject=7");
         await screen.findByRole("heading", { level: 1, name: title });

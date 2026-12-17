@@ -3,7 +3,7 @@ import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
-import { initI18n } from "@/i18n";
+import { startInLanguage } from "@/test/language";
 import { problemResponse } from "@/test/problem";
 import { renderRoute } from "@/test/render";
 import { admin, fakeAuth, fakePassword, server } from "@/test/server";
@@ -71,8 +71,7 @@ describe("login page", () => {
   ])(
     "given the login page in $lng after the user deleted their account, then it says that the account is being deleted",
     async ({ lng, message }) => {
-      const i18n = await initI18n();
-      await i18n.changeLanguage(lng);
+      await startInLanguage(lng);
       renderRoute("/login?accountDeleted=true");
 
       expect(await screen.findByRole("status")).toHaveTextContent(message);
@@ -222,8 +221,7 @@ describe("login page", () => {
   ])(
     "given too many failed logins in $lng, when the account logs in, then the page says how long to wait",
     async ({ lng, labels, message }) => {
-      const i18n = await initI18n();
-      await i18n.changeLanguage(lng);
+      await startInLanguage(lng);
       const user = userEvent.setup();
       server.use(rateLimited(90));
       renderRoute("/login");

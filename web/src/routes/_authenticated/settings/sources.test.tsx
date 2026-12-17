@@ -4,7 +4,7 @@ import { delay, http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DataDeletionBody, Source } from "@/api/generated";
-import { initI18n } from "@/i18n";
+import { startInLanguage } from "@/test/language";
 import { problemResponse } from "@/test/problem";
 import { renderRoute } from "@/test/render";
 import { recordRequests } from "@/test/requests";
@@ -1762,8 +1762,7 @@ describe("sources page", () => {
 
     /** Opens the sources page in `lng`, whose heading is `title`. */
     async function openTranslatedPage(lng: string, title: string) {
-      const i18n = await initI18n();
-      await i18n.changeLanguage(lng);
+      await startInLanguage(lng);
       return openSourcesPage(title);
     }
 
