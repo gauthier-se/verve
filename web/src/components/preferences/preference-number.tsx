@@ -1,7 +1,7 @@
 import { useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
-import { describedBy } from "@/components/preferences/described-by";
+import { describedBy } from "@/components/form/described-by";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 interface PreferenceNumberProps {
   label: string;
   /** A note under the field, which describes it. */
-  hint?: string;
+  description?: string;
   /** The text of the field, or null for the default. */
   value: string | null;
   /** The value that the default gives, which the field shows without one. */
@@ -27,7 +27,7 @@ interface PreferenceNumberProps {
  */
 export function PreferenceNumber({
   label,
-  hint,
+  description,
   value,
   defaultValue,
   onChange,
@@ -36,7 +36,7 @@ export function PreferenceNumber({
 }: PreferenceNumberProps) {
   const { t } = useTranslation();
   const id = useId();
-  const hintId = `${id}-hint`;
+  const descriptionId = `${id}-description`;
   const markerId = `${id}-default`;
   const errorId = `${id}-error`;
   const inputRef = useRef<HTMLInputElement>(null);
@@ -57,7 +57,7 @@ export function PreferenceNumber({
           onBlur={onBlur}
           aria-invalid={error !== undefined}
           aria-describedby={describedBy(
-            hint === undefined ? undefined : hintId,
+            description === undefined ? undefined : descriptionId,
             value === null ? markerId : undefined,
             error === undefined ? undefined : errorId,
           )}
@@ -77,9 +77,9 @@ export function PreferenceNumber({
           />
         )}
       </div>
-      {hint !== undefined && (
-        <p id={hintId} className="text-sm text-muted-foreground">
-          {hint}
+      {description !== undefined && (
+        <p id={descriptionId} className="text-sm text-muted-foreground">
+          {description}
         </p>
       )}
       {error !== undefined && (
@@ -122,9 +122,4 @@ export function isWholeNumberIn(text: string, min: number, max: number) {
   }
   const value = Number(text);
   return value >= min && value <= max;
-}
-
-/** The first error of a field that its validators give as a text. */
-export function firstError(errors: readonly unknown[]): string | undefined {
-  return errors.find((error): error is string => typeof error === "string");
 }

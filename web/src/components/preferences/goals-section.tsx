@@ -2,10 +2,9 @@ import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { Goals, Preferences } from "@/api/generated";
-import { useAppForm } from "@/components/form/app-form";
-import { describedBy } from "@/components/preferences/described-by";
+import { touchedError, useAppForm } from "@/components/form/app-form";
+import { describedBy } from "@/components/form/described-by";
 import {
-  firstError,
   isWholeNumberIn,
   PreferenceNumber,
   UseDefaultButton,
@@ -145,11 +144,7 @@ export function GoalsSection({ preferences }: GoalsSectionProps) {
             defaultValue={goalRanges.steps.default}
             onChange={field.handleChange}
             onBlur={field.handleBlur}
-            error={
-              field.state.meta.isTouched
-                ? firstError(field.state.meta.errors)
-                : undefined
-            }
+            error={touchedError(field.state.meta)}
           />
         )}
       </form.Field>
@@ -176,11 +171,7 @@ export function GoalsSection({ preferences }: GoalsSectionProps) {
             value={field.state.value}
             onChange={field.handleChange}
             onBlur={field.handleBlur}
-            error={
-              field.state.meta.isTouched
-                ? firstError(field.state.meta.errors)
-                : undefined
-            }
+            error={touchedError(field.state.meta)}
           />
         )}
       </form.Field>
@@ -197,11 +188,7 @@ export function GoalsSection({ preferences }: GoalsSectionProps) {
             defaultValue={goalRanges.exerciseMinutesPerWeek.default}
             onChange={field.handleChange}
             onBlur={field.handleBlur}
-            error={
-              field.state.meta.isTouched
-                ? firstError(field.state.meta.errors)
-                : undefined
-            }
+            error={touchedError(field.state.meta)}
           />
         )}
       </form.Field>

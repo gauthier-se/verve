@@ -8,6 +8,7 @@ import type { Preferences, Units } from "@/api/generated";
 import { metaQueryOptions } from "@/api/meta";
 import { useAppForm } from "@/components/form/app-form";
 import {
+  orNull,
   type PreferenceOption,
   PreferenceSelect,
 } from "@/components/preferences/preference-select";
@@ -69,11 +70,6 @@ const noOverrides: Units = {
   temperature: null,
   elevation: null,
 };
-
-/** `value`, or null for the empty string, which stands for the default. */
-function orNull<V extends string>(value: V | ""): V | null {
-  return value === "" ? null : value;
-}
 
 /** The values of the form for `preferences`. */
 function displayValues(preferences: Preferences): DisplayValues {

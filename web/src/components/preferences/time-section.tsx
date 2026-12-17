@@ -3,14 +3,14 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { Preferences } from "@/api/generated";
-import { useAppForm } from "@/components/form/app-form";
+import { touchedError, useAppForm } from "@/components/form/app-form";
 import { TimezoneField } from "@/components/form/timezone-field";
 import {
-  firstError,
   isWholeNumberIn,
   PreferenceNumber,
 } from "@/components/preferences/preference-number";
 import {
+  orNull,
   type PreferenceOption,
   PreferenceSelect,
 } from "@/components/preferences/preference-select";
@@ -115,14 +115,13 @@ export function TimeSection({ preferences }: TimeSectionProps) {
   const form = useAppForm({
     defaultValues,
     onSubmit: ({ value }) => {
+      const sleepWindowStart = orNull(value.sleepWindowStart);
       save.mutate({
         body: {
           timezone: value.timezone,
-          weekStart: value.weekStart === "" ? null : value.weekStart,
+          weekStart: orNull(value.weekStart),
           sleepWindowStart:
-            value.sleepWindowStart === ""
-              ? null
-              : Number(value.sleepWindowStart),
+            sleepWindowStart === null ? null : Number(sleepWindowStart),
           staleThresholdHours:
             value.staleThresholdHours === null
               ? null
@@ -200,15 +199,14 @@ export function TimeSection({ preferences }: TimeSectionProps) {
         {(field) => (
           <PreferenceNumber
             label={t("preferences.time.staleThreshold")}
-            hint={t("preferences.time.staleThresholdNote")}
+            description={t("preferences.time.staleThresholdNote")}
             value={field.state.value}
             defaultValue={staleThreshold.default}
             onChange={field.handleChange}
             onBlur={field.handleBlur}
             error={
-              (field.state.meta.isTouched
-                ? firstError(field.state.meta.errors)
-                : undefined) ?? errors.field("staleThresholdHours")
+              touchedError(field.state.meta) ??
+              errors.field("staleThresholdHours")
             }
           />
         )}

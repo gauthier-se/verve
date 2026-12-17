@@ -1,12 +1,11 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 
-import type { CurrentUser } from "@/api/generated";
 import {
-  getCurrentUserQueryKey,
   getPreferencesQueryKey,
   updatePreferencesMutation,
 } from "@/api/generated/@tanstack/react-query.gen";
+import { cacheSessionTimezone } from "@/lib/timezone";
 
 /**
  * The mutation that saves preferences of the user of the session, then
@@ -25,11 +24,7 @@ export function useSavePreferences() {
     onSuccess: (preferences, { body }) => {
       queryClient.setQueryData(getPreferencesQueryKey(), preferences);
       if (body.timezone !== undefined) {
-        queryClient.setQueryData<CurrentUser>(
-          getCurrentUserQueryKey(),
-          (current) =>
-            current && { ...current, timezone: preferences.timezone },
-        );
+        cacheSessionTimezone(queryClient, preferences.timezone);
         void router.invalidate();
       }
     },

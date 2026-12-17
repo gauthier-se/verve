@@ -1,4 +1,8 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  type QueryClient,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 
 import type { CurrentUser } from "@/api/generated";
@@ -13,6 +17,21 @@ export function browserTimezone(): string {
 }
 
 /**
+ * Writes `timezone` into the cached user of the session, from which the app
+ * knows whether to ask for a timezone, and the pages read the zone of their
+ * dates.
+ */
+export function cacheSessionTimezone(
+  queryClient: QueryClient,
+  timezone: string | null,
+) {
+  queryClient.setQueryData<CurrentUser>(
+    getCurrentUserQueryKey(),
+    (current) => current && { ...current, timezone },
+  );
+}
+
+/**
  * The mutation that stores the timezone of the user of the session, then
  * writes it into their cached user, so that the app does not ask for it
  * again, and calls `onStored` when given.
@@ -22,10 +41,7 @@ export function useUpdateTimezone(onStored?: () => void) {
   return useMutation({
     ...updatePreferencesMutation(),
     onSuccess: ({ timezone }) => {
-      queryClient.setQueryData<CurrentUser>(
-        getCurrentUserQueryKey(),
-        (current) => current && { ...current, timezone },
-      );
+      cacheSessionTimezone(queryClient, timezone);
       onStored?.();
     },
   });

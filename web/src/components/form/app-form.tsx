@@ -1,11 +1,25 @@
 import { createFormHook, createFormHookContexts } from "@tanstack/react-form";
 import { type ComponentProps, useId } from "react";
 
+import { describedBy } from "@/components/form/described-by";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 
 const { fieldContext, formContext, useFieldContext } = createFormHookContexts();
+
+/**
+ * The error that a field shows: once it is touched, the first error of its
+ * validators, which return the translated text of their errors.
+ */
+export function touchedError(meta: {
+  isTouched: boolean;
+  errors: readonly unknown[];
+}): string | undefined {
+  return meta.isTouched
+    ? meta.errors.find((error): error is string => typeof error === "string")
+    : undefined;
+}
 
 interface TextFieldProps extends Omit<
   ComponentProps<"input">,
@@ -39,14 +53,7 @@ function TextField({
   const id = useId();
   const descriptionId = `${id}-description`;
   const errorId = `${id}-error`;
-  const ownError = field.state.meta.isTouched
-    ? field.state.meta.errors.find((e): e is string => typeof e === "string")
-    : undefined;
-  const error = ownError ?? externalError;
-  const describedBy = [
-    description === undefined ? undefined : descriptionId,
-    error === undefined ? undefined : errorId,
-  ].filter((part) => part !== undefined);
+  const error = touchedError(field.state.meta) ?? externalError;
 
   return (
     <div className="flex flex-col gap-2">
@@ -61,9 +68,10 @@ function TextField({
         }}
         onBlur={field.handleBlur}
         aria-invalid={error !== undefined}
-        aria-describedby={
-          describedBy.length === 0 ? undefined : describedBy.join(" ")
-        }
+        aria-describedby={describedBy(
+          description === undefined ? undefined : descriptionId,
+          error === undefined ? undefined : errorId,
+        )}
         className={cn("h-11", className)}
       />
       {description !== undefined && (

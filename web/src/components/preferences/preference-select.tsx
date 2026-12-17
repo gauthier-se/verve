@@ -1,12 +1,20 @@
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
-import { describedBy } from "@/components/preferences/described-by";
+import { describedBy } from "@/components/form/described-by";
 import { Label } from "@/components/ui/label";
 import {
   NativeSelect,
   NativeSelectOption,
 } from "@/components/ui/native-select";
+
+/**
+ * `value`, or null for the empty string, which stands for the default in
+ * the select of a preference.
+ */
+export function orNull<V extends string>(value: V | ""): V | null {
+  return value === "" ? null : value;
+}
 
 /** An option of a preference, by the value that the API takes. */
 export interface PreferenceOption<V extends string> {
