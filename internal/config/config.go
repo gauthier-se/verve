@@ -3,6 +3,7 @@
 package config
 
 import (
+	"encoding"
 	"errors"
 	"fmt"
 	"math"
@@ -204,6 +205,36 @@ func (c Config) Warnings() []Warning {
 	}
 
 	return warnings
+}
+
+// Override is the value of a setting that the environment or the YAML file set, which wins over the
+// value that an admin stores for it.
+type Override struct {
+	// Value is the value as text, such as https://verve.example.com.
+	Value string
+	// Variable is the environment variable of the setting, such as VERVE_PUBLIC_URL, also when the
+	// YAML file set the value.
+	Variable string
+}
+
+// Override returns the value of the setting at the YAML path, such as public_url, and whether the
+// environment or the YAML file set it. An unknown path is not set. The value is the text of an
+// encoding.TextMarshaler, else its default format, so that a setting that the environment sets
+// always reads as set.
+func (c Config) Override(path string) (Override, bool) {
+	s, ok := c.settings()[path]
+	if !ok || c.Sources[path] == "" || c.Sources[path] == SourceDefault {
+		return Override{}, false
+	}
+
+	value := fmt.Sprint(s.value.Interface())
+	if text, ok := s.value.Interface().(encoding.TextMarshaler); ok {
+		if data, err := text.MarshalText(); err == nil {
+			value = string(data)
+		}
+	}
+
+	return Override{Value: value, Variable: s.env}, true
 }
 
 // settings indexes the settings of the configuration by YAML path.

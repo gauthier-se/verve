@@ -16,6 +16,7 @@ export const meta: Meta = {
   version: "1.0.0",
   commit: "abc1234",
   buildDate: "2026-10-28T10:00:00Z",
+  defaultLanguage: "en",
 };
 
 /**

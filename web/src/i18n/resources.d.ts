@@ -135,6 +135,7 @@ export default interface Resources {
         "block_rule": "Block rule",
         "data": "Data",
         "import": "Import",
+        "instance": "Instance",
         "other": "Other",
         "token": "API token",
         "user": "Account"
@@ -165,6 +166,9 @@ export default interface Resources {
           "completed": "Import completed",
           "failed": "Import failed",
           "started": "Import started"
+        },
+        "instance": {
+          "settings_changed": "Instance settings changed"
         },
         "token": {
           "created": "API token created",

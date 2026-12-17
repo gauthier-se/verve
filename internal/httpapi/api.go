@@ -15,6 +15,7 @@ import (
 	"github.com/gauthier-se/verve/internal/config"
 	"github.com/gauthier-se/verve/internal/deletion"
 	"github.com/gauthier-se/verve/internal/ingest"
+	"github.com/gauthier-se/verve/internal/settings"
 	"github.com/gauthier-se/verve/internal/store"
 	"github.com/gauthier-se/verve/internal/version"
 	"github.com/gauthier-se/verve/internal/workouts"
@@ -74,6 +75,8 @@ type APIDeps struct {
 	RawMaxDays int
 	// Warnings are the warnings of the configuration that the server started with.
 	Warnings []config.Warning
+	// Settings reads and changes the instance settings.
+	Settings *settings.Settings
 }
 
 // useProblemErrors makes Huma build its errors as problems. huma.NewError is Huma's documented
@@ -105,7 +108,7 @@ func NewAPI(mux *http.ServeMux, deps APIDeps) huma.API {
 	// recorder queues the recomputations of the operations that change what the aggregates read.
 	recorder := aggregate.NewRecorder(deps.Jobs)
 
-	registerMeta(api, deps.Version)
+	registerMeta(api, deps)
 	registerLoginAndLogout(api, deps)
 	registerCurrentUser(api, deps.Store)
 	registerPreferences(api, deps.Store, recorder)
@@ -121,6 +124,7 @@ func NewAPI(mux *http.ServeMux, deps APIDeps) huma.API {
 	registerAccountDeletion(api, deps)
 	registerAdminBackups(api, deps)
 	registerAdminStatus(api, deps.Warnings)
+	registerAdminSettings(api, deps)
 	registerTokens(api, deps)
 	registerMetrics(api, deps)
 	registerSeries(api, deps)

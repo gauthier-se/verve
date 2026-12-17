@@ -13,6 +13,7 @@ import (
 	"github.com/gauthier-se/verve/internal/catalog"
 	"github.com/gauthier-se/verve/internal/clock"
 	"github.com/gauthier-se/verve/internal/config"
+	"github.com/gauthier-se/verve/internal/settings"
 	"github.com/gauthier-se/verve/internal/store"
 	"github.com/gauthier-se/verve/internal/version"
 )
@@ -69,6 +70,9 @@ type Deps struct {
 	RawMaxDays int
 	// Warnings are the warnings of the configuration that the server started with.
 	Warnings []config.Warning
+	// Settings reads and changes the instance settings, with the values that the configuration of
+	// the server sets. Nil means the settings of a configuration that sets none of them.
+	Settings *settings.Settings
 }
 
 // NewHandler returns the root handler of the server: the health probes, the API, a JSON 404
@@ -115,6 +119,7 @@ func NewHandler(d Deps) http.Handler {
 		MaxUploadSize:  d.MaxUploadSize,
 		RawMaxDays:     d.RawMaxDays,
 		Warnings:       d.Warnings,
+		Settings:       cmp.Or(d.Settings, settings.New(config.Config{})),
 	})
 
 	if d.SPA != nil {

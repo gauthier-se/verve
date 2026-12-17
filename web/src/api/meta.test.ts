@@ -13,6 +13,7 @@ describe("getMetaOptions", () => {
       version: "1.2.3",
       commit: "abc1234",
       buildDate: "2026-10-28T10:00:00Z",
+      defaultLanguage: "en",
     };
     server.use(http.get("/api/v1/meta", () => HttpResponse.json(meta)));
 

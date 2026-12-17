@@ -400,7 +400,8 @@ func TestAuth_ReadsTheCookieOfThePublicURL(t *testing.T) {
 	}
 }
 
-// failingStore is a store whose session lookups fail with a database error.
+// failingStore is a store whose session lookups fail with a database error, and whose other
+// repositories are those of the store it embeds.
 type failingStore struct {
 	store.Store
 }
@@ -417,14 +418,15 @@ func (failingSessions) Get(context.Context, []byte) (store.Session, store.User, 
 	return store.Session{}, store.User{}, errors.New("disk I/O error")
 }
 
-// failingStoreHandler returns the handler of a server on failingStore, with the web app.
+// failingStoreHandler returns the handler of a server on failingStore over a fresh store, with the
+// web app.
 func failingStoreHandler(t *testing.T) http.Handler {
 	t.Helper()
 
 	return NewHandler(Deps{
 		Logger: slog.New(slog.DiscardHandler),
 		Clock:  clock.NewFake(authTestNow),
-		Store:  failingStore{},
+		Store:  failingStore{Store: newAuthTest(t).store},
 		SPA:    newTestSPA(t, testDist()),
 	})
 }

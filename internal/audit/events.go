@@ -43,6 +43,7 @@ const (
 	TypeDataDeleted                  = "data.deleted"
 	TypeBlockRuleCreated             = "block_rule.created"
 	TypeBlockRuleRemoved             = "block_rule.removed"
+	TypeInstanceSettingsChanged      = "instance.settings_changed"
 )
 
 // Event is an audit event to record, built by a constructor of this package.
@@ -535,6 +536,20 @@ func BlockRuleCreated(userID int64, rule BlockRule) Event {
 // BlockRuleRemoved is the user of userID removing rule.
 func BlockRuleRemoved(userID int64, rule BlockRule) Event {
 	return Event{eventType: TypeBlockRuleRemoved, actorID: userID, payload: blockRulePayloadOf(rule)}
+}
+
+type instanceSettingsChangedPayload struct {
+	Keys []string `json:"keys"`
+}
+
+// InstanceSettingsChanged is the admin of adminID changing the instance settings of keys, named by
+// their keys and never by their values.
+func InstanceSettingsChanged(adminID int64, keys []string) Event {
+	return Event{
+		eventType: TypeInstanceSettingsChanged,
+		actorID:   adminID,
+		payload:   instanceSettingsChangedPayload{Keys: keys},
+	}
 }
 
 // blockRulePayloadOf returns the payload of rule: its level by its name in the API, a member left out

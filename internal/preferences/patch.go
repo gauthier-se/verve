@@ -50,6 +50,11 @@ const (
 	ZoneMethodCustom     = "custom"
 )
 
+// SupportsLanguage reports whether Verve is translated into language, a code such as fr.
+func SupportsLanguage(language string) bool {
+	return slices.Contains(languages, language)
+}
+
 // Field is a preference of a Patch. Its zero value keeps the stored preference, and Set changes it.
 type Field[T any] struct {
 	// Set tells that the patch changes the preference to Value.

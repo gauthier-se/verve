@@ -883,6 +883,43 @@ export type InspectInvitationInputBody = {
     token: string;
 };
 
+export type InstanceSetting = {
+    /**
+     * The key of the setting.
+     */
+    key: string;
+    /**
+     * default for the default value, admin for a value that an admin stored, environment for a value of an environment variable or the YAML file, which an admin cannot change.
+     */
+    origin: 'default' | 'admin' | 'environment';
+    /**
+     * The effective value, or null when the setting has none.
+     */
+    value: string | null;
+    /**
+     * The environment variable that sets the value, for the origin environment only.
+     */
+    variable?: string;
+};
+
+export type InstanceSettings = {
+    /**
+     * The groups of settings, in the order of the page.
+     */
+    groups: Array<InstanceSettingsGroup>;
+};
+
+export type InstanceSettingsGroup = {
+    /**
+     * The key of the group, which the web app translates. A newer server can send groups that an older client does not know.
+     */
+    key: string;
+    /**
+     * The settings of the group, in the order of the page.
+     */
+    settings: Array<InstanceSetting>;
+};
+
 export type Invitation = {
     /**
      * The email of the account, left out when there is none.
@@ -990,6 +1027,10 @@ export type Meta = {
      * The commit the server was built from, unknown for a development build.
      */
     commit: string;
+    /**
+     * The default language of the instance, which the pages without a session use when the browser language is not supported: the language that an admin chose, else en. A newer server can send languages that an older client does not know.
+     */
+    defaultLanguage: string;
     /**
      * The name of the application.
      */
@@ -2447,6 +2488,92 @@ export type ListAdminJobsResponses = {
 };
 
 export type ListAdminJobsResponse = ListAdminJobsResponses[keyof ListAdminJobsResponses];
+
+export type GetAdminSettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/settings';
+};
+
+export type GetAdminSettingsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Internal Server Error
+     */
+    500: Problem;
+};
+
+export type GetAdminSettingsError = GetAdminSettingsErrors[keyof GetAdminSettingsErrors];
+
+export type GetAdminSettingsResponses = {
+    /**
+     * OK
+     */
+    200: InstanceSettings;
+};
+
+export type GetAdminSettingsResponse = GetAdminSettingsResponses[keyof GetAdminSettingsResponses];
+
+export type UpdateAdminSettingsData = {
+    /**
+     * The settings to change, by key. Each setting left out keeps its value.
+     */
+    body: {
+        /**
+         * The default language of the instance, en or fr, or null for en. Any other answers 422 language_unsupported.
+         */
+        default_language?: string | null;
+        /**
+         * The public URL, which only VERVE_PUBLIC_URL or public_url in the YAML file sets: any value, null included, answers 409 setting_locked.
+         */
+        public_url?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/settings';
+};
+
+export type UpdateAdminSettingsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Unprocessable Entity
+     */
+    422: Problem;
+    /**
+     * Internal Server Error
+     */
+    500: Problem;
+};
+
+export type UpdateAdminSettingsError = UpdateAdminSettingsErrors[keyof UpdateAdminSettingsErrors];
+
+export type UpdateAdminSettingsResponses = {
+    /**
+     * OK
+     */
+    200: InstanceSettings;
+};
+
+export type UpdateAdminSettingsResponse = UpdateAdminSettingsResponses[keyof UpdateAdminSettingsResponses];
 
 export type GetAdminStatusData = {
     body?: never;

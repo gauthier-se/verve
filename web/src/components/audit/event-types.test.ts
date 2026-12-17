@@ -25,6 +25,7 @@ const serverTypes = [
   "import.completed",
   "import.failed",
   "import.started",
+  "instance.settings_changed",
   "token.created",
   "token.rejected",
   "token.revoked",
@@ -80,7 +81,7 @@ describe("audit event types", () => {
     },
   );
 
-  it("given the categories, then they are the prefixes auth, user, token, import, data, block_rule and backup", () => {
+  it("given the categories, then they are the prefixes auth, user, token, import, data, block_rule, backup and instance", () => {
     expect([...auditCategories].sort()).toEqual(
       [
         "auth",
@@ -90,6 +91,7 @@ describe("audit event types", () => {
         "data",
         "block_rule",
         "backup",
+        "instance",
       ].sort(),
     );
   });

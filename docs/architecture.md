@@ -61,6 +61,7 @@ internal/
     native/                Verve native ingest format
   catalog/                 metric type and activity type catalogs, unit conversion
   aggregate/               hourly and daily aggregates, source selection
+  settings/                instance settings that admins manage: registry of the settings by group, resolution from the default, the admin value and the environment, locks and changes
   deletion/                deletion of data: records in the request, the records of a scope as the job data.delete, and the changes of block rules
   sleep/                   night assembly, stages, statistics
   workouts/                time in zone, splits, best efforts, duplicates

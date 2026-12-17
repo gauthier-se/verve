@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AcceptInvitationData, AcceptInvitationErrors, AcceptInvitationResponses, CancelImportData, CancelImportErrors, CancelImportResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CreateAdminBackupData, CreateAdminBackupErrors, CreateAdminBackupResponses, CreateBlockRuleData, CreateBlockRuleErrors, CreateBlockRuleResponses, CreateFirstAdminData, CreateFirstAdminErrors, CreateFirstAdminResponses, CreateInvitationData, CreateInvitationErrors, CreateInvitationResponses, CreatePasswordResetLinkData, CreatePasswordResetLinkErrors, CreatePasswordResetLinkResponses, CreateTokenData, CreateTokenErrors, CreateTokenResponses, CreateUploadData, CreateUploadErrors, CreateUploadResponses, DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, DeleteBlockRuleData, DeleteBlockRuleErrors, DeleteBlockRuleResponses, DeleteDataData, DeleteDataErrors, DeleteDataResponses, DeleteHealthAutoExportAutomationData, DeleteHealthAutoExportAutomationErrors, DeleteHealthAutoExportAutomationResponses, DeleteUploadData, DeleteUploadErrors, DeleteUploadResponses, DeleteUserData, DeleteUserErrors, DeleteUserResponses, DescribeUploadsData, DescribeUploadsErrors, DescribeUploadsResponses, DownloadAdminBackupData, DownloadAdminBackupErrors, DownloadAdminBackupResponses, GetAdminStatusData, GetAdminStatusErrors, GetAdminStatusResponses, GetCurrentUserData, GetCurrentUserErrors, GetCurrentUserResponses, GetHeartRateData, GetHeartRateErrors, GetHeartRateResponses, GetImportData, GetImportErrors, GetImportResponses, GetMetaData, GetMetaErrors, GetMetaResponses, GetMetricSeriesData, GetMetricSeriesErrors, GetMetricSeriesResponses, GetMetricSourcesData, GetMetricSourcesErrors, GetMetricSourcesResponses, GetPreferencesData, GetPreferencesErrors, GetPreferencesResponses, GetProfileData, GetProfileErrors, GetProfileResponses, GetSetupStatusData, GetSetupStatusErrors, GetSetupStatusResponses, GetUploadOffsetData, GetUploadOffsetErrors, GetUploadOffsetResponses, InspectInvitationData, InspectInvitationErrors, InspectInvitationResponses, ListAccountAuditEventsData, ListAccountAuditEventsErrors, ListAccountAuditEventsResponses, ListAdminAuditEventsData, ListAdminAuditEventsErrors, ListAdminAuditEventsResponses, ListAdminBackupsData, ListAdminBackupsErrors, ListAdminBackupsResponses, ListAdminJobsData, ListAdminJobsErrors, ListAdminJobsResponses, ListAdminUsersData, ListAdminUsersErrors, ListAdminUsersResponses, ListBlockRulesData, ListBlockRulesErrors, ListBlockRulesResponses, ListHealthAutoExportAutomationsData, ListHealthAutoExportAutomationsErrors, ListHealthAutoExportAutomationsResponses, ListImportsData, ListImportsErrors, ListImportsResponses, ListMetricSamplesData, ListMetricSamplesErrors, ListMetricSamplesResponses, ListMetricsData, ListMetricsErrors, ListMetricsResponses, ListSessionsData, ListSessionsErrors, ListSessionsResponses, ListSourcesData, ListSourcesErrors, ListSourcesResponses, ListTokensData, ListTokensErrors, ListTokensResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, MergeSourcesData, MergeSourcesErrors, MergeSourcesResponses, PreviewDataDeletionData, PreviewDataDeletionErrors, PreviewDataDeletionResponses, PushHealthAutoExportData, PushHealthAutoExportErrors, PushHealthAutoExportResponses, PushNativeData, PushNativeErrors, PushNativeResponses, ResetPasswordData, ResetPasswordErrors, ResetPasswordResponses, RevokeOtherSessionsData, RevokeOtherSessionsErrors, RevokeOtherSessionsResponses, RevokeSessionData, RevokeSessionErrors, RevokeSessionResponses, RevokeTokenData, RevokeTokenErrors, RevokeTokenResponses, SetMetricSourcesData, SetMetricSourcesErrors, SetMetricSourcesResponses, SetUserRoleData, SetUserRoleErrors, SetUserRoleResponses, SetUserStatusData, SetUserStatusErrors, SetUserStatusResponses, UpdatePreferencesData, UpdatePreferencesErrors, UpdatePreferencesResponses, UpdateProfileData, UpdateProfileErrors, UpdateProfileResponses, UpdateSourceData, UpdateSourceErrors, UpdateSourceResponses, WriteUploadData, WriteUploadErrors, WriteUploadResponses } from './types.gen';
+import type { AcceptInvitationData, AcceptInvitationErrors, AcceptInvitationResponses, CancelImportData, CancelImportErrors, CancelImportResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CreateAdminBackupData, CreateAdminBackupErrors, CreateAdminBackupResponses, CreateBlockRuleData, CreateBlockRuleErrors, CreateBlockRuleResponses, CreateFirstAdminData, CreateFirstAdminErrors, CreateFirstAdminResponses, CreateInvitationData, CreateInvitationErrors, CreateInvitationResponses, CreatePasswordResetLinkData, CreatePasswordResetLinkErrors, CreatePasswordResetLinkResponses, CreateTokenData, CreateTokenErrors, CreateTokenResponses, CreateUploadData, CreateUploadErrors, CreateUploadResponses, DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, DeleteBlockRuleData, DeleteBlockRuleErrors, DeleteBlockRuleResponses, DeleteDataData, DeleteDataErrors, DeleteDataResponses, DeleteHealthAutoExportAutomationData, DeleteHealthAutoExportAutomationErrors, DeleteHealthAutoExportAutomationResponses, DeleteUploadData, DeleteUploadErrors, DeleteUploadResponses, DeleteUserData, DeleteUserErrors, DeleteUserResponses, DescribeUploadsData, DescribeUploadsErrors, DescribeUploadsResponses, DownloadAdminBackupData, DownloadAdminBackupErrors, DownloadAdminBackupResponses, GetAdminSettingsData, GetAdminSettingsErrors, GetAdminSettingsResponses, GetAdminStatusData, GetAdminStatusErrors, GetAdminStatusResponses, GetCurrentUserData, GetCurrentUserErrors, GetCurrentUserResponses, GetHeartRateData, GetHeartRateErrors, GetHeartRateResponses, GetImportData, GetImportErrors, GetImportResponses, GetMetaData, GetMetaErrors, GetMetaResponses, GetMetricSeriesData, GetMetricSeriesErrors, GetMetricSeriesResponses, GetMetricSourcesData, GetMetricSourcesErrors, GetMetricSourcesResponses, GetPreferencesData, GetPreferencesErrors, GetPreferencesResponses, GetProfileData, GetProfileErrors, GetProfileResponses, GetSetupStatusData, GetSetupStatusErrors, GetSetupStatusResponses, GetUploadOffsetData, GetUploadOffsetErrors, GetUploadOffsetResponses, InspectInvitationData, InspectInvitationErrors, InspectInvitationResponses, ListAccountAuditEventsData, ListAccountAuditEventsErrors, ListAccountAuditEventsResponses, ListAdminAuditEventsData, ListAdminAuditEventsErrors, ListAdminAuditEventsResponses, ListAdminBackupsData, ListAdminBackupsErrors, ListAdminBackupsResponses, ListAdminJobsData, ListAdminJobsErrors, ListAdminJobsResponses, ListAdminUsersData, ListAdminUsersErrors, ListAdminUsersResponses, ListBlockRulesData, ListBlockRulesErrors, ListBlockRulesResponses, ListHealthAutoExportAutomationsData, ListHealthAutoExportAutomationsErrors, ListHealthAutoExportAutomationsResponses, ListImportsData, ListImportsErrors, ListImportsResponses, ListMetricSamplesData, ListMetricSamplesErrors, ListMetricSamplesResponses, ListMetricsData, ListMetricsErrors, ListMetricsResponses, ListSessionsData, ListSessionsErrors, ListSessionsResponses, ListSourcesData, ListSourcesErrors, ListSourcesResponses, ListTokensData, ListTokensErrors, ListTokensResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, MergeSourcesData, MergeSourcesErrors, MergeSourcesResponses, PreviewDataDeletionData, PreviewDataDeletionErrors, PreviewDataDeletionResponses, PushHealthAutoExportData, PushHealthAutoExportErrors, PushHealthAutoExportResponses, PushNativeData, PushNativeErrors, PushNativeResponses, ResetPasswordData, ResetPasswordErrors, ResetPasswordResponses, RevokeOtherSessionsData, RevokeOtherSessionsErrors, RevokeOtherSessionsResponses, RevokeSessionData, RevokeSessionErrors, RevokeSessionResponses, RevokeTokenData, RevokeTokenErrors, RevokeTokenResponses, SetMetricSourcesData, SetMetricSourcesErrors, SetMetricSourcesResponses, SetUserRoleData, SetUserRoleErrors, SetUserRoleResponses, SetUserStatusData, SetUserStatusErrors, SetUserStatusResponses, UpdateAdminSettingsData, UpdateAdminSettingsErrors, UpdateAdminSettingsResponses, UpdatePreferencesData, UpdatePreferencesErrors, UpdatePreferencesResponses, UpdateProfileData, UpdateProfileErrors, UpdateProfileResponses, UpdateSourceData, UpdateSourceErrors, UpdateSourceResponses, WriteUploadData, WriteUploadErrors, WriteUploadResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -340,6 +340,40 @@ export const listAdminJobs = <ThrowOnError extends boolean = false>(options: Opt
         }],
     url: '/api/v1/admin/jobs',
     ...options
+});
+
+/**
+ * Get the instance settings
+ *
+ * Returns the instance settings by group, each with its effective value and its origin: default, admin or environment, which names its environment variable.
+ */
+export const getAdminSettings = <ThrowOnError extends boolean = false>(options?: Options<GetAdminSettingsData, ThrowOnError>): RequestResult<GetAdminSettingsResponses, GetAdminSettingsErrors, ThrowOnError> => (options?.client ?? client).get<GetAdminSettingsResponses, GetAdminSettingsErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'verve_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/admin/settings',
+    ...options
+});
+
+/**
+ * Change the instance settings
+ *
+ * Changes the settings given in the body, keeps the ones left out, removes the admin value of the ones given as null, which go back to their default, and returns the settings as GET does. The changes apply without restart. A setting that the environment sets answers 409 `setting_locked`, and an invalid value 422 with the code of its setting, the first in the order of the settings when several are refused, and nothing changes then.
+ */
+export const updateAdminSettings = <ThrowOnError extends boolean = false>(options: Options<UpdateAdminSettingsData, ThrowOnError>): RequestResult<UpdateAdminSettingsResponses, UpdateAdminSettingsErrors, ThrowOnError> => (options.client ?? client).patch<UpdateAdminSettingsResponses, UpdateAdminSettingsErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'verve_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/admin/settings',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });
 
 /**
@@ -711,7 +745,7 @@ export const inspectInvitation = <ThrowOnError extends boolean = false>(options:
 /**
  * Get the server metadata
  *
- * Returns the name of the application and the build metadata of the server, without authentication.
+ * Returns the name of the application, the build metadata of the server and the default language of the instance, without authentication.
  */
 export const getMeta = <ThrowOnError extends boolean = false>(options?: Options<GetMetaData, ThrowOnError>): RequestResult<GetMetaResponses, GetMetaErrors, ThrowOnError> => (options?.client ?? client).get<GetMetaResponses, GetMetaErrors, ThrowOnError>({ url: '/api/v1/meta', ...options });
 
