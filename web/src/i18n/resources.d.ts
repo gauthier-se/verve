@@ -376,9 +376,11 @@ export default interface Resources {
       "email_invalid": "Enter an email address with an @.",
       "email_taken": "Another account already has this email address.",
       "forbidden": "You do not have permission to do this.",
+      "goals_invalid": "Verve could not accept these goals: 1 to 100,000 steps, 1h to 16h of sleep and 1 to 3,000 minutes of exercise a week.",
       "import_finished": "This import already ended.",
       "invalid_credentials": "The username, email or password is incorrect.",
       "invitation_invalid": "This invitation link is no longer valid: it was already used, it expired, or it is incomplete. Ask an admin for a new link.",
+      "language_unsupported": "Verve does not support this language.",
       "last_admin": "This is the last active admin of Verve. Make another account an admin first.",
       "merge_in_progress": "A merge of sources is in progress. Wait until it ends, then try again.",
       "not_found": "This item no longer exists. Reload the page.",
@@ -389,15 +391,21 @@ export default interface Resources {
       "reset_link_invalid": "This password reset link is no longer valid: it was already used, it expired, a newer one replaced it, or it is incomplete. Ask an admin for a new link.",
       "setup_completed": "Verve is already set up. Log in with an existing account.",
       "setup_token_invalid": "This setup token is not valid. Each start of Verve writes a new setup link to its log: use the latest one.",
+      "sleep_window_start_invalid": "Choose a whole hour from 0 to 23.",
       "source_listed_twice": "A source is listed twice. Reload the page and try again.",
       "source_unknown": "One of these sources no longer exists, for example after a merge. Reload the page and try again.",
+      "stale_threshold_hours_invalid": "Enter a whole number of hours from 1 to 168.",
       "target_among_merged": "The source that keeps the data cannot be one of the sources merged into it. Reload the page and try again.",
+      "theme_invalid": "Choose a light, dark or system theme.",
       "timezone_invalid": "Verve does not know this timezone. Enter a name such as Europe/Paris.",
       "unauthorized": "Log in to continue.",
+      "unit_system_invalid": "Choose the metric or the imperial system.",
+      "units_invalid": "One of these units does not fit its dimension.",
       "user_deleting": "This account is already being deleted.",
       "username_invalid": "Use 1 to 64 characters for the username, without @, spaces or invisible characters.",
       "username_taken": "Another account already has this username.",
-      "validation_failed": "Verve could not accept this request. Reload the page and try again."
+      "validation_failed": "Verve could not accept this request. Reload the page and try again.",
+      "week_start_invalid": "Choose Monday or Sunday."
     },
     "failedJobs": {
       "columns": {
@@ -710,6 +718,7 @@ export default interface Resources {
     },
     "preferences": {
       "default": "{{value}} (default)",
+      "defaultValue": "Default value.",
       "display": {
         "dimensions": {
           "distance": "Distance",
@@ -754,8 +763,35 @@ export default interface Resources {
         },
         "units": "Units"
       },
+      "goals": {
+        "exercise": "Weekly exercise (minutes)",
+        "hours": "Hours",
+        "minutes": "Minutes",
+        "saved": "Goals saved.",
+        "sleep": "Sleep goal",
+        "sleepRange": "Enter whole hours and minutes, from {{min}} to {{max}}.",
+        "steps": "Daily steps",
+        "title": "Goals"
+      },
       "save": "Save",
-      "title": "Preferences"
+      "time": {
+        "saved": "Time preferences saved.",
+        "sleepWindowNote": "Sleep in the 24 hours from this hour counts for the night of the day you wake up.",
+        "sleepWindowStart": "Sleep window start",
+        "staleThreshold": "Stale threshold (hours)",
+        "staleThresholdNote": "A source without data for this long counts as stale.",
+        "timezoneNote": "Your days start at midnight in this timezone. Changing it recomputes your hourly and daily values in the background.",
+        "title": "Time",
+        "weekStart": "Week start",
+        "weekdays": {
+          "monday": "Monday",
+          "sunday": "Sunday"
+        }
+      },
+      "title": "Preferences",
+      "useDefault": "Use the default",
+      "useDefaultFor": "Use the default for {{field}}",
+      "wholeNumberRange": "Enter a whole number from {{min}} to {{max}}."
     },
     "rateLimitedWait": "Too many attempts. Try again in {{wait}}.",
     "resetPassword": {

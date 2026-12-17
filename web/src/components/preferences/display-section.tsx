@@ -1,10 +1,9 @@
 import { useSelector } from "@tanstack/react-form";
 import { useQuery } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { errorMessage } from "@/api/errors";
 import type { Preferences, Units } from "@/api/generated";
 import { metaQueryOptions } from "@/api/meta";
 import { useAppForm } from "@/components/form/app-form";
@@ -13,6 +12,7 @@ import {
   PreferenceSelect,
 } from "@/components/preferences/preference-select";
 import { PreferencesSection } from "@/components/preferences/preferences-section";
+import { saveErrors } from "@/components/preferences/problem-field";
 import { useSavePreferences } from "@/components/preferences/use-save-preferences";
 import { type Language, resolveLanguage } from "@/i18n/language";
 import { previewUnit, type UnitDimension } from "@/units/preview";
@@ -51,6 +51,14 @@ const dimensionUnits: { readonly [D in UnitDimension]: ResolvedUnits[D][] } = {
 
 /** The dimensions, in the order of their selects. */
 const dimensions = Object.keys(dimensionUnits) as UnitDimension[];
+
+/** The codes of the API about each field of the section. */
+const fieldCodes = {
+  language: "language_unsupported",
+  unitSystem: "unit_system_invalid",
+  units: "units_invalid",
+  theme: "theme_invalid",
+} as const;
 
 /** No override, for the units of a unit system alone. */
 const noOverrides: Units = {
@@ -195,6 +203,9 @@ export function DisplaySection({ preferences }: DisplaySectionProps) {
     },
   });
   const values = useSelector(form.store, (state) => state.values);
+  const errors = saveErrors(save.error, fieldCodes, i18n);
+  const unitsError = errors.field("units");
+  const unitsErrorId = useId();
 
   const locale = navigator.language;
   const unitSystem = orNull(values.unitSystem);
@@ -222,7 +233,7 @@ export function DisplaySection({ preferences }: DisplaySectionProps) {
       }}
       saving={save.isPending}
       saved={save.isSuccess ? t("preferences.display.saved") : undefined}
-      error={save.isError ? errorMessage(save.error, i18n) : undefined}
+      error={errors.section}
     >
       <form.Field name="language">
         {(field) => (
@@ -232,6 +243,7 @@ export function DisplaySection({ preferences }: DisplaySectionProps) {
             onChange={field.handleChange}
             defaultLabel={languages[defaultLanguage]}
             options={optionsOf(["en", "fr"], languages)}
+            error={errors.field("language")}
           />
         )}
       </form.Field>
@@ -243,13 +255,22 @@ export function DisplaySection({ preferences }: DisplaySectionProps) {
             onChange={field.handleChange}
             defaultLabel={unitSystems[localeUnitSystem(locale)]}
             options={optionsOf(["metric", "imperial"], unitSystems)}
+            error={errors.field("unitSystem")}
           />
         )}
       </form.Field>
-      <fieldset className="flex min-w-0 flex-col gap-4">
+      <fieldset
+        aria-describedby={unitsError === undefined ? undefined : unitsErrorId}
+        className="flex min-w-0 flex-col gap-4"
+      >
         <legend className="mb-4 font-medium">
           {t("preferences.display.units")}
         </legend>
+        {unitsError !== undefined && (
+          <p id={unitsErrorId} className="text-sm text-destructive">
+            {unitsError}
+          </p>
+        )}
         {dimensions.map((dimension) => (
           <form.Field key={dimension} name={`units.${dimension}`}>
             {(field) => (
@@ -273,6 +294,7 @@ export function DisplaySection({ preferences }: DisplaySectionProps) {
             onChange={field.handleChange}
             defaultLabel={themes.system}
             options={optionsOf(["system", "light", "dark"], themes)}
+            error={errors.field("theme")}
           />
         )}
       </form.Field>

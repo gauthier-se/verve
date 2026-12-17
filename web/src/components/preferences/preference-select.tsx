@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
+import { describedBy } from "@/components/preferences/described-by";
 import { Label } from "@/components/ui/label";
 import {
   NativeSelect,
@@ -24,6 +25,8 @@ interface PreferenceSelectProps<V extends string> {
   options: readonly PreferenceOption<V>[];
   /** A text next to the select, such as the preview of a unit. */
   description?: string | undefined;
+  /** The error that the API answered about the preference. */
+  error?: string | undefined;
 }
 
 /**
@@ -39,10 +42,12 @@ export function PreferenceSelect<V extends string>({
   defaultLabel,
   options,
   description,
+  error,
 }: PreferenceSelectProps<V>) {
   const { t } = useTranslation();
   const id = useId();
   const descriptionId = `${id}-description`;
+  const errorId = `${id}-error`;
 
   return (
     <div className="flex min-w-0 flex-col gap-2">
@@ -52,9 +57,11 @@ export function PreferenceSelect<V extends string>({
           id={id}
           className="w-full max-w-60 min-w-0 [&>select]:h-11 [&>select]:text-base md:[&>select]:text-sm"
           value={value}
-          aria-describedby={
-            description === undefined ? undefined : descriptionId
-          }
+          aria-invalid={error !== undefined}
+          aria-describedby={describedBy(
+            description === undefined ? undefined : descriptionId,
+            error === undefined ? undefined : errorId,
+          )}
           onChange={(event) => {
             onChange(event.target.value as V | "");
           }}
@@ -74,6 +81,11 @@ export function PreferenceSelect<V extends string>({
           </span>
         )}
       </div>
+      {error !== undefined && (
+        <p id={errorId} className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

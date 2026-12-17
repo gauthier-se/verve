@@ -290,9 +290,11 @@
     "email_invalid": "Saisissez une adresse e-mail avec un @.",
     "email_taken": "Un autre compte a déjà cette adresse e-mail.",
     "forbidden": "Vous n'avez pas l'autorisation d'effectuer cette action.",
+    "goals_invalid": "Verve n'a pas pu accepter ces objectifs : de 1 à 100 000 pas, de 1 h à 16 h de sommeil et de 1 à 3 000 minutes d'exercice par semaine.",
     "import_finished": "Cette importation est déjà terminée.",
     "invalid_credentials": "Le nom d'utilisateur, l'e-mail ou le mot de passe est incorrect.",
     "invitation_invalid": "Ce lien d'invitation n'est plus valide : il a déjà servi, il a expiré ou il est incomplet. Demandez un nouveau lien à un administrateur.",
+    "language_unsupported": "Verve ne prend pas en charge cette langue.",
     "last_admin": "C'est le dernier administrateur actif de Verve. Nommez d'abord un autre compte administrateur.",
     "merge_in_progress": "Une fusion de sources est en cours. Attendez qu'elle se termine, puis réessayez.",
     "not_found": "Cet élément n'existe plus. Rechargez la page.",
@@ -303,15 +305,21 @@
     "reset_link_invalid": "Ce lien de réinitialisation du mot de passe n'est plus valide : il a déjà servi, il a expiré, un lien plus récent l'a remplacé ou il est incomplet. Demandez un nouveau lien à un administrateur.",
     "setup_completed": "Verve est déjà configuré. Connectez-vous avec un compte existant.",
     "setup_token_invalid": "Ce jeton de configuration n'est pas valide. Chaque démarrage de Verve écrit un nouveau lien de configuration dans son journal : utilisez le plus récent.",
+    "sleep_window_start_invalid": "Choisissez une heure entière de 0 à 23.",
     "source_listed_twice": "Une source apparaît deux fois. Rechargez la page et réessayez.",
     "source_unknown": "Une de ces sources n'existe plus, par exemple après une fusion. Rechargez la page et réessayez.",
+    "stale_threshold_hours_invalid": "Saisissez un nombre entier d'heures de 1 à 168.",
     "target_among_merged": "La source qui garde les données ne peut pas faire partie des sources fusionnées avec elle. Rechargez la page et réessayez.",
+    "theme_invalid": "Choisissez un thème clair, sombre ou système.",
     "timezone_invalid": "Verve ne connaît pas ce fuseau horaire. Saisissez un nom comme Europe/Paris.",
     "unauthorized": "Connectez-vous pour continuer.",
+    "unit_system_invalid": "Choisissez le système métrique ou impérial.",
+    "units_invalid": "Une de ces unités ne correspond pas à sa dimension.",
     "user_deleting": "Ce compte est déjà en cours de suppression.",
     "username_invalid": "Utilisez 1 à 64 caractères pour le nom d'utilisateur, sans @, espaces ni caractères invisibles.",
     "username_taken": "Un autre compte a déjà ce nom d'utilisateur.",
-    "validation_failed": "Verve n'a pas pu accepter cette requête. Rechargez la page et réessayez."
+    "validation_failed": "Verve n'a pas pu accepter cette requête. Rechargez la page et réessayez.",
+    "week_start_invalid": "Choisissez lundi ou dimanche."
   },
   "failedJobs": {
     "columns": {
@@ -629,6 +637,7 @@
   },
   "preferences": {
     "default": "{{value}} (par défaut)",
+    "defaultValue": "Valeur par défaut.",
     "display": {
       "dimensions": {
         "distance": "Distance",
@@ -673,8 +682,35 @@
         "metric": "Métrique"
       }
     },
+    "goals": {
+      "exercise": "Exercice par semaine (minutes)",
+      "hours": "Heures",
+      "minutes": "Minutes",
+      "saved": "Objectifs enregistrés.",
+      "sleep": "Objectif de sommeil",
+      "sleepRange": "Saisissez des heures et des minutes entières, de {{min}} à {{max}}.",
+      "steps": "Pas par jour",
+      "title": "Objectifs"
+    },
     "save": "Enregistrer",
-    "title": "Préférences"
+    "time": {
+      "saved": "Préférences d'heure enregistrées.",
+      "sleepWindowNote": "Le sommeil des 24 heures qui suivent cette heure compte pour la nuit du jour où vous vous réveillez.",
+      "sleepWindowStart": "Début de la fenêtre de sommeil",
+      "staleThreshold": "Seuil d'inactivité (heures)",
+      "staleThresholdNote": "Une source sans données depuis ce délai est considérée comme inactive.",
+      "timezoneNote": "Vos journées commencent à minuit dans ce fuseau horaire. Le changer recalcule vos valeurs horaires et quotidiennes en arrière-plan.",
+      "title": "Heure",
+      "weekdays": {
+        "monday": "Lundi",
+        "sunday": "Dimanche"
+      },
+      "weekStart": "Début de la semaine"
+    },
+    "title": "Préférences",
+    "useDefault": "Utiliser la valeur par défaut",
+    "useDefaultFor": "Utiliser la valeur par défaut pour {{field}}",
+    "wholeNumberRange": "Saisissez un nombre entier de {{min}} à {{max}}."
   },
   "rateLimitedWait": "Trop de tentatives. Réessayez dans {{wait}}.",
   "resetPassword": {

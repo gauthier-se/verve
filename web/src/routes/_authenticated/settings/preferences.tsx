@@ -5,6 +5,8 @@ import { useTranslation } from "react-i18next";
 import { errorMessage } from "@/api/errors";
 import { getPreferencesOptions } from "@/api/generated/@tanstack/react-query.gen";
 import { DisplaySection } from "@/components/preferences/display-section";
+import { GoalsSection } from "@/components/preferences/goals-section";
+import { TimeSection } from "@/components/preferences/time-section";
 
 export const Route = createFileRoute("/_authenticated/settings/preferences")({
   component: PreferencesPage,
@@ -29,7 +31,13 @@ function PreferencesPage() {
           {errorMessage(preferences.error, i18n)}
         </p>
       )}
-      {preferences.data && <DisplaySection preferences={preferences.data} />}
+      {preferences.data && (
+        <>
+          <DisplaySection preferences={preferences.data} />
+          <TimeSection preferences={preferences.data} />
+          <GoalsSection preferences={preferences.data} />
+        </>
+      )}
     </div>
   );
 }

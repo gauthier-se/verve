@@ -12,6 +12,8 @@ interface TextFieldProps extends Omit<
   "id" | "name" | "value" | "onChange" | "onBlur"
 > {
   label: string;
+  /** A note under the input, which describes it. */
+  description?: string | undefined;
   /**
    * An error from outside the validators of the field, such as the one that
    * the API answered about its value. It shows whether the field is touched
@@ -21,23 +23,30 @@ interface TextFieldProps extends Omit<
 }
 
 /**
- * A labelled input bound to the field of its `form.AppField`. Once the field
- * is touched, its first error describes the input, which is marked invalid,
- * as `error` does. Validators return the translated text of their errors.
+ * A labelled input bound to the field of its `form.AppField`, described by
+ * its note when it has one. Once the field is touched, its first error
+ * describes the input too, which is marked invalid, as `error` does.
+ * Validators return the translated text of their errors.
  */
 function TextField({
   label,
+  description,
   error: externalError,
   className,
   ...props
 }: TextFieldProps) {
   const field = useFieldContext<string>();
   const id = useId();
+  const descriptionId = `${id}-description`;
   const errorId = `${id}-error`;
   const ownError = field.state.meta.isTouched
     ? field.state.meta.errors.find((e): e is string => typeof e === "string")
     : undefined;
   const error = ownError ?? externalError;
+  const describedBy = [
+    description === undefined ? undefined : descriptionId,
+    error === undefined ? undefined : errorId,
+  ].filter((part) => part !== undefined);
 
   return (
     <div className="flex flex-col gap-2">
@@ -52,9 +61,16 @@ function TextField({
         }}
         onBlur={field.handleBlur}
         aria-invalid={error !== undefined}
-        aria-describedby={error === undefined ? undefined : errorId}
+        aria-describedby={
+          describedBy.length === 0 ? undefined : describedBy.join(" ")
+        }
         className={cn("h-11", className)}
       />
+      {description !== undefined && (
+        <p id={descriptionId} className="text-sm text-muted-foreground">
+          {description}
+        </p>
+      )}
       {error !== undefined && (
         <p id={errorId} className="text-sm text-destructive">
           {error}
