@@ -12,6 +12,7 @@ import { NotFound } from "@/components/not-found";
 import { ConnectionGate } from "@/components/status/connection-gate";
 import { useAppLanguage } from "@/i18n/use-app-language";
 import { useVersionWatch } from "@/lib/version-watch";
+import { useTheme } from "@/theme/theme";
 
 export interface RouterContext {
   queryClient: QueryClient;
@@ -47,6 +48,7 @@ function Root() {
     preference: sessionPreferences?.language,
     defaultLanguage: meta?.defaultLanguage,
   });
+  useTheme(sessionPreferences?.theme);
 
   return (
     <ConnectionGate>
