@@ -1822,6 +1822,90 @@
         ],
         "type": "object"
       },
+      "InstanceSetting": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "description": "The key of the setting.",
+            "examples": [
+              "default_language"
+            ],
+            "type": "string"
+          },
+          "origin": {
+            "description": "default for the default value, admin for a value that an admin stored, environment for a value of an environment variable or the YAML file, which an admin cannot change.",
+            "enum": [
+              "default",
+              "admin",
+              "environment"
+            ],
+            "type": "string"
+          },
+          "value": {
+            "description": "The effective value, or null when the setting has none.",
+            "examples": [
+              "en"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "variable": {
+            "description": "The environment variable that sets the value, for the origin environment only.",
+            "examples": [
+              "VERVE_PUBLIC_URL"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "value",
+          "origin"
+        ],
+        "type": "object"
+      },
+      "InstanceSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "groups": {
+            "description": "The groups of settings, in the order of the page.",
+            "items": {
+              "$ref": "#/components/schemas/InstanceSettingsGroup"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "groups"
+        ],
+        "type": "object"
+      },
+      "InstanceSettingsGroup": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "description": "The key of the group, which the web app translates. A newer server can send groups that an older client does not know.",
+            "examples": [
+              "general"
+            ],
+            "type": "string"
+          },
+          "settings": {
+            "description": "The settings of the group, in the order of the page.",
+            "items": {
+              "$ref": "#/components/schemas/InstanceSetting"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "settings"
+        ],
+        "type": "object"
+      },
       "Invitation": {
         "additionalProperties": false,
         "properties": {
@@ -2053,6 +2137,13 @@
             ],
             "type": "string"
           },
+          "defaultLanguage": {
+            "description": "The default language of the instance, which the pages without a session use when the browser language is not supported: the language that an admin chose, else en. A newer server can send languages that an older client does not know.",
+            "examples": [
+              "en"
+            ],
+            "type": "string"
+          },
           "name": {
             "description": "The name of the application.",
             "examples": [
@@ -2072,7 +2163,8 @@
           "name",
           "version",
           "commit",
-          "buildDate"
+          "buildDate",
+          "defaultLanguage"
         ],
         "type": "object"
       },
@@ -5078,6 +5170,166 @@
         ]
       }
     },
+    "/api/v1/admin/settings": {
+      "get": {
+        "description": "Returns the instance settings by group, each with its effective value and its origin: default, admin or environment, which names its environment variable.",
+        "operationId": "get-admin-settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceSettings"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Get the instance settings",
+        "tags": [
+          "Admin"
+        ]
+      },
+      "patch": {
+        "description": "Changes the settings given in the body, keeps the ones left out, removes the admin value of the ones given as null, which go back to their default, and returns the settings as GET does. The changes apply without restart. A setting that the environment sets answers 409 `setting_locked`, and an invalid value 422 with the code of its setting, the first in the order of the settings when several are refused, and nothing changes then.",
+        "operationId": "update-admin-settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "The settings to change, by key. Each setting left out keeps its value.",
+                "properties": {
+                  "default_language": {
+                    "description": "The default language of the instance, en or fr, or null for en. Any other answers 422 language_unsupported.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "public_url": {
+                    "description": "The public URL, which only VERVE_PUBLIC_URL or public_url in the YAML file sets: any value, null included, answers 409 setting_locked.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceSettings"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Change the instance settings",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
     "/api/v1/admin/status": {
       "get": {
         "description": "Returns the warnings of the configuration that the server started with, for an admin. They change only with a restart.",
@@ -7112,7 +7364,7 @@
     },
     "/api/v1/meta": {
       "get": {
-        "description": "Returns the name of the application and the build metadata of the server, without authentication.",
+        "description": "Returns the name of the application, the build metadata of the server and the default language of the instance, without authentication.",
         "operationId": "get-meta",
         "responses": {
           "200": {

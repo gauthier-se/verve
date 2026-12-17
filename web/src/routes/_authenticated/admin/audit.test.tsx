@@ -406,6 +406,7 @@ describe("audit log page", () => {
         ["Data", "Data deleted"],
         ["Block rule", "Block rule created", "Block rule removed"],
         ["Backup", "Backup created", "Backup downloaded", "Backup restored"],
+        ["Instance", "Instance settings changed"],
       ]);
     });
 
@@ -874,6 +875,7 @@ describe("audit log page", () => {
             "Data",
             "Block rule",
             "Backup",
+            "Instance",
           ],
           allUsers: "All users",
           deletedUser: "Deleted user",
@@ -943,6 +945,7 @@ describe("audit log page", () => {
             "Données",
             "Règle de blocage",
             "Sauvegarde",
+            "Instance",
           ],
           allUsers: "Tous les utilisateurs",
           deletedUser: "Utilisateur supprimé",

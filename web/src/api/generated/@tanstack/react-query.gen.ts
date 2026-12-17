@@ -3,8 +3,8 @@
 import { type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { acceptInvitation, cancelImport, changePassword, createAdminBackup, createBlockRule, createFirstAdmin, createInvitation, createPasswordResetLink, createToken, createUpload, deleteAccount, deleteBlockRule, deleteData, deleteHealthAutoExportAutomation, deleteUpload, deleteUser, downloadAdminBackup, getAdminStatus, getCurrentUser, getHeartRate, getImport, getMeta, getMetricSeries, getMetricSources, getPreferences, getProfile, getSetupStatus, inspectInvitation, listAccountAuditEvents, listAdminAuditEvents, listAdminBackups, listAdminJobs, listAdminUsers, listBlockRules, listHealthAutoExportAutomations, listImports, listMetrics, listMetricSamples, listSessions, listSources, listTokens, login, logout, mergeSources, type Options, previewDataDeletion, pushHealthAutoExport, pushNative, resetPassword, revokeOtherSessions, revokeSession, revokeToken, setMetricSources, setUserRole, setUserStatus, updatePreferences, updateProfile, updateSource, writeUpload } from '../sdk.gen';
-import type { AcceptInvitationData, AcceptInvitationError, AcceptInvitationResponse, CancelImportData, CancelImportError, CancelImportResponse, ChangePasswordData, ChangePasswordError, ChangePasswordResponse, CreateAdminBackupData, CreateAdminBackupError, CreateAdminBackupResponse, CreateBlockRuleData, CreateBlockRuleError, CreateBlockRuleResponse, CreateFirstAdminData, CreateFirstAdminError, CreateFirstAdminResponse, CreateInvitationData, CreateInvitationError, CreateInvitationResponse, CreatePasswordResetLinkData, CreatePasswordResetLinkError, CreatePasswordResetLinkResponse, CreateTokenData, CreateTokenError, CreateTokenResponse, CreateUploadData, CreateUploadError, DeleteAccountData, DeleteAccountError, DeleteBlockRuleData, DeleteBlockRuleError, DeleteBlockRuleResponse, DeleteDataData, DeleteDataError, DeleteDataResponse, DeleteHealthAutoExportAutomationData, DeleteHealthAutoExportAutomationError, DeleteHealthAutoExportAutomationResponse, DeleteUploadData, DeleteUploadError, DeleteUploadResponse, DeleteUserData, DeleteUserError, DeleteUserResponse, DownloadAdminBackupData, DownloadAdminBackupError, DownloadAdminBackupResponse, GetAdminStatusData, GetAdminStatusError, GetAdminStatusResponse, GetCurrentUserData, GetCurrentUserError, GetCurrentUserResponse, GetHeartRateData, GetHeartRateError, GetHeartRateResponse, GetImportData, GetImportError, GetImportResponse, GetMetaData, GetMetaError, GetMetaResponse, GetMetricSeriesData, GetMetricSeriesError, GetMetricSeriesResponse, GetMetricSourcesData, GetMetricSourcesError, GetMetricSourcesResponse, GetPreferencesData, GetPreferencesError, GetPreferencesResponse, GetProfileData, GetProfileError, GetProfileResponse, GetSetupStatusData, GetSetupStatusError, GetSetupStatusResponse, InspectInvitationData, InspectInvitationError, InspectInvitationResponse, ListAccountAuditEventsData, ListAccountAuditEventsError, ListAccountAuditEventsResponse, ListAdminAuditEventsData, ListAdminAuditEventsError, ListAdminAuditEventsResponse, ListAdminBackupsData, ListAdminBackupsError, ListAdminBackupsResponse, ListAdminJobsData, ListAdminJobsError, ListAdminJobsResponse, ListAdminUsersData, ListAdminUsersError, ListAdminUsersResponse, ListBlockRulesData, ListBlockRulesError, ListBlockRulesResponse, ListHealthAutoExportAutomationsData, ListHealthAutoExportAutomationsError, ListHealthAutoExportAutomationsResponse, ListImportsData, ListImportsError, ListImportsResponse, ListMetricSamplesData, ListMetricSamplesError, ListMetricSamplesResponse, ListMetricsData, ListMetricsError, ListMetricsResponse, ListSessionsData, ListSessionsError, ListSessionsResponse, ListSourcesData, ListSourcesError, ListSourcesResponse, ListTokensData, ListTokensError, ListTokensResponse, LoginData, LoginError, LoginResponse, LogoutData, LogoutError, LogoutResponse, MergeSourcesData, MergeSourcesError, PreviewDataDeletionData, PreviewDataDeletionError, PreviewDataDeletionResponse, PushHealthAutoExportData, PushHealthAutoExportError, PushHealthAutoExportResponse, PushNativeData, PushNativeError, PushNativeResponse, ResetPasswordData, ResetPasswordError, ResetPasswordResponse, RevokeOtherSessionsData, RevokeOtherSessionsError, RevokeOtherSessionsResponse, RevokeSessionData, RevokeSessionError, RevokeSessionResponse, RevokeTokenData, RevokeTokenError, RevokeTokenResponse, SetMetricSourcesData, SetMetricSourcesError, SetMetricSourcesResponse, SetUserRoleData, SetUserRoleError, SetUserRoleResponse, SetUserStatusData, SetUserStatusError, SetUserStatusResponse, UpdatePreferencesData, UpdatePreferencesError, UpdatePreferencesResponse, UpdateProfileData, UpdateProfileError, UpdateProfileResponse, UpdateSourceData, UpdateSourceError, UpdateSourceResponse, WriteUploadData, WriteUploadError, WriteUploadResponse } from '../types.gen';
+import { acceptInvitation, cancelImport, changePassword, createAdminBackup, createBlockRule, createFirstAdmin, createInvitation, createPasswordResetLink, createToken, createUpload, deleteAccount, deleteBlockRule, deleteData, deleteHealthAutoExportAutomation, deleteUpload, deleteUser, downloadAdminBackup, getAdminSettings, getAdminStatus, getCurrentUser, getHeartRate, getImport, getMeta, getMetricSeries, getMetricSources, getPreferences, getProfile, getSetupStatus, inspectInvitation, listAccountAuditEvents, listAdminAuditEvents, listAdminBackups, listAdminJobs, listAdminUsers, listBlockRules, listHealthAutoExportAutomations, listImports, listMetrics, listMetricSamples, listSessions, listSources, listTokens, login, logout, mergeSources, type Options, previewDataDeletion, pushHealthAutoExport, pushNative, resetPassword, revokeOtherSessions, revokeSession, revokeToken, setMetricSources, setUserRole, setUserStatus, updateAdminSettings, updatePreferences, updateProfile, updateSource, writeUpload } from '../sdk.gen';
+import type { AcceptInvitationData, AcceptInvitationError, AcceptInvitationResponse, CancelImportData, CancelImportError, CancelImportResponse, ChangePasswordData, ChangePasswordError, ChangePasswordResponse, CreateAdminBackupData, CreateAdminBackupError, CreateAdminBackupResponse, CreateBlockRuleData, CreateBlockRuleError, CreateBlockRuleResponse, CreateFirstAdminData, CreateFirstAdminError, CreateFirstAdminResponse, CreateInvitationData, CreateInvitationError, CreateInvitationResponse, CreatePasswordResetLinkData, CreatePasswordResetLinkError, CreatePasswordResetLinkResponse, CreateTokenData, CreateTokenError, CreateTokenResponse, CreateUploadData, CreateUploadError, DeleteAccountData, DeleteAccountError, DeleteBlockRuleData, DeleteBlockRuleError, DeleteBlockRuleResponse, DeleteDataData, DeleteDataError, DeleteDataResponse, DeleteHealthAutoExportAutomationData, DeleteHealthAutoExportAutomationError, DeleteHealthAutoExportAutomationResponse, DeleteUploadData, DeleteUploadError, DeleteUploadResponse, DeleteUserData, DeleteUserError, DeleteUserResponse, DownloadAdminBackupData, DownloadAdminBackupError, DownloadAdminBackupResponse, GetAdminSettingsData, GetAdminSettingsError, GetAdminSettingsResponse, GetAdminStatusData, GetAdminStatusError, GetAdminStatusResponse, GetCurrentUserData, GetCurrentUserError, GetCurrentUserResponse, GetHeartRateData, GetHeartRateError, GetHeartRateResponse, GetImportData, GetImportError, GetImportResponse, GetMetaData, GetMetaError, GetMetaResponse, GetMetricSeriesData, GetMetricSeriesError, GetMetricSeriesResponse, GetMetricSourcesData, GetMetricSourcesError, GetMetricSourcesResponse, GetPreferencesData, GetPreferencesError, GetPreferencesResponse, GetProfileData, GetProfileError, GetProfileResponse, GetSetupStatusData, GetSetupStatusError, GetSetupStatusResponse, InspectInvitationData, InspectInvitationError, InspectInvitationResponse, ListAccountAuditEventsData, ListAccountAuditEventsError, ListAccountAuditEventsResponse, ListAdminAuditEventsData, ListAdminAuditEventsError, ListAdminAuditEventsResponse, ListAdminBackupsData, ListAdminBackupsError, ListAdminBackupsResponse, ListAdminJobsData, ListAdminJobsError, ListAdminJobsResponse, ListAdminUsersData, ListAdminUsersError, ListAdminUsersResponse, ListBlockRulesData, ListBlockRulesError, ListBlockRulesResponse, ListHealthAutoExportAutomationsData, ListHealthAutoExportAutomationsError, ListHealthAutoExportAutomationsResponse, ListImportsData, ListImportsError, ListImportsResponse, ListMetricSamplesData, ListMetricSamplesError, ListMetricSamplesResponse, ListMetricsData, ListMetricsError, ListMetricsResponse, ListSessionsData, ListSessionsError, ListSessionsResponse, ListSourcesData, ListSourcesError, ListSourcesResponse, ListTokensData, ListTokensError, ListTokensResponse, LoginData, LoginError, LoginResponse, LogoutData, LogoutError, LogoutResponse, MergeSourcesData, MergeSourcesError, PreviewDataDeletionData, PreviewDataDeletionError, PreviewDataDeletionResponse, PushHealthAutoExportData, PushHealthAutoExportError, PushHealthAutoExportResponse, PushNativeData, PushNativeError, PushNativeResponse, ResetPasswordData, ResetPasswordError, ResetPasswordResponse, RevokeOtherSessionsData, RevokeOtherSessionsError, RevokeOtherSessionsResponse, RevokeSessionData, RevokeSessionError, RevokeSessionResponse, RevokeTokenData, RevokeTokenError, RevokeTokenResponse, SetMetricSourcesData, SetMetricSourcesError, SetMetricSourcesResponse, SetUserRoleData, SetUserRoleError, SetUserRoleResponse, SetUserStatusData, SetUserStatusError, SetUserStatusResponse, UpdateAdminSettingsData, UpdateAdminSettingsError, UpdateAdminSettingsResponse, UpdatePreferencesData, UpdatePreferencesError, UpdatePreferencesResponse, UpdateProfileData, UpdateProfileError, UpdateProfileResponse, UpdateSourceData, UpdateSourceError, UpdateSourceResponse, WriteUploadData, WriteUploadError, WriteUploadResponse } from '../types.gen';
 
 /**
  * Delete the account of the current user
@@ -554,6 +554,45 @@ export const listAdminJobsInfiniteOptions = (options: Options<ListAdminJobsData>
     return opts as Omit<typeof opts, 'initialData'>;
 };
 
+export const getAdminSettingsQueryKey = (options?: Options<GetAdminSettingsData>) => createQueryKey('getAdminSettings', options);
+
+/**
+ * Get the instance settings
+ *
+ * Returns the instance settings by group, each with its effective value and its origin: default, admin or environment, which names its environment variable.
+ */
+export const getAdminSettingsOptions = (options?: Options<GetAdminSettingsData>) => queryOptions<GetAdminSettingsResponse, GetAdminSettingsError, GetAdminSettingsResponse, ReturnType<typeof getAdminSettingsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getAdminSettings({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getAdminSettingsQueryKey(options)
+});
+
+/**
+ * Change the instance settings
+ *
+ * Changes the settings given in the body, keeps the ones left out, removes the admin value of the ones given as null, which go back to their default, and returns the settings as GET does. The changes apply without restart. A setting that the environment sets answers 409 `setting_locked`, and an invalid value 422 with the code of its setting, the first in the order of the settings when several are refused, and nothing changes then.
+ */
+export const updateAdminSettingsMutation = (options?: Partial<Options<UpdateAdminSettingsData>>): UseMutationOptions<UpdateAdminSettingsResponse, UpdateAdminSettingsError, Options<UpdateAdminSettingsData>> => {
+    const mutationOptions: UseMutationOptions<UpdateAdminSettingsResponse, UpdateAdminSettingsError, Options<UpdateAdminSettingsData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await updateAdminSettings({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
 export const getAdminStatusQueryKey = (options?: Options<GetAdminStatusData>) => createQueryKey('getAdminStatus', options);
 
 /**
@@ -1099,7 +1138,7 @@ export const getMetaQueryKey = (options?: Options<GetMetaData>) => createQueryKe
 /**
  * Get the server metadata
  *
- * Returns the name of the application and the build metadata of the server, without authentication.
+ * Returns the name of the application, the build metadata of the server and the default language of the instance, without authentication.
  */
 export const getMetaOptions = (options?: Options<GetMetaData>) => queryOptions<GetMetaResponse, GetMetaError, GetMetaResponse, ReturnType<typeof getMetaQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
