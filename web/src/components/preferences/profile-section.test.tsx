@@ -284,6 +284,37 @@ describe("profile section", () => {
       expect(fields.height).toHaveAccessibleDescription(fromAppleHealth);
     });
 
+    it("given a height of Apple Health and an edited date of birth, when the user saves French as the language, then the height stays from Apple Health, and saving the profile leaves it out", async () => {
+      const user = userEvent.setup();
+      const { profileBodies } = await openPreferencesPage({
+        preferences: metric,
+        profile: {
+          ...appleHealthProfile,
+          height: { value: 1.725, origin: "apple_health" },
+        },
+      });
+      const form = await section("Profile");
+      await typeDate(user, metricFields(form).dateOfBirth, "1990-05-01");
+      const display = await section("Display");
+
+      await user.selectOptions(
+        within(display).getByRole("combobox", { name: "Language" }),
+        "Français",
+      );
+      await save(user, display);
+
+      const profile = await section("Profil");
+      const height = within(profile).getByRole("textbox", {
+        name: "Taille (cm)",
+      });
+      expect(height).toHaveAccessibleDescription("Valeur d'Apple Health.");
+
+      await save(user, profile, "Enregistrer");
+
+      await within(profile).findByRole("status");
+      expect(profileBodies).toEqual([{ dateOfBirth: "1990-05-01" }]);
+    });
+
     it("given a value of the user and none of Apple Health, when the user clears it and saves, then the field stays empty", async () => {
       const user = userEvent.setup();
       await openPreferencesPage({
