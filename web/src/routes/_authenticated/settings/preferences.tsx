@@ -9,6 +9,7 @@ import {
 } from "@/api/generated/@tanstack/react-query.gen";
 import { DisplaySection } from "@/components/preferences/display-section";
 import { GoalsSection } from "@/components/preferences/goals-section";
+import { HeartRateSection } from "@/components/preferences/heart-rate-section";
 import { ProfileSection } from "@/components/preferences/profile-section";
 import { TimeSection } from "@/components/preferences/time-section";
 
@@ -45,6 +46,7 @@ function PreferencesPage() {
           />
           <DisplaySection preferences={preferences.data} />
           <TimeSection preferences={preferences.data} />
+          <HeartRateSection preferences={preferences.data} />
           <GoalsSection preferences={preferences.data} />
         </>
       )}
