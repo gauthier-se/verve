@@ -4,6 +4,8 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 
 interface PreferencesSectionProps {
+  /** The id of the section, which links can point to. */
+  id?: string;
   title: string;
   /** Submits the form of the section. */
   onSubmit: () => void;
@@ -22,6 +24,7 @@ interface PreferencesSectionProps {
  * with its own button, which says once it is saved or why it was not.
  */
 export function PreferencesSection({
+  id,
   title,
   onSubmit,
   saving,
@@ -33,7 +36,11 @@ export function PreferencesSection({
   const headingId = useId();
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-4">
+    <section
+      id={id}
+      aria-labelledby={headingId}
+      className="flex scroll-mt-4 flex-col gap-4"
+    >
       <h2 id={headingId} className="font-heading text-lg font-medium">
         {title}
       </h2>

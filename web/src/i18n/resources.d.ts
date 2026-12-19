@@ -367,10 +367,12 @@ export default interface Resources {
       "combine_not_discrete": "The sources of this type of data cannot be combined.",
       "confirmation_mismatch": "The text does not match the username. Type it exactly, case included.",
       "csrf_failed": "The request was blocked as a security measure. Reload the page and try again.",
+      "date_of_birth_invalid": "Enter a date of birth from January 1, 1900 to 13 years ago.",
       "email_invalid": "Enter an email address with an @.",
       "email_taken": "Another account already has this email address.",
       "forbidden": "You do not have permission to do this.",
       "goals_invalid": "Verve could not accept these goals: 1 to 100,000 steps, 1h to 16h of sleep and 1 to 3,000 minutes of exercise a week.",
+      "height_invalid": "Enter a height from 0.5 to 2.5 m, or from 1 ft 8 in to 8 ft 2 in.",
       "import_finished": "This import already ended.",
       "invalid_credentials": "The username, email or password is incorrect.",
       "invitation_invalid": "This invitation link is no longer valid: it was already used, it expired, or it is incomplete. Ask an admin for a new link.",
@@ -385,6 +387,7 @@ export default interface Resources {
       "reset_link_invalid": "This password reset link is no longer valid: it was already used, it expired, a newer one replaced it, or it is incomplete. Ask an admin for a new link.",
       "setup_completed": "Verve is already set up. Log in with an existing account.",
       "setup_token_invalid": "This setup token is not valid. Each start of Verve writes a new setup link to its log: use the latest one.",
+      "sex_invalid": "Choose female, male or not specified.",
       "sleep_window_start_invalid": "Choose a whole hour from 0 to 23.",
       "source_listed_twice": "A source is listed twice. Reload the page and try again.",
       "source_unknown": "One of these sources no longer exists, for example after a merge. Reload the page and try again.",
@@ -766,6 +769,26 @@ export default interface Resources {
         "sleepRange": "Enter whole hours and minutes, from {{min}} to {{max}}.",
         "steps": "Daily steps",
         "title": "Goals"
+      },
+      "profile": {
+        "averageNote": "Formulas use the average of the female and male variants.",
+        "dateOfBirth": "Date of birth",
+        "feet": "Feet",
+        "fromAppleHealth": "From Apple Health.",
+        "height": "Height",
+        "heightCm": "Height (cm)",
+        "heightRange": "Enter a height from {{min}} to {{max}}.",
+        "inches": "Inches",
+        "note": "A field left empty takes the value of Apple Health, when there is one.",
+        "saved": "Profile saved.",
+        "sex": "Sex",
+        "sexes": {
+          "female": "Female",
+          "male": "Male",
+          "notSpecified": "Not specified",
+          "unknown": "Unknown"
+        },
+        "title": "Profile"
       },
       "save": "Save",
       "time": {

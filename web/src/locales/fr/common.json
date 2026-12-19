@@ -281,10 +281,12 @@
     "combine_not_discrete": "Les sources de ce type de données ne peuvent pas être combinées.",
     "confirmation_mismatch": "Le texte ne correspond pas au nom d'utilisateur. Saisissez-le exactement, en respectant les majuscules.",
     "csrf_failed": "La requête a été bloquée par mesure de sécurité. Rechargez la page et réessayez.",
+    "date_of_birth_invalid": "Saisissez une date de naissance entre le 1er janvier 1900 et il y a 13 ans.",
     "email_invalid": "Saisissez une adresse e-mail avec un @.",
     "email_taken": "Un autre compte a déjà cette adresse e-mail.",
     "forbidden": "Vous n'avez pas l'autorisation d'effectuer cette action.",
     "goals_invalid": "Verve n'a pas pu accepter ces objectifs : de 1 à 100 000 pas, de 1 h à 16 h de sommeil et de 1 à 3 000 minutes d'exercice par semaine.",
+    "height_invalid": "Saisissez une taille de 0,5 à 2,5 m, ou de 1 ft 8 in à 8 ft 2 in.",
     "import_finished": "Cette importation est déjà terminée.",
     "invalid_credentials": "Le nom d'utilisateur, l'e-mail ou le mot de passe est incorrect.",
     "invitation_invalid": "Ce lien d'invitation n'est plus valide : il a déjà servi, il a expiré ou il est incomplet. Demandez un nouveau lien à un administrateur.",
@@ -299,6 +301,7 @@
     "reset_link_invalid": "Ce lien de réinitialisation du mot de passe n'est plus valide : il a déjà servi, il a expiré, un lien plus récent l'a remplacé ou il est incomplet. Demandez un nouveau lien à un administrateur.",
     "setup_completed": "Verve est déjà configuré. Connectez-vous avec un compte existant.",
     "setup_token_invalid": "Ce jeton de configuration n'est pas valide. Chaque démarrage de Verve écrit un nouveau lien de configuration dans son journal : utilisez le plus récent.",
+    "sex_invalid": "Choisissez femme, homme ou non précisé.",
     "sleep_window_start_invalid": "Choisissez une heure entière de 0 à 23.",
     "source_listed_twice": "Une source apparaît deux fois. Rechargez la page et réessayez.",
     "source_unknown": "Une de ces sources n'existe plus, par exemple après une fusion. Rechargez la page et réessayez.",
@@ -685,6 +688,26 @@
       "sleepRange": "Saisissez des heures et des minutes entières, de {{min}} à {{max}}.",
       "steps": "Pas par jour",
       "title": "Objectifs"
+    },
+    "profile": {
+      "averageNote": "Les formules utilisent la moyenne des variantes féminine et masculine.",
+      "dateOfBirth": "Date de naissance",
+      "feet": "Pieds",
+      "fromAppleHealth": "Valeur d'Apple Health.",
+      "height": "Taille",
+      "heightCm": "Taille (cm)",
+      "heightRange": "Saisissez une taille de {{min}} à {{max}}.",
+      "inches": "Pouces",
+      "note": "Un champ laissé vide prend la valeur d'Apple Health, s'il y en a une.",
+      "saved": "Profil enregistré.",
+      "sex": "Sexe",
+      "sexes": {
+        "female": "Femme",
+        "male": "Homme",
+        "notSpecified": "Non précisé",
+        "unknown": "Inconnu"
+      },
+      "title": "Profil"
     },
     "save": "Enregistrer",
     "time": {
