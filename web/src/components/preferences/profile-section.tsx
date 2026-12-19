@@ -111,7 +111,7 @@ function heightText(
 }
 
 /** The number of `text`, digits with a decimal point or comma, or undefined. */
-function decimal(text: string): number | undefined {
+function parseDecimal(text: string): number | undefined {
   const trimmed = text.trim();
   return /^\d+(?:[.,]\d+)?$/.test(trimmed)
     ? Number(trimmed.replace(",", "."))
@@ -133,10 +133,10 @@ function parseHeight(
     if (text.centimeters.trim() === "") {
       return null;
     }
-    display = decimal(text.centimeters);
+    display = parseDecimal(text.centimeters);
   } else {
-    const feet = text.feet.trim() === "" ? 0 : decimal(text.feet);
-    const inches = text.inches.trim() === "" ? 0 : decimal(text.inches);
+    const feet = text.feet.trim() === "" ? 0 : parseDecimal(text.feet);
+    const inches = text.inches.trim() === "" ? 0 : parseDecimal(text.inches);
     if (text.feet.trim() === "" && text.inches.trim() === "") {
       return null;
     }
@@ -508,19 +508,6 @@ function HeightField({
   const legendId = `${id}-legend`;
   const markerId = `${id}-apple-health`;
   const errorId = `${id}-error`;
-  const marker = fromAppleHealth && (
-    <span
-      id={markerId}
-      className="flex min-h-11 items-center text-sm text-muted-foreground"
-    >
-      {t("preferences.profile.fromAppleHealth")}
-    </span>
-  );
-  const errorText = error !== undefined && (
-    <p id={errorId} className="text-sm text-destructive">
-      {error}
-    </p>
-  );
 
   if (value.unit === "cm") {
     return (
@@ -584,9 +571,20 @@ function HeightField({
       <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
         {part("feet")}
         {part("inches")}
-        {marker}
+        {fromAppleHealth && (
+          <span
+            id={markerId}
+            className="flex min-h-11 items-center text-sm text-muted-foreground"
+          >
+            {t("preferences.profile.fromAppleHealth")}
+          </span>
+        )}
       </div>
-      {errorText}
+      {error !== undefined && (
+        <p id={errorId} className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
     </fieldset>
   );
 }

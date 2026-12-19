@@ -191,9 +191,10 @@ describe("profile section", () => {
       const display = await section("Display");
 
       await user.selectOptions(
-        within(
-          within(display).getByRole("group", { name: "Units" }),
-        ).getByRole("combobox", { name: "Height" }),
+        within(within(display).getByRole("group", { name: "Units" })).getByRole(
+          "combobox",
+          { name: "Height" },
+        ),
         "ft and in",
       );
       await save(user, display);
@@ -229,9 +230,10 @@ describe("profile section", () => {
       const display = await section("Display");
 
       await user.selectOptions(
-        within(
-          within(display).getByRole("group", { name: "Units" }),
-        ).getByRole("combobox", { name: "Height" }),
+        within(within(display).getByRole("group", { name: "Units" })).getByRole(
+          "combobox",
+          { name: "Height" },
+        ),
         "ft and in",
       );
       await save(user, display);

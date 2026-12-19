@@ -83,7 +83,7 @@ function boundsRange(method: ZoneMethod | "") {
 }
 
 /** Whether `bounds` are 5 whole numbers of `range` that strictly increase. */
-function areBounds(
+function areValidBounds(
   bounds: string[],
   { min, max }: { min: number; max: number },
 ) {
@@ -244,7 +244,7 @@ export function HeartRateSection({ preferences }: HeartRateSectionProps) {
             const range = boundsRange(
               fieldApi.form.getFieldValue("zoneMethod"),
             );
-            return value === null || areBounds(value, range)
+            return value === null || areValidBounds(value, range)
               ? undefined
               : t("preferences.heartRate.boundsRange", {
                   min: formatNumber(range.min, lng),
@@ -255,7 +255,7 @@ export function HeartRateSection({ preferences }: HeartRateSectionProps) {
       >
         {(field) => (
           <ZoneBoundsField
-            custom={method === "custom"}
+            inBpm={method === "custom"}
             value={field.state.value}
             onChange={field.handleChange}
             onBlur={field.handleBlur}
@@ -397,7 +397,7 @@ function restingText(
 
 interface ZoneBoundsFieldProps {
   /** Whether the bounds are in bpm, for the custom method, without a default. */
-  custom: boolean;
+  inBpm: boolean;
   /** The bounds as typed, or null for the default percents. */
   value: string[] | null;
   onChange: (value: string[] | null) => void;
@@ -412,7 +412,7 @@ interface ZoneBoundsFieldProps {
  * first bound.
  */
 function ZoneBoundsField({
-  custom,
+  inBpm,
   value,
   onChange,
   onBlur,
@@ -425,7 +425,7 @@ function ZoneBoundsField({
   const errorId = `${id}-error`;
   const firstRef = useRef<HTMLInputElement>(null);
   const shown = value ?? defaultBounds;
-  const label = custom
+  const label = inBpm
     ? t("preferences.heartRate.boundsBpm")
     : t("preferences.heartRate.boundsPercent");
 
@@ -480,7 +480,7 @@ function ZoneBoundsField({
             {t("preferences.defaultValue")}
           </span>
         ) : (
-          !custom && (
+          !inBpm && (
             <UseDefaultButton
               label={label}
               onClick={() => {
