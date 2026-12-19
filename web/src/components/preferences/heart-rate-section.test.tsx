@@ -130,11 +130,11 @@ describe("heart rate section", () => {
         max: "177 bpm, estimated from your age",
         resting: "52 bpm, median of the last 30 days",
         zones: [
-          "Zone 1: 89 to 105 bpm",
-          "Zone 2: 106 to 123 bpm",
-          "Zone 3: 124 to 141 bpm",
-          "Zone 4: 142 to 158 bpm",
-          "Zone 5: 159 bpm or more",
+          "Zone 1: from 89 bpm",
+          "Zone 2: from 106 bpm",
+          "Zone 3: from 124 bpm",
+          "Zone 4: from 142 bpm",
+          "Zone 5: from 159 bpm",
         ],
       },
       {
@@ -143,15 +143,15 @@ describe("heart rate section", () => {
         max: "190 bpm, entered manually",
         resting: "55 bpm, entered manually",
         zones: [
-          "Zone 1: 123 to 136 bpm",
-          "Zone 2: 137 to 150 bpm",
-          "Zone 3: 151 to 163 bpm",
-          "Zone 4: 164 to 177 bpm",
-          "Zone 5: 178 bpm or more",
+          "Zone 1: from 123 bpm",
+          "Zone 2: from 137 bpm",
+          "Zone 3: from 151 bpm",
+          "Zone 4: from 164 bpm",
+          "Zone 5: from 178 bpm",
         ],
       },
     ])(
-      "given $name, then the section shows the maximum and the resting heart rate with their origin, and the 5 zones in bpm",
+      "given $name, then the section shows the maximum and the resting heart rate with their origin, and the lower bound of each of the 5 zones in bpm",
       async ({ heartRate, max, resting, zones }) => {
         await openPreferencesPage({ heartRate: [heartRate] });
         const form = await section("Heart rate");

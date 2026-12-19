@@ -1409,11 +1409,11 @@ describe("preferences page", () => {
           .getAllByRole("listitem")
           .map((item) => item.textContent),
       ).toEqual([
-        "Zone 1 : de 89 à 105 bpm",
-        "Zone 2 : de 106 à 123 bpm",
-        "Zone 3 : de 124 à 141 bpm",
-        "Zone 4 : de 142 à 158 bpm",
-        "Zone 5 : 159 bpm ou plus",
+        "Zone 1 : à partir de 89 bpm",
+        "Zone 2 : à partir de 106 bpm",
+        "Zone 3 : à partir de 124 bpm",
+        "Zone 4 : à partir de 142 bpm",
+        "Zone 5 : à partir de 159 bpm",
       ]);
       expect(
         within(heartRate).getByText(

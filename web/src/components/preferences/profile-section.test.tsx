@@ -177,6 +177,82 @@ describe("profile section", () => {
       });
       expect(imperialHeight(form).inches).toHaveValue("8");
     });
+
+    it("given an edited date of birth and a height typed in cm, when the user saves feet and inches as the Height unit, then the edits stay, the height in feet and inches, and saving sends them", async () => {
+      const user = userEvent.setup();
+      const { profileBodies } = await openPreferencesPage({
+        preferences: metric,
+        profile: appleHealthProfile,
+      });
+      const form = await section("Profile");
+      const fields = metricFields(form);
+      await typeDate(user, fields.dateOfBirth, "1990-05-01");
+      await retype(user, fields.height, "180");
+      const display = await section("Display");
+
+      await user.selectOptions(
+        within(
+          within(display).getByRole("group", { name: "Units" }),
+        ).getByRole("combobox", { name: "Height" }),
+        "ft and in",
+      );
+      await save(user, display);
+
+      const profile = await section("Profile");
+      await waitFor(() => {
+        expect(imperialHeight(profile).inches).toHaveValue("11");
+      });
+      expect(imperialHeight(profile).feet).toHaveValue("5");
+      expect(within(profile).getByLabelText("Date of birth")).toHaveValue(
+        "1990-05-01",
+      );
+      expect(imperialHeight(profile).group).not.toHaveAccessibleDescription(
+        fromAppleHealth,
+      );
+
+      await save(user, profile);
+
+      await within(profile).findByRole("status");
+      expect(profileBodies).toEqual([
+        { dateOfBirth: "1990-05-01", height: 1.8034 },
+      ]);
+    });
+
+    it("given a height of Apple Health and an edited sex, when the user saves feet and inches as the Height unit, then the height stays from Apple Health, and saving leaves it out", async () => {
+      const user = userEvent.setup();
+      const { profileBodies } = await openPreferencesPage({
+        preferences: metric,
+        profile: appleHealthProfile,
+      });
+      const form = await section("Profile");
+      await user.selectOptions(metricFields(form).sex, "Male");
+      const display = await section("Display");
+
+      await user.selectOptions(
+        within(
+          within(display).getByRole("group", { name: "Units" }),
+        ).getByRole("combobox", { name: "Height" }),
+        "ft and in",
+      );
+      await save(user, display);
+
+      const profile = await section("Profile");
+      await waitFor(() => {
+        expect(imperialHeight(profile).feet).toHaveValue("5");
+      });
+      expect(imperialHeight(profile).inches).toHaveValue("8");
+      expect(imperialHeight(profile).group).toHaveAccessibleDescription(
+        fromAppleHealth,
+      );
+      expect(
+        within(profile).getByRole("combobox", { name: "Sex" }),
+      ).toHaveValue("male");
+
+      await save(user, profile);
+
+      await within(profile).findByRole("status");
+      expect(profileBodies).toEqual([{ sex: "male" }]);
+    });
   });
 
   describe("Apple Health", () => {
@@ -439,7 +515,7 @@ describe("profile section", () => {
       );
     });
 
-    it("given the profile does not load, then the page says why", async () => {
+    it("given the profile does not load, then the Profile section says why, and the other sections still show", async () => {
       fakePreferences(metric);
       answerHeartRate(noHeartRate);
       server.use(
@@ -449,10 +525,14 @@ describe("profile section", () => {
       );
       renderWithSession("/settings/preferences");
 
-      expect(await screen.findByRole("alert")).toHaveTextContent(
+      const profile = await screen.findByRole("region", { name: "Profile" });
+      expect(within(profile).getByRole("alert")).toHaveTextContent(
         "Something went wrong. Try again.",
       );
-      expect(screen.queryByRole("form")).not.toBeInTheDocument();
+      expect(screen.getAllByRole("alert")).toHaveLength(1);
+      expect(within(profile).queryByRole("form")).not.toBeInTheDocument();
+      await section("Display");
+      expect(screen.getAllByRole("form")).toHaveLength(4);
     });
   });
 });
