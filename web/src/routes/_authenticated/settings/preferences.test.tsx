@@ -6,10 +6,13 @@ import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { CurrentUser, Preferences } from "@/api/generated";
+import { answerHeartRate, noHeartRate } from "@/test/heart-rate";
 import { startInLanguage, stubBrowserLanguages } from "@/test/language";
 import { fakePreferences, noPreferences } from "@/test/preferences";
+import { openPreferencesPage as openPage } from "@/test/preferences-page";
 import { fakeMetrics } from "@/test/priorities";
 import { rejection } from "@/test/problem";
+import { fakeProfile } from "@/test/profile";
 import { renderWithSession } from "@/test/render";
 import { member, server } from "@/test/server";
 import { preferencesPath, stubBrowserTimezone } from "@/test/timezone";
@@ -21,15 +24,12 @@ import { useUnits } from "@/units/use-units";
  * session, once its heading shows, and returns the bodies of the PATCH
  * requests that the page sends.
  */
-async function openPreferencesPage(
+function openPreferencesPage(
   preferences: Preferences = noPreferences,
   heading = "Preferences",
   user: CurrentUser = { ...member, timezone: preferences.timezone },
 ) {
-  const bodies = fakePreferences(preferences);
-  const rendered = renderWithSession("/settings/preferences", user);
-  await screen.findByRole("heading", { level: 1, name: heading });
-  return { ...rendered, bodies };
+  return openPage({ preferences, heading, user });
 }
 
 /** The form of the section named `name`, once it shows. */
@@ -314,6 +314,8 @@ describe("preferences page", () => {
       const user = userEvent.setup();
       stubBrowserTimezone("Asia/Tokyo");
       fakePreferences({ ...noPreferences, timezone: null });
+      fakeProfile();
+      answerHeartRate(noHeartRate);
       renderWithSession("/settings/preferences", { ...member, timezone: null });
       // The first-login dialog asks for the timezone too: put it off.
       await screen.findByRole("dialog", { name: "Confirm your timezone" });
