@@ -274,8 +274,9 @@ interface EffectiveValuesProps {
 /**
  * The effective values of the saved settings, as the server computes them
  * for the workouts: the maximum and the resting heart rate with their
- * origin, the suggested maximum, and the zones in bpm. Without a maximum,
- * they ask for a date of birth, in the Profile section, or a manual value.
+ * origin, the suggested maximum, and the lower bound of each zone in bpm,
+ * as the server answers them. Without a maximum, they ask for a date of
+ * birth, in the Profile section, or a manual value.
  */
 function EffectiveValues({ onUseSuggestion }: EffectiveValuesProps) {
   const { t, i18n } = useTranslation();
@@ -349,19 +350,9 @@ function EffectiveValues({ onUseSuggestion }: EffectiveValuesProps) {
         >
           {zones.map((lower, index) => {
             const zone = formatNumber(index + 1, lng);
-            const next = zones[index + 1];
             return (
               <li key={zone}>
-                {next === undefined
-                  ? t("preferences.heartRate.zoneFrom", {
-                      zone,
-                      min: bpm(lower),
-                    })
-                  : t("preferences.heartRate.zoneRange", {
-                      zone,
-                      min: bpm(lower),
-                      max: bpm(Math.max(lower, next - 1)),
-                    })}
+                {t("preferences.heartRate.zoneFrom", { zone, min: bpm(lower) })}
               </li>
             );
           })}

@@ -706,14 +706,13 @@
       "unknownResting": "Unknown: no resting heart rate in the last 30 days",
       "useSuggestion": "Use {{value}} bpm as the maximum",
       "zone": "Zone {{zone}}",
-      "zoneFrom": "Zone {{zone}}: {{min}} bpm or more",
+      "zoneFrom": "Zone {{zone}}: from {{min}} bpm",
       "zoneMethod": "Zone method",
       "zoneMethods": {
         "custom": "Custom, in bpm",
         "karvonen": "Percent of heart rate reserve (Karvonen)",
         "percentMax": "Percent of maximum"
       },
-      "zoneRange": "Zone {{zone}}: {{min}} to {{max}} bpm",
       "zones": "Heart rate zones"
     },
     "profile": {

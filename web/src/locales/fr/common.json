@@ -713,14 +713,13 @@
       "unknownResting": "Inconnue : aucune fréquence cardiaque au repos ces 30 derniers jours",
       "useSuggestion": "Utiliser {{value}} bpm comme maximum",
       "zone": "Zone {{zone}}",
-      "zoneFrom": "Zone {{zone}} : {{min}} bpm ou plus",
+      "zoneFrom": "Zone {{zone}} : à partir de {{min}} bpm",
       "zoneMethod": "Méthode des zones",
       "zoneMethods": {
         "custom": "Personnalisée, en bpm",
         "karvonen": "Pourcentage de la réserve cardiaque (Karvonen)",
         "percentMax": "Pourcentage du maximum"
       },
-      "zoneRange": "Zone {{zone}} : de {{min}} à {{max}} bpm",
       "zones": "Zones de fréquence cardiaque"
     },
     "profile": {
