@@ -61,6 +61,9 @@ const fieldCodes = {
   height: "height_invalid",
 } as const;
 
+/** The id of the Profile section, which the Heart rate section links to. */
+export const profileSectionId = "profile";
+
 /** The type of the height in the catalog, in meters. */
 const heightType = { unit: "m", dimension: "height" } as const;
 
@@ -281,7 +284,7 @@ function ProfileForm({ profile, units }: ProfileFormProps) {
 
   return (
     <PreferencesSection
-      id="profile"
+      id={profileSectionId}
       title={t("preferences.profile.title")}
       onSubmit={() => {
         void form.handleSubmit();

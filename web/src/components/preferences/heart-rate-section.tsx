@@ -23,6 +23,7 @@ import {
   PreferenceSelect,
 } from "@/components/preferences/preference-select";
 import { PreferencesSection } from "@/components/preferences/preferences-section";
+import { profileSectionId } from "@/components/preferences/profile-section";
 import { saveErrors } from "@/components/preferences/save-errors";
 import { useSavePreferences } from "@/components/preferences/use-save-preferences";
 import { Button } from "@/components/ui/button";
@@ -314,7 +315,7 @@ function EffectiveValues({ onUseSuggestion }: EffectiveValuesProps) {
           {t("preferences.heartRate.noMaximum")}{" "}
           <Link
             to="/settings/preferences"
-            hash="profile"
+            hash={profileSectionId}
             className="inline-flex min-h-11 items-center font-medium underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
           >
             {t("preferences.heartRate.goToProfile")}
