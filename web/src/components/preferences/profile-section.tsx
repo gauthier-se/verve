@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
-import { type ReactNode, useId, useMemo } from "react";
+import { type ReactNode, useId, useLayoutEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import type {
@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/native-select";
 import { formatNumber } from "@/i18n/format";
 import {
+  compoundParts,
   type Conversion,
   joinCompound,
   metricConversion,
@@ -67,9 +68,15 @@ export const profileSectionId = "profile";
 /** The type of the height in the catalog, in meters. */
 const heightType = { unit: "m", dimension: "height" } as const;
 
-/** The conversion of heights, in meters, to the Height unit of `units`. */
-function heightConversion(units: ResolvedUnits): Conversion {
-  return metricConversion(heightType, units);
+/**
+ * The conversion of heights, in meters, to the Height unit `unit`, by
+ * default the one of `units`.
+ */
+function heightConversion(
+  units: ResolvedUnits,
+  unit: HeightText["unit"] = units.height,
+): Conversion {
+  return metricConversion(heightType, { ...units, height: unit });
 }
 
 /**
@@ -112,9 +119,10 @@ function decimal(text: string): number | undefined {
 }
 
 /**
- * The height of `text` in meters, to the tenth of a millimeter: null when
- * its fields are empty, and undefined when it is not a height in the range
- * of the API. Feet and inches take an empty part as zero.
+ * The height of `text`, in the unit it was typed in, in meters, to the
+ * tenth of a millimeter: null when its fields are empty, and undefined when
+ * it is not a height in the range of the API. Feet and inches take an empty
+ * part as zero.
  */
 function parseHeight(
   text: HeightText,
@@ -133,7 +141,7 @@ function parseHeight(
       return null;
     }
     display =
-      feet === undefined || inches === undefined || inches >= 12
+      feet === undefined || inches === undefined || inches >= compoundParts.ftin
         ? undefined
         : joinCompound("ftin", feet, inches);
   }
@@ -141,7 +149,9 @@ function parseHeight(
     return undefined;
   }
   const meters =
-    Math.round(heightConversion(units).fromDisplay(display) * 10_000) / 10_000;
+    Math.round(
+      heightConversion(units, text.unit).fromDisplay(display) * 10_000,
+    ) / 10_000;
   return meters >= heightRange.min && meters <= heightRange.max
     ? meters
     : undefined;
@@ -158,6 +168,25 @@ function sameHeight(a: HeightText, b: HeightText, units: ResolvedUnits) {
   return meters === undefined || other === undefined
     ? JSON.stringify(a) === JSON.stringify(b)
     : meters === other;
+}
+
+/**
+ * The typed height `text` in the Height unit of `units`: the saved height
+ * of `saved` meters when the user left it as it was, so that a value of
+ * Apple Health keeps following Apple Health, else the typed height, or the
+ * saved one when it is not a height.
+ */
+function heightIn(
+  text: HeightText,
+  saved: number | null,
+  units: ResolvedUnits,
+  lng: string,
+): HeightText {
+  const typed = parseHeight(text, units);
+  const before = heightText(saved, { ...units, height: text.unit }, lng);
+  return typed === undefined || sameHeight(text, before, units)
+    ? heightText(saved, units, lng)
+    : heightText(typed, units, lng);
 }
 
 /** The values of the form for `profile`, the height in `units`. */
@@ -217,26 +246,16 @@ interface ProfileSectionProps {
  * The Profile section of the preferences: the date of birth, the sex and
  * the height in the Height unit of the user. A value of Apple Health is
  * marked so, and an emptied field gives the value back to Apple Health.
- * The section follows the Height unit at once, which starts it again from
- * the saved profile.
+ * The section follows the Height unit at once, the typed height converted
+ * and the other edits kept.
  */
 export function ProfileSection({ preferences, profile }: ProfileSectionProps) {
+  const { t, i18n } = useTranslation();
+  const lng = i18n.language;
   const units = useMemo(
     () => resolveUnits(preferences, navigator.language),
     [preferences],
   );
-  return <ProfileForm key={units.height} profile={profile} units={units} />;
-}
-
-interface ProfileFormProps {
-  profile: Profile;
-  /** The units of the user, which the form keeps the Height unit of. */
-  units: ResolvedUnits;
-}
-
-function ProfileForm({ profile, units }: ProfileFormProps) {
-  const { t, i18n } = useTranslation();
-  const lng = i18n.language;
   const queryClient = useQueryClient();
   const save = useMutation({
     ...updateProfileMutation(),
@@ -269,6 +288,18 @@ function ProfileForm({ profile, units }: ProfileFormProps) {
       },
     },
   });
+  // A new Height unit, from the Display section, converts the typed height
+  // before the section paints, which is no edit of the user.
+  useLayoutEffect(() => {
+    const typed = form.getFieldValue("height");
+    if (typed.unit !== units.height) {
+      form.setFieldValue(
+        "height",
+        heightIn(typed, profile.height?.value ?? null, units, lng),
+        { dontUpdateMeta: true, dontRunListeners: true },
+      );
+    }
+  }, [form, units, profile, lng]);
   const errors = saveErrors(save.error, fieldCodes, i18n);
   const sexes = sexNames(t);
   const conversion = heightConversion(units);
