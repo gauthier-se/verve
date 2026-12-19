@@ -353,6 +353,9 @@ test("given a phone screen, when a settings page loads, then its navigation is a
   page,
 }) => {
   await fakeAdminSession(page);
+  // The menu leads to the preferences page, which loads these too.
+  await fakeProfile(page);
+  await fakeHeartRate(page);
 
   await page.goto("/settings/account");
   const main = page.getByRole("main");
