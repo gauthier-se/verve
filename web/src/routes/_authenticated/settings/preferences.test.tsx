@@ -6,10 +6,17 @@ import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { CurrentUser, Preferences } from "@/api/generated";
+import {
+  answerHeartRate,
+  estimatedHeartRate,
+  noHeartRate,
+} from "@/test/heart-rate";
 import { startInLanguage, stubBrowserLanguages } from "@/test/language";
 import { fakePreferences, noPreferences } from "@/test/preferences";
+import { openPreferencesPage as openPage } from "@/test/preferences-page";
 import { fakeMetrics } from "@/test/priorities";
 import { rejection } from "@/test/problem";
+import { fakeProfile, profilePath } from "@/test/profile";
 import { renderWithSession } from "@/test/render";
 import { member, server } from "@/test/server";
 import { preferencesPath, stubBrowserTimezone } from "@/test/timezone";
@@ -21,15 +28,12 @@ import { useUnits } from "@/units/use-units";
  * session, once its heading shows, and returns the bodies of the PATCH
  * requests that the page sends.
  */
-async function openPreferencesPage(
+function openPreferencesPage(
   preferences: Preferences = noPreferences,
   heading = "Preferences",
   user: CurrentUser = { ...member, timezone: preferences.timezone },
 ) {
-  const bodies = fakePreferences(preferences);
-  const rendered = renderWithSession("/settings/preferences", user);
-  await screen.findByRole("heading", { level: 1, name: heading });
-  return { ...rendered, bodies };
+  return openPage({ preferences, heading, user });
 }
 
 /** The form of the section named `name`, once it shows. */
@@ -82,7 +86,7 @@ function englishHour(hour: string, suffix = "") {
 
 /** Moves the focus with Tab until it reaches `target`. */
 async function tabTo(user: UserEvent, target: HTMLElement) {
-  for (let i = 0; i < 60 && document.activeElement !== target; i++) {
+  for (let i = 0; i < 100 && document.activeElement !== target; i++) {
     await user.tab();
   }
   expect(target).toHaveFocus();
@@ -98,6 +102,26 @@ afterEach(() => {
 });
 
 describe("preferences page", () => {
+  it("given the preferences page, then its sections are, in order, Profile, Display, Time, Heart rate and Goals", async () => {
+    await openPreferencesPage();
+    await section("Goals");
+
+    expect(
+      within(screen.getByRole("main"))
+        .getAllByRole("heading", { level: 2 })
+        .map((heading) => heading.textContent),
+    ).toEqual(["Profile", "Display", "Time", "Heart rate", "Goals"]);
+    expect(
+      screen
+        .getAllByRole("form")
+        .map((form) => form.getAttribute("aria-labelledby")),
+    ).toEqual(
+      within(screen.getByRole("main"))
+        .getAllByRole("heading", { level: 2 })
+        .map((heading) => heading.id),
+    );
+  });
+
   describe("display", () => {
     it("given a user without display preferences and a browser in the United States, then each field shows the value it gets by default, marked as the default", async () => {
       stubBrowserLanguages(["en-US"]);
@@ -314,6 +338,8 @@ describe("preferences page", () => {
       const user = userEvent.setup();
       stubBrowserTimezone("Asia/Tokyo");
       fakePreferences({ ...noPreferences, timezone: null });
+      fakeProfile();
+      answerHeartRate(noHeartRate);
       renderWithSession("/settings/preferences", { ...member, timezone: null });
       // The first-login dialog asks for the timezone too: put it off.
       await screen.findByRole("dialog", { name: "Confirm your timezone" });
@@ -1105,12 +1131,21 @@ describe("preferences page", () => {
       const user = userEvent.setup();
       stubBrowserLanguages(["en-GB"]);
       await openPreferencesPage();
+      const profile = await section("Profile");
       const display = await section("Display");
       const time = await section("Time");
+      const heartRate = await section("Heart rate");
       const goals = await section("Goals");
       const units = within(display).getByRole("group", { name: "Units" });
+      const bounds = within(heartRate).getByRole("group", {
+        name: "Zone lower bounds (%)",
+      });
       const sleep = within(goals).getByRole("group", { name: "Sleep goal" });
       const controls = [
+        within(profile).getByLabelText("Date of birth"),
+        within(profile).getByRole("combobox", { name: "Sex" }),
+        within(profile).getByRole("textbox", { name: "Height (cm)" }),
+        within(profile).getByRole("button", { name: "Save" }),
         within(display).getByRole("combobox", { name: "Language" }),
         within(display).getByRole("combobox", { name: "Unit system" }),
         ...dimensions.map((name) =>
@@ -1123,6 +1158,20 @@ describe("preferences page", () => {
         within(time).getByRole("combobox", { name: "Sleep window start" }),
         within(time).getByRole("textbox", { name: "Stale threshold (hours)" }),
         within(time).getByRole("button", { name: "Save" }),
+        await within(heartRate).findByRole("link", {
+          name: "Go to the profile",
+        }),
+        within(heartRate).getByRole("textbox", {
+          name: "Manual maximum heart rate (bpm)",
+        }),
+        within(heartRate).getByRole("textbox", {
+          name: "Manual resting heart rate (bpm)",
+        }),
+        within(heartRate).getByRole("combobox", { name: "Zone method" }),
+        ...[1, 2, 3, 4, 5].map((zone) =>
+          within(bounds).getByRole("textbox", { name: `Zone ${String(zone)}` }),
+        ),
+        within(heartRate).getByRole("button", { name: "Save" }),
         within(goals).getByRole("textbox", { name: "Daily steps" }),
         within(sleep).getByRole("textbox", { name: "Hours" }),
         within(sleep).getByRole("textbox", { name: "Minutes" }),
@@ -1141,6 +1190,97 @@ describe("preferences page", () => {
         await user.tab();
         expect(control).toHaveFocus();
       }
+    });
+
+    it("given imperial units, a suggested maximum and zone bounds of the user, when the user tabs through the Profile and Heart rate sections, then the feet, the inches, the suggestion and the default of the bounds take the focus in order, labeled", async () => {
+      const user = userEvent.setup();
+      await openPage({
+        preferences: {
+          ...noPreferences,
+          unitSystem: "imperial",
+          heartRate: {
+            ...noPreferences.heartRate,
+            zoneBounds: [55, 65, 75, 85, 95],
+          },
+        },
+        heartRate: [{ ...estimatedHeartRate, suggestedMaxHeartRate: 191 }],
+      });
+      const profile = await section("Profile");
+      const heartRate = await section("Heart rate");
+      const height = within(profile).getByRole("group", { name: "Height" });
+      const bounds = within(heartRate).getByRole("group", {
+        name: "Zone lower bounds (%)",
+      });
+      const sequences = [
+        [
+          within(profile).getByLabelText("Date of birth"),
+          within(profile).getByRole("combobox", { name: "Sex" }),
+          within(height).getByRole("textbox", { name: "Feet" }),
+          within(height).getByRole("textbox", { name: "Inches" }),
+          within(profile).getByRole("button", { name: "Save" }),
+        ],
+        [
+          await within(heartRate).findByRole("button", {
+            name: "Use 191 bpm as the maximum",
+          }),
+          within(heartRate).getByRole("textbox", {
+            name: "Manual maximum heart rate (bpm)",
+          }),
+          within(heartRate).getByRole("textbox", {
+            name: "Manual resting heart rate (bpm)",
+          }),
+          within(heartRate).getByRole("combobox", { name: "Zone method" }),
+          ...[1, 2, 3, 4, 5].map((zone) =>
+            within(bounds).getByRole("textbox", {
+              name: `Zone ${String(zone)}`,
+            }),
+          ),
+          within(bounds).getByRole("button", {
+            name: "Use the default for Zone lower bounds (%)",
+          }),
+          within(heartRate).getByRole("button", { name: "Save" }),
+        ],
+      ];
+
+      for (const [first, ...rest] of sequences) {
+        if (first === undefined) {
+          throw new Error("the section has no control");
+        }
+        await tabTo(user, first);
+        for (const control of rest) {
+          await user.tab();
+          expect(control).toHaveFocus();
+        }
+      }
+    });
+
+    it("given zone bounds of the user, when the user goes back to their default with the keyboard, then the focus goes to the first bound", async () => {
+      const user = userEvent.setup();
+      await openPage({
+        preferences: {
+          ...noPreferences,
+          heartRate: {
+            ...noPreferences.heartRate,
+            zoneBounds: [55, 65, 75, 85, 95],
+          },
+        },
+      });
+      const form = await section("Heart rate");
+      const bounds = within(form).getByRole("group", {
+        name: "Zone lower bounds (%)",
+      });
+
+      await tabTo(
+        user,
+        within(bounds).getByRole("button", {
+          name: "Use the default for Zone lower bounds (%)",
+        }),
+      );
+      await user.keyboard("{Enter}");
+
+      const first = within(bounds).getByRole("textbox", { name: "Zone 1" });
+      expect(first).toHaveFocus();
+      expect(first).toHaveValue("50");
     });
 
     it("given the keyboard only, when the user saves a timezone, then the time section submits with Enter", async () => {
@@ -1308,7 +1448,198 @@ describe("preferences page", () => {
       ]);
     });
 
+    it("given the app in French, values of Apple Health and effective heart rate values, then every text of the profile and heart rate sections is translated", async () => {
+      await startInLanguage("fr");
+      await openPage({
+        profile: {
+          dateOfBirth: { value: "1989-04-12", origin: "apple_health" },
+          sex: { value: "female", origin: "apple_health" },
+          height: { value: 1.72, origin: "apple_health" },
+        },
+        heartRate: [{ ...estimatedHeartRate, suggestedMaxHeartRate: 191 }],
+        heading: "Préférences",
+      });
+
+      const profile = await section("Profil");
+      expect(
+        within(profile).getByText(
+          "Un champ laissé vide prend la valeur d'Apple Health, s'il y en a une.",
+        ),
+      ).toBeInTheDocument();
+      expect(
+        within(profile).getByLabelText("Date de naissance"),
+      ).toHaveAccessibleDescription("Valeur d'Apple Health.");
+      const sex = within(profile).getByRole("combobox", { name: "Sexe" });
+      expect(sex).toHaveDisplayValue("Femme");
+      expect(sex).toHaveAccessibleDescription("Valeur d'Apple Health.");
+      expect(
+        within(profile).getByRole("textbox", { name: "Taille (cm)" }),
+      ).toHaveAccessibleDescription("Valeur d'Apple Health.");
+      expect(
+        within(profile).getByRole("button", { name: "Enregistrer" }),
+      ).toBeInTheDocument();
+
+      const heartRate = await section("Fréquence cardiaque");
+      const effective = (term: string) =>
+        within(heartRate).getByText(term, { selector: "dt" }).nextElementSibling
+          ?.textContent;
+      await waitFor(() => {
+        expect(effective("Fréquence cardiaque maximale")).toBe(
+          "177 bpm, estimée d'après votre âge",
+        );
+      });
+      expect(effective("Fréquence cardiaque au repos")).toBe(
+        "52 bpm, médiane des 30 derniers jours",
+      );
+      expect(
+        within(
+          within(heartRate).getByRole("list", {
+            name: "Zones de fréquence cardiaque",
+          }),
+        )
+          .getAllByRole("listitem")
+          .map((item) => item.textContent),
+      ).toEqual([
+        "Zone 1 : à partir de 89 bpm",
+        "Zone 2 : à partir de 106 bpm",
+        "Zone 3 : à partir de 124 bpm",
+        "Zone 4 : à partir de 142 bpm",
+        "Zone 5 : à partir de 159 bpm",
+      ]);
+      expect(
+        within(heartRate).getByText(
+          "Votre fréquence cardiaque quotidienne la plus haute des 12 derniers mois est de 191 bpm.",
+        ),
+      ).toBeInTheDocument();
+      expect(
+        within(heartRate).getByRole("button", {
+          name: "Utiliser 191 bpm comme maximum",
+        }),
+      ).toBeInTheDocument();
+      expect(
+        within(heartRate).getByRole("textbox", {
+          name: "Fréquence cardiaque maximale manuelle (bpm)",
+        }),
+      ).toHaveAccessibleDescription(
+        "Laissez vide pour l'estimer d'après votre âge.",
+      );
+      expect(
+        within(heartRate).getByRole("textbox", {
+          name: "Fréquence cardiaque au repos manuelle (bpm)",
+        }),
+      ).toHaveAccessibleDescription(
+        "Laissez vide pour utiliser la médiane des 30 derniers jours.",
+      );
+      const method = within(heartRate).getByRole("combobox", {
+        name: "Méthode des zones",
+      });
+      expect(
+        within(method)
+          .getAllByRole("option")
+          .map((option) => option.textContent),
+      ).toEqual([
+        "Pourcentage du maximum (par défaut)",
+        "Pourcentage du maximum",
+        "Pourcentage de la réserve cardiaque (Karvonen)",
+        "Personnalisée, en bpm",
+      ]);
+      const bounds = within(heartRate).getByRole("group", {
+        name: "Bornes basses des zones (%)",
+      });
+      expect(bounds).toHaveAccessibleDescription("Valeur par défaut.");
+      expect(
+        within(bounds)
+          .getAllByRole<HTMLInputElement>("textbox")
+          .map((zone) => zone.labels?.[0]?.textContent),
+      ).toEqual(["Zone 1", "Zone 2", "Zone 3", "Zone 4", "Zone 5"]);
+      expect(
+        within(heartRate).getByRole("button", { name: "Enregistrer" }),
+      ).toBeInTheDocument();
+    });
+
+    it("given the app in French, imperial units and no values, then the profile and heart rate sections say so in French", async () => {
+      await startInLanguage("fr");
+      await openPage({
+        preferences: { ...noPreferences, unitSystem: "imperial" },
+        heading: "Préférences",
+      });
+
+      const profile = await section("Profil");
+      const sex = within(profile).getByRole("combobox", { name: "Sexe" });
+      expect(
+        within(sex)
+          .getAllByRole("option")
+          .map((option) => option.textContent),
+      ).toEqual(["Inconnu", "Femme", "Homme", "Non précisé"]);
+      expect(sex).toHaveAccessibleDescription(
+        "Les formules utilisent la moyenne des variantes féminine et masculine.",
+      );
+      const height = within(profile).getByRole("group", { name: "Taille" });
+      expect(
+        within(height).getByRole("textbox", { name: "Pieds" }),
+      ).toBeInTheDocument();
+      expect(
+        within(height).getByRole("textbox", { name: "Pouces" }),
+      ).toBeInTheDocument();
+
+      const heartRate = await section("Fréquence cardiaque");
+      expect(
+        await within(heartRate).findByText(
+          "Verve ne connaît pas votre fréquence cardiaque maximale, dont les zones ont besoin. Saisissez une date de naissance dans votre profil, ou un maximum manuel.",
+        ),
+      ).toBeInTheDocument();
+      expect(
+        within(heartRate).getByRole("link", { name: "Aller au profil" }),
+      ).toBeInTheDocument();
+      const effective = (term: string) =>
+        within(heartRate).getByText(term, { selector: "dt" }).nextElementSibling
+          ?.textContent;
+      expect(effective("Fréquence cardiaque maximale")).toBe("Inconnue");
+      expect(effective("Fréquence cardiaque au repos")).toBe(
+        "Inconnue : aucune fréquence cardiaque au repos ces 30 derniers jours",
+      );
+    });
+
+    it("given the app in French and the Karvonen method without a resting heart rate, then the section says in French that the zones need one", async () => {
+      await startInLanguage("fr");
+      await openPage({
+        heartRate: [
+          {
+            ...estimatedHeartRate,
+            restingHeartRate: null,
+            zoneMethod: "karvonen",
+            zones: null,
+          },
+        ],
+        heading: "Préférences",
+      });
+
+      const heartRate = await section("Fréquence cardiaque");
+
+      expect(
+        await within(heartRate).findByText(
+          "La méthode de Karvonen a besoin d'une fréquence cardiaque au repos : saisissez-en une, ou importez des données de fréquence cardiaque au repos.",
+        ),
+      ).toBeInTheDocument();
+    });
+
     it.each([
+      {
+        name: "the profile is saved",
+        section: "Profil",
+        act: (user: UserEvent, form: HTMLElement) =>
+          save(user, form, "Enregistrer"),
+        role: "status",
+        message: "Profil enregistré.",
+      },
+      {
+        name: "the heart rate settings are saved",
+        section: "Fréquence cardiaque",
+        act: (user: UserEvent, form: HTMLElement) =>
+          save(user, form, "Enregistrer"),
+        role: "status",
+        message: "Réglages de fréquence cardiaque enregistrés.",
+      },
       {
         name: "the display is saved",
         section: "Affichage",
@@ -1398,6 +1729,99 @@ describe("preferences page", () => {
           http.patch(preferencesPath, () => rejection({ status: 422, code })),
         );
         const form = await section("Affichage");
+
+        await save(user, form, "Enregistrer");
+
+        expect(await within(form).findByText(message)).toBeInTheDocument();
+      },
+    );
+    it.each([
+      {
+        name: "a height of 300 cm",
+        section: "Profil",
+        field: (form: HTMLElement) =>
+          within(form).getByRole("textbox", { name: "Taille (cm)" }),
+        text: "300",
+        message: "Saisissez une taille de 50 cm à 250 cm.",
+      },
+      {
+        name: "a maximum heart rate of 250 bpm",
+        section: "Fréquence cardiaque",
+        field: (form: HTMLElement) =>
+          within(form).getByRole("textbox", {
+            name: "Fréquence cardiaque maximale manuelle (bpm)",
+          }),
+        text: "250",
+        message: "Saisissez un nombre entier de 100 à 240.",
+      },
+      {
+        name: "a first zone bound of 95 percent",
+        section: "Fréquence cardiaque",
+        field: (form: HTMLElement) =>
+          within(
+            within(form).getByRole("group", {
+              name: "Bornes basses des zones (%)",
+            }),
+          ).getByRole("textbox", { name: "Zone 1" }),
+        text: "95",
+        message: "Saisissez 5 nombres entiers croissants, de 1 à 100.",
+      },
+    ])(
+      "given the app in French and $name, when the user saves, then the field says what it takes in French",
+      async ({ section: name, field, text, message }) => {
+        const user = userEvent.setup();
+        await startInLanguage("fr");
+        await openPage({
+          preferences: { ...noPreferences, unitSystem: "metric" },
+          heading: "Préférences",
+        });
+        const form = await section(name);
+
+        await retype(user, field(form), text);
+        await save(user, form, "Enregistrer");
+
+        expect(field(form)).toHaveAccessibleDescription(
+          expect.stringContaining(message),
+        );
+      },
+    );
+
+    it.each([
+      {
+        code: "date_of_birth_invalid",
+        path: profilePath,
+        section: "Profil",
+        message:
+          "Saisissez une date de naissance entre le 1er janvier 1900 et il y a 13 ans.",
+      },
+      {
+        code: "sex_invalid",
+        path: profilePath,
+        section: "Profil",
+        message: "Choisissez femme, homme ou non précisé.",
+      },
+      {
+        code: "height_invalid",
+        path: profilePath,
+        section: "Profil",
+        message:
+          "Saisissez une taille de 0,5 à 2,5 m, ou de 1 ft 8 in à 8 ft 2 in.",
+      },
+      {
+        code: "heart_rate_invalid",
+        path: preferencesPath,
+        section: "Fréquence cardiaque",
+        message:
+          "Verve n'a pas pu accepter ces réglages de fréquence cardiaque : un maximum de 100 à 240 bpm, une fréquence au repos de 30 à 120 bpm, et 5 bornes de zones croissantes, de 1 à 100 pour cent ou de 30 à 240 bpm.",
+      },
+    ])(
+      "given the app in French, when the API answers $code, then the $section section says so in French",
+      async ({ code, path, section: name, message }) => {
+        const user = userEvent.setup();
+        await startInLanguage("fr");
+        await openPreferencesPage(noPreferences, "Préférences");
+        server.use(http.patch(path, () => rejection({ status: 422, code })));
+        const form = await section(name);
 
         await save(user, form, "Enregistrer");
 

@@ -10,8 +10,10 @@ import {
   fakeAdminSession,
   fakeAdminStatus,
   fakeEditablePreferences,
+  fakeHeartRate,
   fakeImports,
   fakePreferences,
+  fakeProfile,
 } from "./session";
 
 // The narrowest screen that every page supports.
@@ -351,6 +353,9 @@ test("given a phone screen, when a settings page loads, then its navigation is a
   page,
 }) => {
   await fakeAdminSession(page);
+  // The menu leads to the preferences page, which loads these too.
+  await fakeProfile(page);
+  await fakeHeartRate(page);
 
   await page.goto("/settings/account");
   const main = page.getByRole("main");
@@ -404,6 +409,8 @@ test("given a phone screen, when the preferences page loads, then it fits withou
   await fakeAdminSession(page);
   // Registered last, it answers before the preferences of the session.
   await fakeEditablePreferences(page);
+  await fakeProfile(page);
+  await fakeHeartRate(page);
 
   await page.goto("/settings/preferences");
   const main = page.getByRole("main");
@@ -412,9 +419,13 @@ test("given a phone screen, when the preferences page loads, then it fits withou
     main.getByRole("heading", { level: 1, name: "Preferences" }),
   ).toBeVisible();
   await expect(display).toBeVisible();
-  for (const name of ["Display", "Time", "Goals"]) {
+  for (const name of ["Profile", "Display", "Time", "Heart rate", "Goals"]) {
     await expect(main.getByRole("form", { name })).toBeVisible();
   }
+  // The longest texts of the Heart rate section, once its values load.
+  await expect(
+    main.getByRole("button", { name: "Use 191 bpm as the maximum" }),
+  ).toBeVisible();
   await expectNoHorizontalScroll(page);
   for (const control of await main
     .getByRole("form")
@@ -447,6 +458,9 @@ test("given a phone screen, when the preferences page loads, then it fits withou
   await expect(
     main.getByRole("form", { name: "Affichage" }).getByRole("status"),
   ).toHaveText("Préférences d'affichage enregistrées.");
+  await expect(
+    main.getByRole("button", { name: "Utiliser 191 bpm comme maximum" }),
+  ).toBeVisible();
   await expectNoHorizontalScroll(page);
 });
 

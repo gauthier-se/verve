@@ -1,9 +1,12 @@
 import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
 
+import { errorMessage } from "@/api/errors";
 import { Button } from "@/components/ui/button";
 
 interface PreferencesSectionProps {
+  /** The id of the section, which links can point to. */
+  id?: string;
   title: string;
   /** Submits the form of the section. */
   onSubmit: () => void;
@@ -22,6 +25,7 @@ interface PreferencesSectionProps {
  * with its own button, which says once it is saved or why it was not.
  */
 export function PreferencesSection({
+  id,
   title,
   onSubmit,
   saving,
@@ -33,10 +37,7 @@ export function PreferencesSection({
   const headingId = useId();
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-4">
-      <h2 id={headingId} className="font-heading text-lg font-medium">
-        {title}
-      </h2>
+    <SectionFrame id={id} headingId={headingId} title={title}>
       <form
         noValidate
         aria-labelledby={headingId}
@@ -66,6 +67,59 @@ export function PreferencesSection({
           {t("preferences.save")}
         </Button>
       </form>
+    </SectionFrame>
+  );
+}
+
+interface UnavailableSectionProps {
+  /** The id of the section, which links can point to. */
+  id?: string;
+  title: string;
+  /** The error of the values that the section did not load. */
+  error: unknown;
+}
+
+/**
+ * A section of the preferences page whose values did not load: its heading,
+ * and why in place of its form, so that the other sections still show.
+ */
+export function UnavailableSection({
+  id,
+  title,
+  error,
+}: UnavailableSectionProps) {
+  const { i18n } = useTranslation();
+  const headingId = useId();
+
+  return (
+    <SectionFrame id={id} headingId={headingId} title={title}>
+      <p role="alert" className="text-sm text-destructive">
+        {errorMessage(error, i18n)}
+      </p>
+    </SectionFrame>
+  );
+}
+
+interface SectionFrameProps {
+  id: string | undefined;
+  /** The id of the heading, which names the section. */
+  headingId: string;
+  title: string;
+  children: ReactNode;
+}
+
+/** A section of the preferences page, named by its heading. */
+function SectionFrame({ id, headingId, title, children }: SectionFrameProps) {
+  return (
+    <section
+      id={id}
+      aria-labelledby={headingId}
+      className="flex scroll-mt-4 flex-col gap-4"
+    >
+      <h2 id={headingId} className="font-heading text-lg font-medium">
+        {title}
+      </h2>
+      {children}
     </section>
   );
 }
