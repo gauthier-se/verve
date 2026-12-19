@@ -73,6 +73,48 @@ export async function fakeEditablePreferences(page: Page) {
 }
 
 /**
+ * Answers the profile of the faked session with values of Apple Health, and
+ * stores the values that a PATCH sends with the origin of the user.
+ */
+export async function fakeProfile(page: Page) {
+  let stored: Record<string, unknown> = {
+    dateOfBirth: { value: "1989-04-12", origin: "apple_health" },
+    sex: { value: "female", origin: "apple_health" },
+    height: { value: 1.72, origin: "apple_health" },
+  };
+  await page.route("/api/v1/account/profile", async (route) => {
+    if (route.request().method() === "PATCH") {
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      for (const [field, value] of Object.entries(body)) {
+        if (value !== null) {
+          stored = { ...stored, [field]: { value, origin: "user" } };
+        }
+      }
+    }
+    await route.fulfill({ json: stored });
+  });
+}
+
+/**
+ * Answers the effective heart rate values of the faked session: an estimated
+ * maximum, a median resting heart rate, their zones, and a suggested
+ * maximum, which shows the longest texts of the Heart rate section.
+ */
+export async function fakeHeartRate(page: Page) {
+  await page.route("/api/v1/account/heart-rate", (route) =>
+    route.fulfill({
+      json: {
+        maxHeartRate: { value: 177, origin: "estimated" },
+        restingHeartRate: { value: 52, origin: "median" },
+        zoneMethod: "percent_max",
+        zones: [89, 106, 124, 142, 159],
+        suggestedMaxHeartRate: 191,
+      },
+    }),
+  );
+}
+
+/**
  * Answers the status of the instance with the configuration warnings of
  * `codes`, which the navigation of an admin reads on every protected page:
  * the server would answer 401 to a session it did not open.
