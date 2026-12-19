@@ -1192,6 +1192,97 @@ describe("preferences page", () => {
       }
     });
 
+    it("given imperial units, a suggested maximum and zone bounds of the user, when the user tabs through the Profile and Heart rate sections, then the feet, the inches, the suggestion and the default of the bounds take the focus in order, labeled", async () => {
+      const user = userEvent.setup();
+      await openPage({
+        preferences: {
+          ...noPreferences,
+          unitSystem: "imperial",
+          heartRate: {
+            ...noPreferences.heartRate,
+            zoneBounds: [55, 65, 75, 85, 95],
+          },
+        },
+        heartRate: [{ ...estimatedHeartRate, suggestedMaxHeartRate: 191 }],
+      });
+      const profile = await section("Profile");
+      const heartRate = await section("Heart rate");
+      const height = within(profile).getByRole("group", { name: "Height" });
+      const bounds = within(heartRate).getByRole("group", {
+        name: "Zone lower bounds (%)",
+      });
+      const sequences = [
+        [
+          within(profile).getByLabelText("Date of birth"),
+          within(profile).getByRole("combobox", { name: "Sex" }),
+          within(height).getByRole("textbox", { name: "Feet" }),
+          within(height).getByRole("textbox", { name: "Inches" }),
+          within(profile).getByRole("button", { name: "Save" }),
+        ],
+        [
+          await within(heartRate).findByRole("button", {
+            name: "Use 191 bpm as the maximum",
+          }),
+          within(heartRate).getByRole("textbox", {
+            name: "Manual maximum heart rate (bpm)",
+          }),
+          within(heartRate).getByRole("textbox", {
+            name: "Manual resting heart rate (bpm)",
+          }),
+          within(heartRate).getByRole("combobox", { name: "Zone method" }),
+          ...[1, 2, 3, 4, 5].map((zone) =>
+            within(bounds).getByRole("textbox", {
+              name: `Zone ${String(zone)}`,
+            }),
+          ),
+          within(bounds).getByRole("button", {
+            name: "Use the default for Zone lower bounds (%)",
+          }),
+          within(heartRate).getByRole("button", { name: "Save" }),
+        ],
+      ];
+
+      for (const [first, ...rest] of sequences) {
+        if (first === undefined) {
+          throw new Error("the section has no control");
+        }
+        await tabTo(user, first);
+        for (const control of rest) {
+          await user.tab();
+          expect(control).toHaveFocus();
+        }
+      }
+    });
+
+    it("given zone bounds of the user, when the user goes back to their default with the keyboard, then the focus goes to the first bound", async () => {
+      const user = userEvent.setup();
+      await openPage({
+        preferences: {
+          ...noPreferences,
+          heartRate: {
+            ...noPreferences.heartRate,
+            zoneBounds: [55, 65, 75, 85, 95],
+          },
+        },
+      });
+      const form = await section("Heart rate");
+      const bounds = within(form).getByRole("group", {
+        name: "Zone lower bounds (%)",
+      });
+
+      await tabTo(
+        user,
+        within(bounds).getByRole("button", {
+          name: "Use the default for Zone lower bounds (%)",
+        }),
+      );
+      await user.keyboard("{Enter}");
+
+      const first = within(bounds).getByRole("textbox", { name: "Zone 1" });
+      expect(first).toHaveFocus();
+      expect(first).toHaveValue("50");
+    });
+
     it("given the keyboard only, when the user saves a timezone, then the time section submits with Enter", async () => {
       const user = userEvent.setup();
       const { bodies } = await openPreferencesPage();
