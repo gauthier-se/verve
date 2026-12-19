@@ -144,9 +144,17 @@ function parseHeight(
     : undefined;
 }
 
-/** Whether two heights read the same. */
-function sameHeight(a: HeightText, b: HeightText) {
-  return JSON.stringify(a) === JSON.stringify(b);
+/**
+ * Whether two heights are the same: the same meters, whatever the decimal
+ * separator of their text, which follows the language, or the same text
+ * when either is not a height.
+ */
+function sameHeight(a: HeightText, b: HeightText, units: ResolvedUnits) {
+  const meters = parseHeight(a, units);
+  const other = parseHeight(b, units);
+  return meters === undefined || other === undefined
+    ? JSON.stringify(a) === JSON.stringify(b)
+    : meters === other;
 }
 
 /** The values of the form for `profile`, the height in `units`. */
@@ -180,7 +188,7 @@ function profileBody(
   if (values.sex !== saved.sex) {
     body.sex = orNull(values.sex);
   }
-  if (!sameHeight(values.height, saved.height)) {
+  if (!sameHeight(values.height, saved.height, units)) {
     body.height = parseHeight(values.height, units) ?? null;
   }
   return body;
@@ -364,7 +372,7 @@ function ProfileForm({ profile, units }: ProfileFormProps) {
             onBlur={field.handleBlur}
             fromAppleHealth={fromAppleHealth(
               "height",
-              sameHeight(field.state.value, saved.height),
+              sameHeight(field.state.value, saved.height, units),
             )}
             error={touchedError(field.state.meta) ?? errors.field("height")}
           />
