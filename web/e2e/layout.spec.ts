@@ -810,6 +810,40 @@ test("given a phone screen and backups, when the backups page loads, then the pa
   );
 });
 
+test("given a phone screen and no public URL, when the instance settings page loads, then the page fits without horizontal scroll and its controls are touch targets", async ({
+  page,
+}) => {
+  await fakeAdminSession(page);
+  await page.route(
+    (url) => url.pathname === "/api/v1/admin/settings",
+    (route) =>
+      route.fulfill({
+        json: {
+          groups: [
+            {
+              key: "general",
+              settings: [
+                { key: "public_url", value: null, origin: "default" },
+                { key: "default_language", value: "en", origin: "default" },
+              ],
+            },
+          ],
+        },
+      }),
+  );
+
+  await page.goto("/admin/settings");
+  const general = page.getByRole("form", { name: "General" });
+  await expect(general.getByPlaceholder("Not set")).toBeVisible();
+
+  await expectNoHorizontalScroll(page);
+  await expectTouchTarget(general.getByRole("textbox", { name: "Public URL" }));
+  await expectTouchTarget(
+    general.getByRole("combobox", { name: "Default language" }),
+  );
+  await expectTouchTarget(general.getByRole("button", { name: "Save" }));
+});
+
 test("given a phone screen and sources, when the sources page loads, then the page fits without horizontal scroll, the table scrolls on its own, and the menu of a source and its dialogs fit with touch targets", async ({
   page,
 }) => {

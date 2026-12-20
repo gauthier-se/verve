@@ -34,6 +34,7 @@ function Admin() {
           { to: "/admin/audit", label: t("auditLog.title") },
           { to: "/admin/jobs", label: t("failedJobs.title") },
           { to: "/admin/backups", label: t("backups.title") },
+          { to: "/admin/settings", label: t("instanceSettings.title") },
         ]}
       >
         <Outlet />

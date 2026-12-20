@@ -300,6 +300,7 @@
     "password_too_short": "Utilisez au moins 12 caractères pour le mot de passe.",
     "rate_limited": "Trop de tentatives. Patientez un instant, puis réessayez.",
     "reset_link_invalid": "Ce lien de réinitialisation du mot de passe n'est plus valide : il a déjà servi, il a expiré, un lien plus récent l'a remplacé ou il est incomplet. Demandez un nouveau lien à un administrateur.",
+    "setting_locked": "La configuration du serveur définit ce paramètre. Modifiez-le dans cette configuration, puis redémarrez Verve.",
     "setup_completed": "Verve est déjà configuré. Connectez-vous avec un compte existant.",
     "setup_token_invalid": "Ce jeton de configuration n'est pas valide. Chaque démarrage de Verve écrit un nouveau lien de configuration dans son journal : utilisez le plus récent.",
     "sex_invalid": "Choisissez femme, homme ou non précisé.",
@@ -559,6 +560,18 @@
     "title": "Importations",
     "token": "via {{name}}",
     "upload": "Importer un export Apple Health"
+  },
+  "instanceSettings": {
+    "environment": "Défini par {{variable}}. Modifiez-le dans la configuration du serveur, puis redémarrez Verve.",
+    "general": {
+      "defaultLanguage": "Langue par défaut",
+      "publicUrl": "URL publique",
+      "title": "Général"
+    },
+    "notSet": "Non défini",
+    "save": "Enregistrer",
+    "saved": "Paramètres enregistrés.",
+    "title": "Paramètres"
   },
   "invite": {
     "askNewInvitation": "Demandez une nouvelle invitation à un administrateur.",

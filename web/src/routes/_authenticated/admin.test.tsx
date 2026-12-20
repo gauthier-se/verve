@@ -16,6 +16,7 @@ const adminArea = {
       { name: "Audit log", path: "/admin/audit" },
       { name: "Failed jobs", path: "/admin/jobs" },
       { name: "Backups", path: "/admin/backups" },
+      { name: "Settings", path: "/admin/settings" },
     ],
   },
   fr: {
@@ -25,6 +26,7 @@ const adminArea = {
       { name: "Journal d'audit", path: "/admin/audit" },
       { name: "Tâches en échec", path: "/admin/jobs" },
       { name: "Sauvegardes", path: "/admin/backups" },
+      { name: "Paramètres", path: "/admin/settings" },
     ],
   },
 };
@@ -113,6 +115,7 @@ describe("admin routes", () => {
     "/admin/audit",
     "/admin/jobs",
     "/admin/backups",
+    "/admin/settings",
     "/admin/unknown",
   ])(
     "given a member, when opening %s, then the app shows the not-found page",
@@ -175,6 +178,7 @@ describe("admin routes", () => {
       "/admin/audit",
       "/admin/jobs",
       "/admin/backups",
+      "/admin/settings",
       "/admin/unknown",
     ])(
       "given an admin and the warning public_url_missing, when opening %s, then the page shows it at its top with what to do",
