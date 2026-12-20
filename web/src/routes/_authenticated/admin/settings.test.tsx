@@ -158,6 +158,8 @@ describe("instance settings page", () => {
     });
   });
 
+  // No variable sets the default language today (FR-14): here it stands for
+  // any setting with a control that the environment sets.
   describe("environment", () => {
     it("given a default language that the environment sets once the page loaded, when the settings load again, then it shows read only and the group has nothing to save", async () => {
       const { queryClient } = await openSettingsPage();
