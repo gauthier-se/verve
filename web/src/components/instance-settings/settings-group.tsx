@@ -3,6 +3,7 @@ import { TriangleAlertIcon } from "lucide-react";
 import { Fragment, type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { errorMessage, hasProblemCode } from "@/api/errors";
 import type { InstanceSetting, InstanceSettingsGroup } from "@/api/generated";
 import {
   getAdminSettingsQueryKey,
@@ -15,23 +16,32 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
+/** A code of the API that the translations of the errors know. */
+type ErrorCode = Parameters<typeof hasProblemCode>[1];
+
 /** What the control of a setting that an admin changes gets. */
 export interface SettingControlProps {
   label: string;
   /** The admin value of the setting, or the empty string for its default. */
   value: string;
   onChange: (value: string) => void;
+  /** The error that the API answered about the setting. */
+  error: string | undefined;
 }
 
 /** How a group shows one of its settings. */
 export interface SettingField {
   /** The translated name of the setting. */
   label: string;
+  /** How a value reads, such as the name of a language. The value itself by default. */
+  format?: (value: string) => string;
   /**
    * The code of the status warning that shows next to the setting while it
    * has no value, such as `public_url_missing`.
    */
   unsetWarning?: string;
+  /** The codes that the API answers about a value of the setting. */
+  codes?: readonly ErrorCode[];
   /**
    * The control that changes the setting. Without one, only the environment
    * sets the setting, which shows read only.
@@ -85,13 +95,14 @@ function useSaveSettings() {
 
 /**
  * The settings of a group of the instance settings page, in the order of the
- * API, with its own form, saved with its own button. A setting without a
- * control shows read only, with the name of its variable when the
- * environment sets it. Saving sends the settings of the controls, the
- * default as null.
+ * API, with its own form, saved with its own button. A setting that the
+ * environment sets shows read only with the name of its variable, whatever
+ * its field, and so does a setting without a control. Saving sends the
+ * settings of the controls, the default as null, and an error that it gets
+ * shows next to the setting that it is about.
  */
 export function SettingsGroup({ group, title, fields }: SettingsGroupProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const headingId = useId();
   const save = useSaveSettings();
   const shown = group.settings.flatMap((setting): ShownSetting[] => {
@@ -102,9 +113,15 @@ export function SettingsGroup({ group, title, fields }: SettingsGroupProps) {
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(
       shown
-        .filter(({ field }) => field.control !== undefined)
+        .filter(({ setting, field }) => isEditable(setting, field))
         .map(({ setting }) => [setting.key, formValue(setting)]),
     ),
+  );
+  const errorOf = saveError(
+    save.error,
+    Object.keys(save.variables?.body ?? {}),
+    fields,
+    (error) => errorMessage(error, i18n),
   );
   const editable = Object.keys(values).length > 0;
 
@@ -148,6 +165,7 @@ export function SettingsGroup({ group, title, fields }: SettingsGroupProps) {
                     // An edited group is no longer the saved one.
                     save.reset();
                   },
+                  error: errorOf(setting.key),
                 })}
               </Fragment>
             );
@@ -178,6 +196,34 @@ export function SettingsGroup({ group, title, fields }: SettingsGroupProps) {
       </form>
     </section>
   );
+}
+
+/** Whether the form of a group changes `setting`, which `field` shows. */
+function isEditable(setting: InstanceSetting, field: SettingField) {
+  return field.control !== undefined && setting.origin !== "environment";
+}
+
+/**
+ * Where the error of a save shows: next to the setting whose code the API
+ * answered, else next to the first setting that the save sent, which a group
+ * of one control always names. Undefined without an error.
+ */
+function saveError(
+  error: unknown,
+  sent: string[],
+  fields: Record<string, SettingField>,
+  message: (error: unknown) => string,
+) {
+  if (error === null || error === undefined) {
+    return () => undefined;
+  }
+  const named =
+    sent.find((key) =>
+      (fields[key]?.codes ?? []).some((code) => hasProblemCode(error, code)),
+    ) ?? sent[0];
+  const text = message(error);
+  /** The message next to the setting `key`, if the error is about it. */
+  return (key: string) => (key === named ? text : undefined);
 }
 
 interface ReadOnlySettingProps {
@@ -212,7 +258,7 @@ function ReadOnlySetting({ setting, field }: ReadOnlySettingProps) {
       <Input
         id={id}
         readOnly
-        value={value ?? ""}
+        value={value === null ? "" : (field.format?.(value) ?? value)}
         placeholder={value === null ? t("instanceSettings.notSet") : undefined}
         aria-describedby={describedBy(
           description === undefined ? undefined : descriptionId,

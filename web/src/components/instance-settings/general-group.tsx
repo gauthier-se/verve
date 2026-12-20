@@ -33,7 +33,10 @@ export function GeneralGroup({ group }: GeneralGroupProps) {
         },
         default_language: {
           label: t("instanceSettings.general.defaultLanguage"),
-          control: ({ label, value, onChange }) => (
+          format: (value) =>
+            isSupportedLanguage(value) ? languages[value] : value,
+          codes: ["language_unsupported"],
+          control: ({ label, value, onChange, error }) => (
             <PreferenceSelect<Language>
               label={label}
               value={isSupportedLanguage(value) ? value : ""}
@@ -43,6 +46,7 @@ export function GeneralGroup({ group }: GeneralGroupProps) {
                 { value: "en", label: languages.en },
                 { value: "fr", label: languages.fr },
               ]}
+              error={error}
             />
           ),
         },
