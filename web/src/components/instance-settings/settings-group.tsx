@@ -93,15 +93,21 @@ export function SettingsGroup({ group, title, fields }: SettingsGroupProps) {
         .map(({ setting }) => [setting.key, formValue(setting)]),
     ),
   );
+  // The settings that the form changes, as the API answers them now: a
+  // setting that the environment sets since the page loaded leaves the form.
+  const editable = new Set(
+    shown
+      .filter(({ setting, field }) => isEditable(setting, field))
+      .map(({ setting }) => setting.key),
+  );
   const form = useAppForm({
     defaultValues,
     onSubmit: ({ value }) => {
       save.mutate({
         body: Object.fromEntries(
-          Object.entries(value).map(([key, entered]) => [
-            key,
-            entered === "" ? null : entered,
-          ]),
+          Object.entries(value)
+            .filter(([key]) => editable.has(key))
+            .map(([key, entered]) => [key, entered === "" ? null : entered]),
         ),
       });
     },
@@ -143,7 +149,7 @@ export function SettingsGroup({ group, title, fields }: SettingsGroupProps) {
       >
         {shown.map(({ setting, field }) => {
           const { control } = field;
-          return setting.key in defaultValues && control !== undefined ? (
+          return editable.has(setting.key) && control !== undefined ? (
             <form.Field key={setting.key} name={setting.key}>
               {(formField) =>
                 control({
@@ -169,7 +175,7 @@ export function SettingsGroup({ group, title, fields }: SettingsGroupProps) {
             {t("instanceSettings.saved")}
           </p>
         )}
-        {Object.keys(defaultValues).length > 0 && (
+        {editable.size > 0 && (
           <Button
             type="submit"
             size="lg"
