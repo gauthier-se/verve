@@ -11,6 +11,8 @@ import {
   generalSettings,
   publicURLMissing,
 } from "@/test/instance-settings";
+import { startInLanguage } from "@/test/language";
+import { tabTo } from "@/test/preferences-page";
 import { rejection } from "@/test/problem";
 import { recordRequests } from "@/test/requests";
 import { renderWithSession } from "@/test/render";
@@ -256,5 +258,139 @@ describe("instance settings page", () => {
       );
       expect(screen.queryByRole("form")).not.toBeInTheDocument();
     });
+  });
+
+  describe("keyboard", () => {
+    it("given the keyboard only, when the admin tabs through the general group, then the public URL, the default language and the save button take the focus in order, labeled", async () => {
+      const user = userEvent.setup();
+      await openSettingsPage(generalSettings(publicURLMissing));
+      const form = await group();
+      const publicURL = within(form).getByRole("textbox", {
+        name: "Public URL",
+      });
+
+      await tabTo(user, publicURL);
+      await user.tab();
+      expect(defaultLanguage(form)).toHaveFocus();
+      await user.tab();
+      expect(within(form).getByRole("button", { name: "Save" })).toHaveFocus();
+    });
+
+    it("given the keyboard only, when the admin chooses French and presses Enter on the save button, then the group saves it", async () => {
+      const user = userEvent.setup();
+      const { bodies } = await openSettingsPage();
+      const form = await group();
+      await tabTo(user, defaultLanguage(form));
+
+      // jsdom does not change a select with the arrow keys, as browsers do.
+      await user.selectOptions(defaultLanguage(form), "Français");
+      await user.tab();
+      await user.keyboard("{Enter}");
+
+      expect(await within(form).findByRole("status")).toHaveTextContent(
+        "Settings saved.",
+      );
+      expect(bodies).toEqual([{ default_language: "fr" }]);
+    });
+  });
+
+  describe("translation", () => {
+    it("given the app in French, then every text of the page is translated", async () => {
+      const user = userEvent.setup();
+      await startInLanguage("fr");
+      await openSettingsPage(undefined, "Paramètres");
+
+      const form = await group("Général");
+      const publicURL = within(form).getByRole("textbox", {
+        name: "URL publique",
+      });
+      expect(publicURL).toHaveAccessibleDescription(
+        "Défini par VERVE_PUBLIC_URL. Modifiez-le dans la configuration du serveur, puis redémarrez Verve.",
+      );
+      const select = defaultLanguage(form, "Langue par défaut");
+      expect(optionTexts(select)).toEqual([
+        "English (par défaut)",
+        "English",
+        "Français",
+      ]);
+
+      await user.selectOptions(select, "Français");
+      await save(user, form, "Enregistrer");
+
+      expect(await within(form).findByRole("status")).toHaveTextContent(
+        "Paramètres enregistrés.",
+      );
+    });
+
+    it("given the app in French and no public URL, then the field reads as not set with the warning in French", async () => {
+      await startInLanguage("fr");
+      await openSettingsPage(generalSettings(publicURLMissing), "Paramètres");
+
+      const form = await group("Général");
+      const field = within(form).getByRole("textbox", {
+        name: "URL publique",
+      });
+
+      expect(field).toHaveAttribute("placeholder", "Non défini");
+      expect(field).toHaveAccessibleDescription(
+        "VERVE_PUBLIC_URL n'est pas défini Les cookies sécurisés, OIDC et les liens absolus en dépendent. Définissez VERVE_PUBLIC_URL sur l'adresse à laquelle les utilisateurs accèdent à Verve, par exemple https://verve.example.com, puis redémarrez Verve.",
+      );
+    });
+
+    it("given the app in French and a default language that the environment sets, then it reads in French", async () => {
+      await startInLanguage("fr");
+      await openSettingsPage(
+        generalSettings(undefined, {
+          key: "default_language",
+          value: "en",
+          origin: "environment",
+          variable: "VERVE_DEFAULT_LANGUAGE",
+        }),
+        "Paramètres",
+      );
+
+      const form = await group("Général");
+      const field = within(form).getByRole("textbox", {
+        name: "Langue par défaut",
+      });
+
+      expect(field).toHaveValue("English");
+      expect(field).toHaveAccessibleDescription(
+        "Défini par VERVE_DEFAULT_LANGUAGE. Modifiez-le dans la configuration du serveur, puis redémarrez Verve.",
+      );
+    });
+
+    it.each([
+      {
+        status: 409,
+        code: "setting_locked",
+        message:
+          "La configuration du serveur définit ce paramètre. Modifiez-le dans cette configuration, puis redémarrez Verve.",
+      },
+      {
+        status: 422,
+        code: "language_unsupported",
+        message: "Verve ne prend pas en charge cette langue.",
+      },
+    ])(
+      "given the app in French and the answer $code, then its message is in French",
+      async ({ status, code, message }) => {
+        const user = userEvent.setup();
+        await startInLanguage("fr");
+        await openSettingsPage(undefined, "Paramètres");
+        server.use(
+          http.patch(adminSettingsPath, () => rejection({ status, code })),
+        );
+        const form = await group("Général");
+        const select = defaultLanguage(form, "Langue par défaut");
+
+        await user.selectOptions(select, "Français");
+        await save(user, form, "Enregistrer");
+
+        await waitFor(() => {
+          expect(select).toHaveAccessibleDescription(message);
+        });
+      },
+    );
   });
 });
