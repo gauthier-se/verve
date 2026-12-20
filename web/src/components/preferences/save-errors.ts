@@ -1,9 +1,6 @@
 import type { i18n } from "i18next";
 
-import { errorMessage, hasProblemCode } from "@/api/errors";
-
-/** A code of the API that the translations of the errors know. */
-type ErrorCode = Parameters<typeof hasProblemCode>[1];
+import { type ErrorCode, errorMessage, hasProblemCode } from "@/api/errors";
 
 /**
  * Where the error of a save shows in a section: next to the field whose code

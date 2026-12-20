@@ -23,7 +23,8 @@ export function useConfigWarnings(enabled = true): ConfigWarning[] {
  */
 export const warningCodes = ["public_url_missing"] as const;
 
-type WarningCode = (typeof warningCodes)[number];
+/** The code of a configuration warning that the web app knows. */
+export type WarningCode = (typeof warningCodes)[number];
 
 /** What a warning says: what is wrong, then what to do. */
 interface WarningText {
@@ -80,23 +81,51 @@ export function ConfigWarnings() {
       className="mb-6 rounded-xl border border-destructive/50 px-4 py-3 text-sm"
     >
       <ul className="flex flex-col gap-3">
-        {warnings.map(({ code }) => {
-          const { title, action } = describeConfigWarning(t, code);
-
-          return (
-            <li key={code} className="flex gap-3">
-              <TriangleAlertIcon
-                aria-hidden
-                className="mt-0.5 size-4 shrink-0 text-destructive"
-              />
-              <div className="flex min-w-0 flex-col gap-1">
-                <p className="font-medium">{title}</p>
-                <p className="text-muted-foreground">{action}</p>
-              </div>
-            </li>
-          );
-        })}
+        {warnings.map(({ code }) => (
+          <li key={code} className="flex gap-3">
+            <ConfigWarningText code={code} />
+          </li>
+        ))}
       </ul>
     </section>
+  );
+}
+
+interface ConfigWarningTextProps {
+  code: string;
+  /** The id of the title, for a control that the warning describes. */
+  titleId?: string;
+  /** The id of what to do, for a control that the warning describes. */
+  actionId?: string;
+}
+
+/**
+ * The texts of the configuration warning of `code`, translated, after a
+ * warning icon: what is wrong, then what to do. Its parent lays them out in
+ * a row.
+ */
+export function ConfigWarningText({
+  code,
+  titleId,
+  actionId,
+}: ConfigWarningTextProps) {
+  const { t } = useTranslation();
+  const { title, action } = describeConfigWarning(t, code);
+
+  return (
+    <>
+      <TriangleAlertIcon
+        aria-hidden
+        className="mt-0.5 size-4 shrink-0 text-destructive"
+      />
+      <div className="flex min-w-0 flex-col gap-1">
+        <p id={titleId} className="font-medium">
+          {title}
+        </p>
+        <p id={actionId} className="text-muted-foreground">
+          {action}
+        </p>
+      </div>
+    </>
   );
 }

@@ -2,9 +2,13 @@ import { useTranslation } from "react-i18next";
 
 import type { InstanceSettingsGroup } from "@/api/generated";
 import { SettingsGroup } from "@/components/instance-settings/settings-group";
-import { languageNames } from "@/components/preferences/display-section";
 import { PreferenceSelect } from "@/components/preferences/preference-select";
-import { isSupportedLanguage, type Language } from "@/i18n/language";
+import {
+  isSupportedLanguage,
+  type Language,
+  languageNames,
+  supportedLanguages,
+} from "@/i18n/language";
 
 /** The default language of an instance whose admin chose none (FR-14). */
 const fallbackLanguage: Language = "en";
@@ -35,17 +39,17 @@ export function GeneralGroup({ group }: GeneralGroupProps) {
           label: t("instanceSettings.general.defaultLanguage"),
           format: (value) =>
             isSupportedLanguage(value) ? languages[value] : value,
-          codes: ["language_unsupported"],
+          code: "language_unsupported",
           control: ({ label, value, onChange, error }) => (
             <PreferenceSelect<Language>
               label={label}
               value={isSupportedLanguage(value) ? value : ""}
               onChange={onChange}
               defaultLabel={languages[fallbackLanguage]}
-              options={[
-                { value: "en", label: languages.en },
-                { value: "fr", label: languages.fr },
-              ]}
+              options={supportedLanguages.map((language) => ({
+                value: language,
+                label: languages[language],
+              }))}
               error={error}
             />
           ),

@@ -75,7 +75,8 @@ export function withRetryAfter(
   return { ...error, retryAfter: seconds };
 }
 
-type ErrorCode = keyof Resources["common"]["errors"];
+/** A code of the API that the translations of the errors know. */
+export type ErrorCode = keyof Resources["common"]["errors"];
 
 /**
  * The message of an error thrown by the API client, translated from the code

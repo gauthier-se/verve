@@ -1,8 +1,18 @@
+import type { TFunction } from "i18next";
+
 /** The languages that Verve has texts for, English first. */
 export const supportedLanguages = ["en", "fr"] as const;
 
 /** A language that Verve has texts for. */
 export type Language = (typeof supportedLanguages)[number];
+
+/** The names of the languages, each in its own language. */
+export function languageNames(t: TFunction): Record<Language, string> {
+  return {
+    en: t("preferences.display.languages.en"),
+    fr: t("preferences.display.languages.fr"),
+  };
+}
 
 /** What the language of the app comes from. */
 export interface LanguageSources {

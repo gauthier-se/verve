@@ -15,7 +15,7 @@ import {
 import { PreferencesSection } from "@/components/preferences/preferences-section";
 import { saveErrors } from "@/components/preferences/save-errors";
 import { useSavePreferences } from "@/components/preferences/use-save-preferences";
-import { type Language, resolveLanguage } from "@/i18n/language";
+import { type Language, languageNames, resolveLanguage } from "@/i18n/language";
 import { previewUnit, type UnitDimension } from "@/units/preview";
 import {
   localeUnitSystem,
@@ -98,14 +98,6 @@ function overrides(units: UnitChoices): Units {
     energy: orNull(units.energy),
     temperature: orNull(units.temperature),
     elevation: orNull(units.elevation),
-  };
-}
-
-/** The names of the languages, each in its own language. */
-export function languageNames(t: TFunction): Record<Language, string> {
-  return {
-    en: t("preferences.display.languages.en"),
-    fr: t("preferences.display.languages.fr"),
   };
 }
 

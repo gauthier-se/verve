@@ -34,8 +34,8 @@ export const publicURLMissing: InstanceSetting = {
   origin: "default",
 };
 
-/** The default language of an instance whose admin chose none. */
-export const defaultLanguageOfDefault: InstanceSetting = {
+/** The default language of an instance whose admin chose none, English. */
+export const defaultLanguageNotChosen: InstanceSetting = {
   key: "default_language",
   value: "en",
   origin: "default",
@@ -49,7 +49,7 @@ export function defaultLanguageOfAdmin(value: string): InstanceSetting {
 /** The settings of the general group, by default as a fresh instance has them. */
 export function generalSettings(
   publicURL: InstanceSetting = publicURLOfEnvironment,
-  defaultLanguage: InstanceSetting = defaultLanguageOfDefault,
+  defaultLanguage: InstanceSetting = defaultLanguageNotChosen,
 ): InstanceSettings {
   return {
     groups: [{ key: "general", settings: [publicURL, defaultLanguage] }],
