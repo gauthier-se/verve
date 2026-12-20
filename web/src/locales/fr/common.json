@@ -560,6 +560,18 @@
     "token": "via {{name}}",
     "upload": "Importer un export Apple Health"
   },
+  "instanceSettings": {
+    "environment": "",
+    "general": {
+      "defaultLanguage": "",
+      "publicUrl": "",
+      "title": ""
+    },
+    "notSet": "",
+    "save": "",
+    "saved": "",
+    "title": ""
+  },
   "invite": {
     "askNewInvitation": "Demandez une nouvelle invitation à un administrateur.",
     "confirmation": "Confirmer le mot de passe",

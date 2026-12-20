@@ -102,7 +102,7 @@ function overrides(units: UnitChoices): Units {
 }
 
 /** The names of the languages, each in its own language. */
-function languageNames(t: TFunction): Record<Language, string> {
+export function languageNames(t: TFunction): Record<Language, string> {
   return {
     en: t("preferences.display.languages.en"),
     fr: t("preferences.display.languages.fr"),

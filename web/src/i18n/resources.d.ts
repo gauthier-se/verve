@@ -642,6 +642,18 @@ export default interface Resources {
       "token": "via {{name}}",
       "upload": "Import an Apple Health export"
     },
+    "instanceSettings": {
+      "environment": "Set by {{variable}}. Change it in the configuration of the server, then restart Verve.",
+      "general": {
+        "defaultLanguage": "Default language",
+        "publicUrl": "Public URL",
+        "title": "General"
+      },
+      "notSet": "Not set",
+      "save": "Save",
+      "saved": "Settings saved.",
+      "title": "Settings"
+    },
     "invite": {
       "askNewInvitation": "Ask an admin for a new invitation.",
       "confirmation": "Confirm password",

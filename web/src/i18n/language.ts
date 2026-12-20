@@ -38,9 +38,12 @@ export function resolveLanguage({
     ...browserLanguages.map((code) => code.split("-")[0] ?? code),
     defaultLanguage,
   ];
-  return candidates.find(isSupported) ?? "en";
+  return candidates.find(isSupportedLanguage) ?? "en";
 }
 
-function isSupported(code: string | null | undefined): code is Language {
+/** Whether Verve has texts for the language of `code`. */
+export function isSupportedLanguage(
+  code: string | null | undefined,
+): code is Language {
   return supportedLanguages.some((language) => language === code);
 }
