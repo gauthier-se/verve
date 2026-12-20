@@ -1,17 +1,20 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
+import { http } from "msw";
 import { describe, expect, it } from "vitest";
 
 import type { InstanceSettings } from "@/api/generated";
 import {
+  adminSettingsPath,
   defaultLanguageOfAdmin,
   fakeInstanceSettings,
   generalSettings,
   publicURLMissing,
 } from "@/test/instance-settings";
+import { rejection } from "@/test/problem";
 import { recordRequests } from "@/test/requests";
 import { renderWithSession } from "@/test/render";
-import { admin } from "@/test/server";
+import { admin, server } from "@/test/server";
 
 /**
  * Opens the instance settings page of an instance with `settings`, once its
@@ -150,6 +153,108 @@ describe("instance settings page", () => {
       await waitFor(() => {
         expect(requests).toContain("/api/v1/meta");
       });
+    });
+  });
+
+  describe("environment", () => {
+    it("given a default language that the environment sets, then it shows read only with the name of its variable, and the group has nothing to save", async () => {
+      await openSettingsPage(
+        generalSettings(undefined, {
+          key: "default_language",
+          value: "fr",
+          origin: "environment",
+          variable: "VERVE_DEFAULT_LANGUAGE",
+        }),
+      );
+
+      const form = await group();
+      const field = within(form).getByRole("textbox", {
+        name: "Default language",
+      });
+
+      expect(field).toHaveValue("Français");
+      expect(field).toHaveAttribute("readonly");
+      expect(field).toHaveAccessibleDescription(
+        "Set by VERVE_DEFAULT_LANGUAGE. Change it in the configuration of the server, then restart Verve.",
+      );
+      expect(within(form).queryByRole("combobox")).not.toBeInTheDocument();
+      expect(within(form).queryByRole("button")).not.toBeInTheDocument();
+    });
+  });
+
+  describe("errors", () => {
+    it.each([
+      {
+        status: 409,
+        code: "setting_locked",
+        message:
+          "The configuration of the server sets this setting. Change it there, then restart Verve.",
+      },
+      {
+        status: 422,
+        code: "language_unsupported",
+        message: "Verve does not support this language.",
+      },
+      {
+        status: 500,
+        code: "settings_unavailable",
+        message: "Something went wrong. Try again.",
+      },
+    ])(
+      "given the answer $code, when the admin saves the default language, then its message shows translated next to the field, which keeps the choice",
+      async ({ status, code, message }) => {
+        const user = userEvent.setup();
+        await openSettingsPage();
+        server.use(
+          http.patch(adminSettingsPath, () => rejection({ status, code })),
+        );
+        const form = await group();
+
+        await user.selectOptions(defaultLanguage(form), "Français");
+        await save(user, form);
+
+        await waitFor(() => {
+          expect(defaultLanguage(form)).toHaveAccessibleDescription(message);
+        });
+        expect(defaultLanguage(form)).toBeInvalid();
+        expect(defaultLanguage(form)).toHaveDisplayValue("Français");
+        expect(within(form).queryByRole("status")).not.toBeInTheDocument();
+      },
+    );
+
+    it("given an error of a save, when the admin changes the default language again, then the message goes away", async () => {
+      const user = userEvent.setup();
+      await openSettingsPage();
+      server.use(
+        http.patch(adminSettingsPath, () =>
+          rejection({ status: 422, code: "language_unsupported" }),
+        ),
+      );
+      const form = await group();
+      await user.selectOptions(defaultLanguage(form), "Français");
+      await save(user, form);
+      await waitFor(() => {
+        expect(defaultLanguage(form)).toBeInvalid();
+      });
+
+      await user.selectOptions(defaultLanguage(form), "English");
+
+      expect(defaultLanguage(form)).toBeValid();
+      expect(defaultLanguage(form)).not.toHaveAccessibleDescription();
+    });
+
+    it("given settings that do not load, then the page says why", async () => {
+      server.use(
+        http.get(adminSettingsPath, () =>
+          rejection({ status: 500, code: "settings_unavailable" }),
+        ),
+      );
+      renderWithSession("/admin/settings", admin);
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Something went wrong. Try again.",
+      );
+      expect(screen.queryByRole("form")).not.toBeInTheDocument();
     });
   });
 });
