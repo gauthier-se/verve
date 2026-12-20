@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
-import { http } from "msw";
+import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
 import type { InstanceSettings } from "@/api/generated";
@@ -159,6 +159,33 @@ describe("instance settings page", () => {
   });
 
   describe("environment", () => {
+    it("given a default language that the environment sets once the page loaded, when the settings load again, then it shows read only and the group has nothing to save", async () => {
+      const { queryClient } = await openSettingsPage();
+      const form = await group();
+      expect(defaultLanguage(form)).toBeInTheDocument();
+      server.use(
+        http.get(adminSettingsPath, () =>
+          HttpResponse.json(
+            generalSettings(undefined, {
+              key: "default_language",
+              value: "fr",
+              origin: "environment",
+              variable: "VERVE_DEFAULT_LANGUAGE",
+            }),
+          ),
+        ),
+      );
+
+      await queryClient.refetchQueries();
+
+      const field = await within(form).findByRole("textbox", {
+        name: "Default language",
+      });
+      expect(field).toHaveValue("Français");
+      expect(within(form).queryByRole("combobox")).not.toBeInTheDocument();
+      expect(within(form).queryByRole("button")).not.toBeInTheDocument();
+    });
+
     it("given a default language that the environment sets, then it shows read only with the name of its variable, and the group has nothing to save", async () => {
       await openSettingsPage(
         generalSettings(undefined, {
