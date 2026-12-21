@@ -24,7 +24,8 @@ interface TimezoneDialogProps {
 
 /**
  * Asks a user who has no timezone yet to confirm the one of the browser, which
- * they can edit, and stores it as their preference. The user can put it off:
+ * they can edit, and stores it as their preference, with the week start of the
+ * browser locale when they have none. The user can put it off:
  * the dialog then asks again the next time the app loads, and their days stay
  * in UTC until they confirm one.
  */
@@ -37,7 +38,7 @@ export function TimezoneDialog({ user }: TimezoneDialogProps) {
   const form = useAppForm({
     defaultValues: { timezone: browserTimezone() },
     onSubmit: ({ value }) => {
-      update.mutate({ body: { timezone: value.timezone } });
+      update.mutate(value.timezone);
     },
   });
 

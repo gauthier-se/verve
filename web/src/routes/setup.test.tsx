@@ -5,11 +5,16 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import type { SetupInputBody } from "@/api/generated";
 import { getCurrentUserQueryKey } from "@/api/generated/@tanstack/react-query.gen";
-import { startInLanguage } from "@/test/language";
+import {
+  adminSettingsPath,
+  fakeInstanceSettings,
+} from "@/test/instance-settings";
+import { startInLanguage, stubBrowserLanguages } from "@/test/language";
+import { fakePreferences, noPreferences } from "@/test/preferences";
 import { problemResponse } from "@/test/problem";
 import { renderRoute } from "@/test/render";
 import { admin, fakeAuth, server } from "@/test/server";
-import { acceptPreferences, stubBrowserTimezone } from "@/test/timezone";
+import { preferencesPath, stubBrowserTimezone } from "@/test/timezone";
 
 /** The setup token that the fake server printed. */
 const setupToken = "bq3jX0m_Vb8Qe5rWkY2nT4uH7cL9aZ1sD6fG0hJ3kP8";
@@ -59,6 +64,35 @@ async function createAdmin(
   await user.click(screen.getByRole("button", { name: "Create account" }));
 }
 
+/**
+ * Fakes the preferences of the admin that setup creates, who has none yet,
+ * and the instance settings, and returns the bodies of their PATCH requests.
+ */
+function fakeChoices() {
+  return {
+    preferences: fakePreferences({ ...noPreferences, timezone: null }),
+    settings: fakeInstanceSettings(),
+  };
+}
+
+/** Continues from the language and units step with what it proposes. */
+async function keepLanguageAndUnits(user: UserEvent) {
+  await screen.findByRole("heading", { level: 2, name: "Language and units" });
+  await user.click(screen.getByRole("button", { name: "Continue" }));
+}
+
+/** Chooses French and the metric system in the language and units step. */
+async function chooseFrenchAndMetric(user: UserEvent) {
+  await user.selectOptions(
+    await screen.findByRole("combobox", { name: "Language" }),
+    "Français",
+  );
+  await user.selectOptions(
+    screen.getByRole("combobox", { name: "Unit system" }),
+    "Metric",
+  );
+}
+
 afterEach(() => {
   vi.restoreAllMocks();
 });
@@ -87,7 +121,7 @@ describe("setup page", () => {
     expect(
       await screen.findByRole("heading", {
         level: 2,
-        name: "Confirm your timezone",
+        name: "Language and units",
       }),
     ).toBeInTheDocument();
     expect(setups).toEqual([
@@ -97,20 +131,27 @@ describe("setup page", () => {
     expect(addresses.filter((address) => address !== "/setup")).toEqual([]);
   });
 
-  it("given the link, when the user goes through the wizard, then its steps are the admin account, the timezone of the browser and the import guide, and the app opens with the session of the admin", async () => {
+  it("given the link, when the user goes through the wizard, then its steps are the admin account, the language and units, the timezone of the browser and the import guide, and the app opens with the session of the admin", async () => {
     const user = userEvent.setup();
     stubBrowserTimezone("Asia/Tokyo");
+    stubBrowserLanguages(["en-US"]);
     server.use(...fakeAuth({ setupToken }));
-    const preferences = acceptPreferences();
+    const { preferences, settings } = fakeChoices();
     const { queryClient, router } = renderRoute(`/setup#${setupToken}`);
 
-    expect(await screen.findByText("Step 1 of 3")).toBeInTheDocument();
+    expect(await screen.findByText("Step 1 of 4")).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { level: 2, name: "Admin account" }),
     ).toBeInTheDocument();
     await createAdmin(user, { username: "root" });
 
-    expect(await screen.findByText("Step 2 of 3")).toBeInTheDocument();
+    expect(await screen.findByText("Step 2 of 4")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Language and units" }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+
+    expect(await screen.findByText("Step 3 of 4")).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { level: 2, name: "Confirm your timezone" }),
     ).toBeInTheDocument();
@@ -119,7 +160,7 @@ describe("setup page", () => {
     );
     await user.click(screen.getByRole("button", { name: "Continue" }));
 
-    expect(await screen.findByText("Step 3 of 3")).toBeInTheDocument();
+    expect(await screen.findByText("Step 4 of 4")).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { level: 2, name: "Import your data" }),
     ).toBeInTheDocument();
@@ -129,7 +170,11 @@ describe("setup page", () => {
       await screen.findByRole("heading", { level: 1, name: "Verve" }),
     ).toBeInTheDocument();
     expect(router.state.location.href).toBe("/");
-    expect(preferences).toEqual([{ timezone: "Asia/Tokyo" }]);
+    expect(preferences).toEqual([
+      { language: "en", unitSystem: "imperial", weekStart: "sunday" },
+      { timezone: "Asia/Tokyo" },
+    ]);
+    expect(settings).toEqual([{ default_language: "en" }]);
     expect(queryClient.getQueryData(getCurrentUserQueryKey())).toEqual({
       id: 1,
       username: "root",
@@ -140,13 +185,179 @@ describe("setup page", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
+  it.each([
+    { locale: "en-US", unitSystem: "Imperial" },
+    { locale: "en-GB", unitSystem: "Metric" },
+  ])(
+    "given a browser in $locale, when the admin account is created, then the next step proposes the language of the page and the $unitSystem system",
+    async ({ locale, unitSystem }) => {
+      const user = userEvent.setup();
+      stubBrowserLanguages([locale]);
+      server.use(...fakeAuth({ setupToken }));
+      renderRoute(`/setup#${setupToken}`);
+
+      await createAdmin(user);
+
+      expect(await screen.findByText("Step 2 of 4")).toBeInTheDocument();
+      expect(
+        screen.getByRole("heading", { level: 2, name: "Language and units" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("combobox", { name: "Language" }),
+      ).toHaveDisplayValue("English");
+      expect(
+        screen.getByRole("combobox", { name: "Unit system" }),
+      ).toHaveDisplayValue(unitSystem);
+    },
+  );
+
+  it("given the language and units step, when the admin chooses French and the metric system, then they become their preferences with the week start of the browser, French becomes the default language of the instance, and the wizard and the app go on in French at once", async () => {
+    const user = userEvent.setup();
+    stubBrowserLanguages(["en-US"]);
+    server.use(...fakeAuth({ setupToken }));
+    const { preferences, settings } = fakeChoices();
+    const writes = vi.spyOn(Storage.prototype, "setItem");
+    renderRoute(`/setup#${setupToken}`);
+    await createAdmin(user);
+
+    await chooseFrenchAndMetric(user);
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+
+    expect(
+      await screen.findByRole("heading", {
+        level: 2,
+        name: "Confirmez votre fuseau horaire",
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Étape 3 sur 4")).toBeInTheDocument();
+    expect(document.documentElement).toHaveAttribute("lang", "fr");
+    // The week info of en-US starts the week on Sunday.
+    expect(preferences).toEqual([
+      { language: "fr", unitSystem: "metric", weekStart: "sunday" },
+    ]);
+    expect(settings).toEqual([{ default_language: "fr" }]);
+    // The choices live in the memory of the page and on the server only.
+    expect(writes).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Continuer" }));
+    await user.click(await screen.findByRole("link", { name: "Ouvrir Verve" }));
+    expect(
+      await screen.findByRole("navigation", { name: "Principale" }),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    {
+      request: "the preferences",
+      failure: http.patch(
+        preferencesPath,
+        () =>
+          problemResponse({
+            title: "Unprocessable Entity",
+            status: 422,
+            code: "language_unsupported",
+          }),
+        { once: true },
+      ),
+      message: "Verve does not support this language.",
+    },
+    {
+      request: "the instance settings",
+      failure: http.patch(
+        adminSettingsPath,
+        () =>
+          problemResponse({
+            title: "Forbidden",
+            status: 403,
+            code: "forbidden",
+          }),
+        { once: true },
+      ),
+      message: "You do not have permission to do this.",
+    },
+  ])(
+    "given $request answering an error, when the admin continues, then the step says why in the language of the page and keeps the choices, which continuing again stores",
+    async ({ failure, message }) => {
+      const user = userEvent.setup();
+      stubBrowserLanguages(["en-US"]);
+      server.use(...fakeAuth({ setupToken }));
+      const { settings } = fakeChoices();
+      server.use(failure);
+      renderRoute(`/setup#${setupToken}`);
+      await createAdmin(user);
+      await chooseFrenchAndMetric(user);
+
+      await user.click(screen.getByRole("button", { name: "Continue" }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(message);
+      expect(screen.getByText("Step 2 of 4")).toBeInTheDocument();
+      expect(
+        screen.getByRole("combobox", { name: "Language" }),
+      ).toHaveDisplayValue("Français");
+      expect(
+        screen.getByRole("combobox", { name: "Unit system" }),
+      ).toHaveDisplayValue("Metric");
+
+      await user.click(screen.getByRole("button", { name: "Continue" }));
+
+      expect(
+        await screen.findByRole("heading", {
+          level: 2,
+          name: "Confirmez votre fuseau horaire",
+        }),
+      ).toBeInTheDocument();
+      expect(settings).toEqual([{ default_language: "fr" }]);
+    },
+  );
+
+  it("given the app in French, then the language and units step is translated and proposes French", async () => {
+    await startInLanguage("fr");
+    const user = userEvent.setup();
+    server.use(...fakeAuth({ setupToken }));
+    renderRoute(`/setup#${setupToken}`);
+    await user.type(await screen.findByLabelText("Nom d'utilisateur"), "admin");
+    await user.type(screen.getByLabelText("Mot de passe"), adminPassword);
+    await user.type(
+      screen.getByLabelText("Confirmer le mot de passe"),
+      adminPassword,
+    );
+    await user.click(screen.getByRole("button", { name: "Créer le compte" }));
+
+    expect(
+      await screen.findByRole("heading", {
+        level: 2,
+        name: "Langue et unités",
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Étape 2 sur 4")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Choisissez la langue de Verve et les unités de vos valeurs. La langue devient aussi la langue par défaut de cette instance. Vous pourrez modifier les deux plus tard dans vos préférences.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Langue" })).toHaveDisplayValue(
+      "Français",
+    );
+    expect(
+      screen.getByRole("combobox", { name: "Système d'unités" }),
+    ).toHaveDisplayValue("Métrique");
+    expect(
+      screen.getByRole("button", { name: "Continuer" }),
+    ).toBeInTheDocument();
+  });
+
   it("given the import step of the wizard, then it links to the upload page", async () => {
     const user = userEvent.setup();
     server.use(...fakeAuth({ setupToken }));
-    acceptPreferences();
+    fakeChoices();
     renderRoute(`/setup#${setupToken}`);
     await createAdmin(user);
-    await user.click(await screen.findByRole("button", { name: "Continue" }));
+    await keepLanguageAndUnits(user);
+    await screen.findByRole("heading", {
+      level: 2,
+      name: "Confirm your timezone",
+    });
+    await user.click(screen.getByRole("button", { name: "Continue" }));
 
     await screen.findByRole("heading", { level: 2, name: "Import your data" });
     expect(
@@ -157,7 +368,7 @@ describe("setup page", () => {
   it("given the wizard, when the user completes a step with the keyboard, then focus moves to the heading of the next step", async () => {
     const user = userEvent.setup();
     server.use(...fakeAuth({ setupToken }));
-    acceptPreferences();
+    fakeChoices();
     renderRoute(`/setup#${setupToken}`);
     await user.type(await screen.findByLabelText("Username"), "admin");
     await user.type(screen.getByLabelText("Password"), adminPassword);
@@ -165,6 +376,21 @@ describe("setup page", () => {
       screen.getByLabelText("Confirm password"),
       `${adminPassword}{Enter}`,
     );
+
+    const languageAndUnits = await screen.findByRole("heading", {
+      level: 2,
+      name: "Language and units",
+    });
+    await waitFor(() => {
+      expect(languageAndUnits).toHaveFocus();
+    });
+    await user.tab();
+    expect(screen.getByRole("combobox", { name: "Language" })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("combobox", { name: "Unit system" })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Continue" })).toHaveFocus();
+    await user.keyboard("{Enter}");
 
     const timezone = await screen.findByRole("heading", {
       level: 2,
@@ -212,20 +438,20 @@ describe("setup page", () => {
       input: `Create the first admin at /setup#${setupToken} on the address of this server`,
     },
   ])(
-    "given /setup without a fragment, when the user enters $entry, then the wizard has four steps and sends the token",
+    "given /setup without a fragment, when the user enters $entry, then the wizard has five steps and sends the token",
     async ({ input }) => {
       const user = userEvent.setup();
       server.use(...fakeAuth({ setupToken }));
       const setups = recordSetups();
       renderRoute("/setup");
 
-      expect(await screen.findByText("Step 1 of 4")).toBeInTheDocument();
+      expect(await screen.findByText("Step 1 of 5")).toBeInTheDocument();
       await user.type(screen.getByLabelText("Setup link or token"), input);
       await user.click(screen.getByRole("button", { name: "Continue" }));
-      expect(await screen.findByText("Step 2 of 4")).toBeInTheDocument();
+      expect(await screen.findByText("Step 2 of 5")).toBeInTheDocument();
       await createAdmin(user);
 
-      expect(await screen.findByText("Step 3 of 4")).toBeInTheDocument();
+      expect(await screen.findByText("Step 3 of 5")).toBeInTheDocument();
       expect(setups).toEqual([
         { token: setupToken, username: "admin", password: adminPassword },
       ]);
@@ -244,7 +470,7 @@ describe("setup page", () => {
     expect(field).toHaveAccessibleDescription(
       "Enter the setup link or the token.",
     );
-    expect(screen.getByText("Step 1 of 4")).toBeInTheDocument();
+    expect(screen.getByText("Step 1 of 5")).toBeInTheDocument();
   });
 
   it("given a link with a token that is no longer valid, when the admin is created, then the wizard asks for the token and says why, and the token entered then creates the admin entered before", async () => {
@@ -255,7 +481,7 @@ describe("setup page", () => {
 
     await createAdmin(user, { username: "root" });
 
-    expect(await screen.findByText("Step 1 of 4")).toBeInTheDocument();
+    expect(await screen.findByText("Step 1 of 5")).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent(
       "This setup token is not valid. Each start of Verve writes a new setup link to its log: use the latest one.",
     );
@@ -265,7 +491,7 @@ describe("setup page", () => {
     expect(await screen.findByLabelText("Username")).toHaveValue("root");
     await user.click(screen.getByRole("button", { name: "Create account" }));
 
-    expect(await screen.findByText("Step 3 of 4")).toBeInTheDocument();
+    expect(await screen.findByText("Step 3 of 5")).toBeInTheDocument();
     expect(setups).toEqual([
       {
         token: "the-token-of-a-previous-start",
@@ -307,7 +533,7 @@ describe("setup page", () => {
       await createAdmin(user);
 
       expect(await screen.findByRole("alert")).toHaveTextContent(message);
-      expect(screen.getByText("Step 1 of 3")).toBeInTheDocument();
+      expect(screen.getByText("Step 1 of 4")).toBeInTheDocument();
     },
   );
 
@@ -362,7 +588,7 @@ describe("setup page", () => {
     unmount();
     renderRoute(href);
 
-    expect(await screen.findByText("Step 1 of 4")).toBeInTheDocument();
+    expect(await screen.findByText("Step 1 of 5")).toBeInTheDocument();
     expect(screen.getByLabelText("Setup link or token")).toHaveValue("");
     expect(href).not.toContain(setupToken);
     expect(JSON.stringify(state)).not.toContain(setupToken);
@@ -383,7 +609,7 @@ describe("setup page", () => {
         name: "Configurer Verve",
       }),
     ).toBeInTheDocument();
-    expect(screen.getByText("Étape 1 sur 3")).toBeInTheDocument();
+    expect(screen.getByText("Étape 1 sur 4")).toBeInTheDocument();
     await user.type(screen.getByLabelText("Nom d'utilisateur"), "admin");
     await user.type(screen.getByLabelText("Mot de passe"), adminPassword);
     await user.type(

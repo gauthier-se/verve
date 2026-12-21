@@ -8,6 +8,7 @@ import {
   AccountStep,
 } from "@/components/setup/account-step";
 import { ImportStep } from "@/components/setup/import-step";
+import { LanguageStep } from "@/components/setup/language-step";
 import { TimezoneStep } from "@/components/setup/timezone-step";
 import { TokenStep } from "@/components/setup/token-step";
 
@@ -30,19 +31,22 @@ export const Route = createFileRoute("/setup")({
   component: Setup,
 });
 
-type Step = "token" | "account" | "timezone" | "import";
+type Step = "token" | "account" | "language" | "timezone" | "import";
 
 const stepTitles = {
   token: "setup.token.title",
   account: "setup.account.title",
+  language: "setup.language.title",
   timezone: "timezone.title",
   import: "setup.import.title",
 } as const;
 
 /**
  * Goes through the steps of setup: the token when the link did not give one,
- * the admin account, the timezone, then a guide to importing data. The steps
- * and the token live in component state only: a reload starts again.
+ * the admin account, the language and units, the timezone, then a guide to
+ * importing data. The language and units come after the account, whose
+ * creation opens the session that their requests need. The steps and the
+ * token live in component state only: a reload starts again.
  */
 function Setup() {
   const { t } = useTranslation();
@@ -57,8 +61,8 @@ function Setup() {
   const [account, setAccount] = useState<AccountEntry>();
   const steps: Step[] =
     context.token === undefined || tokenRejected
-      ? ["token", "account", "timezone", "import"]
-      : ["account", "timezone", "import"];
+      ? ["token", "account", "language", "timezone", "import"]
+      : ["account", "language", "timezone", "import"];
   const headingRef = useRef<HTMLHeadingElement>(null);
   const changedStep = useRef(false);
 
@@ -111,12 +115,19 @@ function Setup() {
             entry={account}
             onCreated={() => {
               setAccount(undefined);
-              goTo("timezone");
+              goTo("language");
             }}
             onTokenRejected={(entry) => {
               setAccount(entry);
               setTokenRejected(true);
               goTo("token");
+            }}
+          />
+        )}
+        {step === "language" && (
+          <LanguageStep
+            onDone={() => {
+              goTo("timezone");
             }}
           />
         )}

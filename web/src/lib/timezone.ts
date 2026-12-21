@@ -5,11 +5,13 @@ import {
 } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 
-import type { CurrentUser } from "@/api/generated";
+import { type CurrentUser, updatePreferences } from "@/api/generated";
 import {
   getCurrentUserQueryKey,
-  updatePreferencesMutation,
+  getPreferencesOptions,
+  getPreferencesQueryKey,
 } from "@/api/generated/@tanstack/react-query.gen";
+import { browserWeekStart } from "@/lib/week-start";
 
 /** The timezone of the browser, as an IANA name such as Europe/Paris. */
 export function browserTimezone(): string {
@@ -32,16 +34,32 @@ export function cacheSessionTimezone(
 }
 
 /**
- * The mutation that stores the timezone of the user of the session, then
- * writes it into their cached user, so that the app does not ask for it
- * again, and calls `onStored` when given.
+ * The mutation that stores the timezone that it is given as the one of the
+ * user of the session, with the week start of the browser locale when they
+ * have none, since the server never sees the locale (FR-4 of
+ * user-preferences-and-profile.md). It then writes the preferences that the
+ * API answers into the cache, and the timezone into the cached user, so that
+ * the app does not ask for it again, and calls `onStored` when given.
  */
 export function useUpdateTimezone(onStored?: () => void) {
   const queryClient = useQueryClient();
   return useMutation({
-    ...updatePreferencesMutation(),
-    onSuccess: ({ timezone }) => {
-      cacheSessionTimezone(queryClient, timezone);
+    mutationFn: async (timezone: string) => {
+      // The preferences as the server has them now, and not as the page
+      // loaded them: another device may have stored a week start since.
+      const { weekStart } = await queryClient.query(getPreferencesOptions());
+      const { data } = await updatePreferences({
+        body:
+          weekStart === null
+            ? { timezone, weekStart: browserWeekStart() }
+            : { timezone },
+        throwOnError: true,
+      });
+      return data;
+    },
+    onSuccess: (preferences) => {
+      queryClient.setQueryData(getPreferencesQueryKey(), preferences);
+      cacheSessionTimezone(queryClient, preferences.timezone);
       onStored?.();
     },
   });

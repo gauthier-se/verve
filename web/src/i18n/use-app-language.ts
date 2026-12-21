@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useTranslation } from "react-i18next";
+import { getI18n } from "react-i18next";
 
 import { showsPseudoLocale } from "@/i18n";
 import { type LanguageSources, resolveLanguage } from "@/i18n/language";
@@ -16,12 +16,18 @@ type AppLanguageSources = Omit<LanguageSources, "browserLanguages">;
  * the browser languages and the default language of the instance, and
  * switches it without a reload when one of them changes. The pseudo-locale
  * of development keeps English.
+ *
+ * The language applies when the resolved one changes, so that a page can
+ * show another one meanwhile: setup shows the language that the admin chose
+ * at once, which the shell resolves from their preference once the pages of
+ * the session open. The instance comes from `getI18n()`, since the `i18n` of
+ * `useTranslation()` changes with each language, which would apply the
+ * resolved one again.
  */
 export function useAppLanguage({
   preference,
   defaultLanguage,
 }: AppLanguageSources) {
-  const { i18n } = useTranslation();
   const language = resolveLanguage({
     preference,
     browserLanguages: navigator.languages,
@@ -29,8 +35,9 @@ export function useAppLanguage({
   });
 
   useEffect(() => {
+    const i18n = getI18n();
     if (i18n.language !== language && !showsPseudoLocale(i18n)) {
       void i18n.changeLanguage(language);
     }
-  }, [i18n, language]);
+  }, [language]);
 }

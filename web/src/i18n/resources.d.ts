@@ -943,6 +943,10 @@ export default interface Resources {
         "title": "Import your data",
         "upload": "Upload your Apple Health export"
       },
+      "language": {
+        "description": "Choose the language of Verve and the units of your values. The language also becomes the default language of this instance. You can change both later in your preferences.",
+        "title": "Language and units"
+      },
       "progress": "Step {{step}} of {{total}}",
       "title": "Set up Verve",
       "token": {
