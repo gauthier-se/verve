@@ -126,7 +126,7 @@ describe("TimezoneBanner", () => {
     ).toBeEnabled();
   });
 
-  it("given a mismatch that began while the app was open, when the page becomes visible again 24 hours later, then the banner shows in a live region that was already on the page", async () => {
+  it("given a mismatch that began while the app was open, when the page becomes visible again 24 hours later, then the banner shows and a live region that was already on the page announces its message alone", async () => {
     await openShell("America/New_York");
     await waitFor(() => {
       expect(storedMismatch()).not.toBeNull();
@@ -137,10 +137,11 @@ describe("TimezoneBanner", () => {
     returnToPage();
 
     const banner = await findBanner();
-    const liveRegion = banner.closest('[aria-live="polite"]');
-    expect(liveRegion).not.toBeNull();
-    expect(liveRegions).toContain(liveRegion);
-    expect(liveRegion).toHaveTextContent(bannerText);
+    expect(
+      liveRegions.filter((region) => region.textContent === bannerText),
+    ).toHaveLength(1);
+    // Its buttons and its errors are not announced a second time.
+    expect(banner.closest("[aria-live]")).toBeNull();
   });
 
   it("given the banner, when the user switches, then the zone of the browser is saved as their timezone, the banner goes away and the entry is removed", async () => {
