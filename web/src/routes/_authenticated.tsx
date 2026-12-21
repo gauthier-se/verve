@@ -7,6 +7,7 @@ import {
 } from "@/api/generated/@tanstack/react-query.gen";
 import { ImportBanner } from "@/components/import-banner";
 import { UploadProvider } from "@/components/imports/upload-provider";
+import { TimezoneBanner } from "@/components/timezone-banner";
 import { TimezoneDialog } from "@/components/timezone-dialog";
 
 /**
@@ -15,8 +16,9 @@ import { TimezoneDialog } from "@/components/timezone-dialog";
  * them, and without a session goes to the login page with the current URL as
  * the target, or to the setup page while the instance has no account. Its
  * pages hold the upload of an export, which continues from page to page,
- * show a banner while an import of the user runs, and ask a user without a
- * timezone to confirm one.
+ * show a banner while an import of the user runs, ask a user without a
+ * timezone to confirm one, and offer the zone of the browser once it has
+ * differed from the timezone of the user for 24 hours.
  */
 export const Route = createFileRoute("/_authenticated")({
   beforeLoad: async ({ context: { queryClient }, location }) => {
@@ -48,6 +50,7 @@ function Authenticated() {
   return (
     <UploadProvider>
       <ImportBanner />
+      <TimezoneBanner user={user} />
       <Outlet />
       <TimezoneDialog user={user} />
     </UploadProvider>

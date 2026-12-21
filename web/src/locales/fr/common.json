@@ -1021,6 +1021,12 @@
     "required": "Saisissez un fuseau horaire.",
     "title": "Confirmez votre fuseau horaire"
   },
+  "timezoneBanner": {
+    "keep": "Garder {{timezone}}",
+    "label": "Changement de fuseau horaire",
+    "message": "Votre navigateur est dans le fuseau {{zone}}, mais vos journées suivent toujours {{timezone}}.",
+    "switch": "Passer à {{zone}}"
+  },
   "tokens": {
     "columns": {
       "actions": "Actions",

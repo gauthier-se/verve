@@ -66,6 +66,45 @@ export function keepPreference(entry: TimezoneMismatch): TimezoneMismatch {
   return { ...entry, kept: true };
 }
 
+/**
+ * Where the web app keeps the mismatch, which the server never sees: it does
+ * not know the zone of the browser.
+ */
+export const timezoneMismatchKey = "verve.timezoneMismatch";
+
+/**
+ * The mismatch that the app keeps, or null without a valid one or when local
+ * storage throws, as in a private window.
+ */
+export function readTimezoneMismatch(): TimezoneMismatch | null {
+  try {
+    return parseMismatch(localStorage.getItem(timezoneMismatchKey));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Keeps `entry` as the mismatch, or removes the one kept when it is null.
+ * Without local storage, the app keeps none, and so never offers a switch.
+ */
+export function writeTimezoneMismatch(entry: TimezoneMismatch | null) {
+  try {
+    if (entry === null) {
+      localStorage.removeItem(timezoneMismatchKey);
+    } else {
+      localStorage.setItem(timezoneMismatchKey, JSON.stringify(entry));
+    }
+  } catch {
+    // Without local storage, there is nothing to keep or remove.
+  }
+}
+
+/** Forgets the mismatch, once the session ends. */
+export function forgetTimezoneMismatch() {
+  writeTimezoneMismatch(null);
+}
+
 /** The mismatch that `raw` holds, or null when it holds no valid one. */
 export function parseMismatch(raw: string | null): TimezoneMismatch | null {
   if (raw === null) {
