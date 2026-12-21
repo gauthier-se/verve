@@ -21,7 +21,7 @@ export function TimezoneStep({ onDone }: TimezoneStepProps) {
   const form = useAppForm({
     defaultValues: { timezone: browserTimezone() },
     onSubmit: ({ value }) => {
-      update.mutate({ body: { timezone: value.timezone } });
+      update.mutate(value.timezone);
     },
   });
 
