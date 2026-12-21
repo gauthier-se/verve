@@ -2,7 +2,7 @@
  * How long the zone of the browser must differ from the timezone of the user
  * before the app offers to switch to it.
  */
-export const mismatchDelayMs = 24 * 60 * 60 * 1000;
+const mismatchDelayMs = 24 * 60 * 60 * 1000;
 
 /**
  * A zone of the browser that differs from the timezone of the user, as the
@@ -70,7 +70,7 @@ export function keepPreference(entry: TimezoneMismatch): TimezoneMismatch {
  * Where the web app keeps the mismatch, which the server never sees: it does
  * not know the zone of the browser.
  */
-export const timezoneMismatchKey = "verve.timezoneMismatch";
+const timezoneMismatchKey = "verve.timezoneMismatch";
 
 /**
  * The mismatch that the app keeps, or null without a valid one or when local
@@ -100,7 +100,7 @@ export function writeTimezoneMismatch(entry: TimezoneMismatch | null) {
   }
 }
 
-/** Forgets the mismatch, once the session ends. */
+/** Forgets the mismatch, once the user switched or the session ends. */
 export function forgetTimezoneMismatch() {
   writeTimezoneMismatch(null);
 }

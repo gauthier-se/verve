@@ -7,6 +7,7 @@ import { useSavePreferences } from "@/components/preferences/use-save-preference
 import { Button } from "@/components/ui/button";
 import { browserTimezone } from "@/lib/timezone";
 import {
+  forgetTimezoneMismatch,
   keepPreference,
   offersSwitch,
   readTimezoneMismatch,
@@ -126,7 +127,7 @@ function useTimezoneMismatch(preference: string | null) {
       }
     },
     forget: () => {
-      writeTimezoneMismatch(null);
+      forgetTimezoneMismatch();
       setOffer(null);
     },
   };
