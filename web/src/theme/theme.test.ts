@@ -1,7 +1,8 @@
 import { act, renderHook } from "@testing-library/react";
-import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { stubColorScheme } from "@/test/color-scheme";
+import { denyStorage } from "@/test/storage";
 import {
   type ColorScheme,
   forgetLastTheme,
@@ -10,19 +11,6 @@ import {
   type ThemeSource,
   useTheme,
 } from "@/theme/theme";
-
-/** Makes local storage throw on every access, as in a private window. */
-function denyStorage() {
-  const denied = () => {
-    throw new DOMException("The storage is not available.", "SecurityError");
-  };
-  for (const method of ["getItem", "setItem", "removeItem"] as const) {
-    vi.spyOn(Storage.prototype, method).mockImplementation(denied);
-  }
-  onTestFinished(() => {
-    vi.restoreAllMocks();
-  });
-}
 
 /** The theme that `<html>` shows: its class dark and its color-scheme. */
 function shownTheme() {

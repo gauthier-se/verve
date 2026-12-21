@@ -8,7 +8,8 @@ import { getCurrentUserQueryKey } from "@/api/generated/@tanstack/react-query.ge
 import { startInLanguage } from "@/test/language";
 import { fakePreferences, noPreferences } from "@/test/preferences";
 import { renderRoute } from "@/test/render";
-import { fakeAuth, member, server } from "@/test/server";
+import { fakeAuth, member, server, unauthorized } from "@/test/server";
+import { denyStorage } from "@/test/storage";
 import { preferencesPath, stubBrowserTimezone } from "@/test/timezone";
 
 /** Where the web app keeps the mismatch of the zone of the browser. */
@@ -261,6 +262,34 @@ describe("TimezoneBanner", () => {
       await screen.findByRole("heading", { level: 1, name: "Log in" }),
     ).toBeInTheDocument();
     expect(storedMismatch()).toBeNull();
+  });
+
+  it("given a mismatch, when the session expires and a query of the page answers 401, then the entry is removed", async () => {
+    const { queryClient } = await openShell("America/New_York");
+    await waitFor(() => {
+      expect(storedMismatch()).not.toBeNull();
+    });
+    server.use(...fakeAuth({ user: member }), unauthorized("/api/v1/imports"));
+
+    await act(() => queryClient.invalidateQueries());
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Log in" }),
+    ).toBeInTheDocument();
+    expect(storedMismatch()).toBeNull();
+  });
+
+  it("given local storage that throws, as in some private windows, when the page becomes visible again days later, then no banner shows and the page stays usable", async () => {
+    denyStorage();
+    await openShell("America/New_York");
+
+    vi.setSystemTime(after(10 * 24 * hour));
+    returnToPage();
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Verve" }),
+    ).toBeInTheDocument();
+    expect(queryBanner()).not.toBeInTheDocument();
   });
 
   it("given a user without a timezone and an old mismatch, when the app loads, then they get the first-login dialog and no banner", async () => {
