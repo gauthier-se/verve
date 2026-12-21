@@ -1098,6 +1098,12 @@ export default interface Resources {
       "required": "Enter a timezone.",
       "title": "Confirm your timezone"
     },
+    "timezoneBanner": {
+      "keep": "Keep {{timezone}}",
+      "label": "Timezone change",
+      "message": "Your browser is in {{zone}}, but your days still follow {{timezone}}.",
+      "switch": "Switch to {{zone}}"
+    },
     "tokens": {
       "columns": {
         "actions": "Actions",
