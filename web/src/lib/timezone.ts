@@ -45,11 +45,9 @@ export function useUpdateTimezone(onStored?: () => void) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (timezone: string) => {
-      // The cached preferences, which the app shell loads with the page.
-      const { weekStart } = await queryClient.query({
-        ...getPreferencesOptions(),
-        staleTime: "static",
-      });
+      // The preferences as the server has them now, and not as the page
+      // loaded them: another device may have stored a week start since.
+      const { weekStart } = await queryClient.query(getPreferencesOptions());
       const { data } = await updatePreferences({
         body:
           weekStart === null
