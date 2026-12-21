@@ -6,6 +6,7 @@ import { errorMessage } from "@/api/errors";
 import { updateAdminSettings, updatePreferences } from "@/api/generated";
 import { getPreferencesQueryKey } from "@/api/generated/@tanstack/react-query.gen";
 import { metaQueryOptions } from "@/api/meta";
+import { useAppForm } from "@/components/form/app-form";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
@@ -31,7 +32,7 @@ interface Choices {
   unitSystem: UnitSystem;
 }
 
-interface ChoiceSelectProps<V extends string> {
+interface StepSelectProps<V extends string> {
   label: string;
   value: V;
   onChange: (value: V) => void;
@@ -39,13 +40,16 @@ interface ChoiceSelectProps<V extends string> {
   options: readonly { value: V; label: string }[];
 }
 
-/** A labelled select of one of the choices of the step. */
-function ChoiceSelect<V extends string>({
+/**
+ * A labelled select of one of the choices of the step, which has no default
+ * option, unlike the selects of the preferences page: setup stores a value.
+ */
+function StepSelect<V extends string>({
   label,
   value,
   onChange,
   options,
-}: ChoiceSelectProps<V>) {
+}: StepSelectProps<V>) {
   const id = useId();
 
   return (
@@ -85,7 +89,9 @@ interface LanguageStepProps {
 export function LanguageStep({ onDone }: LanguageStepProps) {
   const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
-  const [choices, setChoices] = useState<Choices>(() => ({
+  // The proposals as the step opened, which the language that it switches
+  // to once stored does not change.
+  const [defaultValues] = useState<Choices>(() => ({
     language: isSupportedLanguage(i18n.resolvedLanguage)
       ? i18n.resolvedLanguage
       : "en",
@@ -118,6 +124,12 @@ export function LanguageStep({ onDone }: LanguageStepProps) {
       onDone();
     },
   });
+  const form = useAppForm({
+    defaultValues,
+    onSubmit: ({ value }) => {
+      save.mutate(value);
+    },
+  });
   const languages = languageNames(t);
 
   return (
@@ -126,7 +138,7 @@ export function LanguageStep({ onDone }: LanguageStepProps) {
       className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
-        save.mutate(choices);
+        void form.handleSubmit();
       }}
     >
       <p className="text-muted-foreground">{t("setup.language.description")}</p>
@@ -135,28 +147,32 @@ export function LanguageStep({ onDone }: LanguageStepProps) {
           {errorMessage(save.error, i18n)}
         </p>
       )}
-      <ChoiceSelect<Language>
-        label={t("preferences.display.language")}
-        value={choices.language}
-        onChange={(language) => {
-          setChoices({ ...choices, language });
-        }}
-        options={supportedLanguages.map((language) => ({
-          value: language,
-          label: languages[language],
-        }))}
-      />
-      <ChoiceSelect<UnitSystem>
-        label={t("preferences.display.unitSystem")}
-        value={choices.unitSystem}
-        onChange={(unitSystem) => {
-          setChoices({ ...choices, unitSystem });
-        }}
-        options={unitSystems.map((unitSystem) => ({
-          value: unitSystem,
-          label: t(`preferences.display.unitSystems.${unitSystem}`),
-        }))}
-      />
+      <form.Field name="language">
+        {(field) => (
+          <StepSelect<Language>
+            label={t("preferences.display.language")}
+            value={field.state.value}
+            onChange={field.handleChange}
+            options={supportedLanguages.map((language) => ({
+              value: language,
+              label: languages[language],
+            }))}
+          />
+        )}
+      </form.Field>
+      <form.Field name="unitSystem">
+        {(field) => (
+          <StepSelect<UnitSystem>
+            label={t("preferences.display.unitSystem")}
+            value={field.state.value}
+            onChange={field.handleChange}
+            options={unitSystems.map((unitSystem) => ({
+              value: unitSystem,
+              label: t(`preferences.display.unitSystems.${unitSystem}`),
+            }))}
+          />
+        )}
+      </form.Field>
       <Button
         type="submit"
         size="lg"
