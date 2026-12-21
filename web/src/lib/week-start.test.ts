@@ -8,7 +8,8 @@ import { localeWeekStart } from "@/lib/week-start";
  * not at all.
  */
 function stubOlderEngine(weekInfo: "getter" | "none") {
-  const prototype = Intl.Locale.prototype;
+  // The ES2023 types do not declare the prototype of Intl.Locale.
+  const prototype = Intl.Locale.prototype as Intl.Locale;
   const method = Object.getOwnPropertyDescriptor(prototype, "getWeekInfo");
   if (method === undefined) {
     throw new Error("The engine of the tests has no Intl.Locale getWeekInfo");
