@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
-import { http } from "msw";
+import { http, HttpResponse } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { CurrentUser, Preferences } from "@/api/generated";
@@ -97,6 +97,28 @@ describe("TimezoneDialog", () => {
       weekStart: "monday",
     });
     const { dialog } = await openShell("Asia/Tokyo");
+
+    await user.click(within(dialog).getByRole("button", { name: "Confirm" }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    expect(bodies).toEqual([{ timezone: "Asia/Tokyo" }]);
+  });
+
+  it("given a user whose week start another device stored once the page loaded their preferences, when they confirm the timezone, then they keep that week start", async () => {
+    const user = userEvent.setup();
+    stubBrowserLanguages(["en-US"]);
+    const bodies = fakePreferences(newcomerPreferences);
+    const { dialog, queryClient } = await openShell("Asia/Tokyo");
+    await waitFor(() => {
+      expect(queryClient.getQueryData(getPreferencesQueryKey())).toBeDefined();
+    });
+    server.use(
+      http.get(preferencesPath, () =>
+        HttpResponse.json({ ...newcomerPreferences, weekStart: "monday" }),
+      ),
+    );
 
     await user.click(within(dialog).getByRole("button", { name: "Confirm" }));
 
