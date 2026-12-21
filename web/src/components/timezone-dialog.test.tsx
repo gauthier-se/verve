@@ -3,21 +3,24 @@ import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { http } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { CurrentUser } from "@/api/generated";
-import { getCurrentUserQueryKey } from "@/api/generated/@tanstack/react-query.gen";
-import { startInLanguage } from "@/test/language";
+import type { CurrentUser, Preferences } from "@/api/generated";
+import {
+  getCurrentUserQueryKey,
+  getPreferencesQueryKey,
+} from "@/api/generated/@tanstack/react-query.gen";
+import { startInLanguage, stubBrowserLanguages } from "@/test/language";
+import { fakePreferences, noPreferences } from "@/test/preferences";
 import { problemResponse } from "@/test/problem";
 import { renderRoute } from "@/test/render";
 import { fakeAuth, member, server } from "@/test/server";
-import {
-  acceptPreferences,
-  preferencesPath,
-  stubBrowserTimezone,
-} from "@/test/timezone";
+import { preferencesPath, stubBrowserTimezone } from "@/test/timezone";
 import { dashboardToken, fakeTokens } from "@/test/tokens";
 
 /** A member who has not confirmed a timezone yet. */
 const newcomer: CurrentUser = { ...member, timezone: null };
+
+/** The preferences of `newcomer`, who chose none, not even a week start. */
+const newcomerPreferences: Preferences = { ...noPreferences, timezone: null };
 
 /** Opens the shell for `newcomer`, with `timeZone` as the browser zone. */
 async function openShell(timeZone = "Asia/Tokyo") {
@@ -45,7 +48,7 @@ describe("TimezoneDialog", () => {
 
   it("given the dialog, when the user confirms the proposed timezone, then it is stored, the dialog closes and the user of the session has it", async () => {
     const user = userEvent.setup();
-    const bodies = acceptPreferences();
+    const bodies = fakePreferences(newcomerPreferences);
     const { dialog, queryClient } = await openShell("Asia/Tokyo");
 
     await user.click(within(dialog).getByRole("button", { name: "Confirm" }));
@@ -53,16 +56,59 @@ describe("TimezoneDialog", () => {
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
-    expect(bodies).toEqual([{ timezone: "Asia/Tokyo" }]);
+    // The browser of jsdom is in en-US, whose week starts on Sunday.
+    expect(bodies).toEqual([{ timezone: "Asia/Tokyo", weekStart: "sunday" }]);
     expect(queryClient.getQueryData(getCurrentUserQueryKey())).toEqual({
       ...newcomer,
       timezone: "Asia/Tokyo",
     });
   });
 
+  it.each([
+    { locale: "en-US", weekStart: "sunday" },
+    { locale: "en-GB", weekStart: "monday" },
+  ] as const)(
+    "given a user without a week start and a browser in $locale, when they confirm the timezone, then the week start of the browser is stored with it and the app has it",
+    async ({ locale, weekStart }) => {
+      const user = userEvent.setup();
+      stubBrowserLanguages([locale]);
+      const bodies = fakePreferences(newcomerPreferences);
+      const { dialog, queryClient } = await openShell("Asia/Tokyo");
+
+      await user.click(within(dialog).getByRole("button", { name: "Confirm" }));
+
+      await waitFor(() => {
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      });
+      expect(bodies).toEqual([{ timezone: "Asia/Tokyo", weekStart }]);
+      expect(queryClient.getQueryData(getPreferencesQueryKey())).toEqual({
+        ...newcomerPreferences,
+        timezone: "Asia/Tokyo",
+        weekStart,
+      });
+    },
+  );
+
+  it("given a user who has a week start, when they confirm the timezone, then they keep their week start", async () => {
+    const user = userEvent.setup();
+    stubBrowserLanguages(["en-US"]);
+    const bodies = fakePreferences({
+      ...newcomerPreferences,
+      weekStart: "monday",
+    });
+    const { dialog } = await openShell("Asia/Tokyo");
+
+    await user.click(within(dialog).getByRole("button", { name: "Confirm" }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    expect(bodies).toEqual([{ timezone: "Asia/Tokyo" }]);
+  });
+
   it("given a page with dates, when the user confirms a timezone, then the page shows its dates in it at once", async () => {
     const user = userEvent.setup();
-    acceptPreferences();
+    fakePreferences(newcomerPreferences);
     // October 2 in Tokyo. Until the user confirms a zone, the page shows it in
     // the zone of the machine, October 1 from UTC-12 to UTC+8.
     fakeTokens([{ ...dashboardToken, createdAt: "2026-10-01T15:30:00Z" }]);
@@ -89,7 +135,7 @@ describe("TimezoneDialog", () => {
 
   it("given the dialog, when the user replaces the timezone with the keyboard and presses Enter, then the edited one is stored", async () => {
     const user = userEvent.setup();
-    const bodies = acceptPreferences();
+    const bodies = fakePreferences(newcomerPreferences);
     const { dialog } = await openShell("Asia/Tokyo");
     const field = within(dialog).getByRole("textbox", { name: "Timezone" });
 
@@ -102,7 +148,7 @@ describe("TimezoneDialog", () => {
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
-    expect(bodies).toEqual([{ timezone: "Europe/Paris" }]);
+    expect(bodies).toEqual([{ timezone: "Europe/Paris", weekStart: "sunday" }]);
   });
 
   it("given the dialog, then focus starts in the field and Tab moves through its buttons without leaving it", async () => {
@@ -139,7 +185,7 @@ describe("TimezoneDialog", () => {
     "given the dialog, when the user $name, then it closes without storing a timezone and the page is usable",
     async ({ dismiss }) => {
       const user = userEvent.setup();
-      const bodies = acceptPreferences();
+      const bodies = fakePreferences(newcomerPreferences);
       await openShell();
 
       await dismiss(user);
@@ -177,7 +223,7 @@ describe("TimezoneDialog", () => {
 
   it("given an empty field, when the user confirms, then the field says that it is required and nothing is sent", async () => {
     const user = userEvent.setup();
-    const bodies = acceptPreferences();
+    const bodies = fakePreferences(newcomerPreferences);
     const { dialog } = await openShell();
     const field = within(dialog).getByRole("textbox", { name: "Timezone" });
 
