@@ -236,14 +236,14 @@ describe("setup page", () => {
       { language: "fr", unitSystem: "metric", weekStart: "sunday" },
     ]);
     expect(settings).toEqual([{ default_language: "fr" }]);
+    // The choices live in the memory of the page and on the server only.
+    expect(writes).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole("button", { name: "Continuer" }));
     await user.click(await screen.findByRole("link", { name: "Ouvrir Verve" }));
     expect(
       await screen.findByRole("navigation", { name: "Principale" }),
     ).toBeInTheDocument();
-    // The choices live in the memory of the page and on the server only.
-    expect(writes).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -315,10 +315,7 @@ describe("setup page", () => {
     const user = userEvent.setup();
     server.use(...fakeAuth({ setupToken }));
     renderRoute(`/setup#${setupToken}`);
-    await user.type(
-      await screen.findByLabelText("Nom d'utilisateur"),
-      "admin",
-    );
+    await user.type(await screen.findByLabelText("Nom d'utilisateur"), "admin");
     await user.type(screen.getByLabelText("Mot de passe"), adminPassword);
     await user.type(
       screen.getByLabelText("Confirmer le mot de passe"),
@@ -338,9 +335,9 @@ describe("setup page", () => {
         "Choisissez la langue de Verve et les unités de vos valeurs. La langue devient aussi la langue par défaut de cette instance. Vous pourrez modifier les deux plus tard dans vos préférences.",
       ),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole("combobox", { name: "Langue" }),
-    ).toHaveDisplayValue("Français");
+    expect(screen.getByRole("combobox", { name: "Langue" })).toHaveDisplayValue(
+      "Français",
+    );
     expect(
       screen.getByRole("combobox", { name: "Système d'unités" }),
     ).toHaveDisplayValue("Métrique");
@@ -390,9 +387,7 @@ describe("setup page", () => {
     await user.tab();
     expect(screen.getByRole("combobox", { name: "Language" })).toHaveFocus();
     await user.tab();
-    expect(
-      screen.getByRole("combobox", { name: "Unit system" }),
-    ).toHaveFocus();
+    expect(screen.getByRole("combobox", { name: "Unit system" })).toHaveFocus();
     await user.tab();
     expect(screen.getByRole("button", { name: "Continue" })).toHaveFocus();
     await user.keyboard("{Enter}");

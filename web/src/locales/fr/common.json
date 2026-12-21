@@ -863,6 +863,10 @@
       "title": "Importez vos données",
       "upload": "Envoyer votre export Apple Health"
     },
+    "language": {
+      "description": "Choisissez la langue de Verve et les unités de vos valeurs. La langue devient aussi la langue par défaut de cette instance. Vous pourrez modifier les deux plus tard dans vos préférences.",
+      "title": "Langue et unités"
+    },
     "progress": "Étape {{step}} sur {{total}}",
     "title": "Configurer Verve",
     "token": {
