@@ -26,27 +26,33 @@ interface TimezoneBannerProps {
  * for 24 hours, as after travel, to switch to the zone of the browser or to
  * keep their timezone (Edge cases of user-preferences-and-profile.md). The
  * timezone never changes without their choice. A user without a timezone
- * gets the first-login dialog instead. Screen readers announce the banner
- * from a live region that stays on the page.
+ * gets the first-login dialog instead. Screen readers announce its message
+ * from a live region that stays on the page, as for the import banner, and
+ * not its buttons.
  */
 export function TimezoneBanner({ user }: TimezoneBannerProps) {
   const { t, i18n } = useTranslation();
   const { offer, keep, forget } = useTimezoneMismatch(user.timezone);
   const save = useSavePreferences();
+  const message =
+    offer && user.timezone !== null
+      ? t("timezoneBanner.message", {
+          zone: offer.zone,
+          timezone: user.timezone,
+        })
+      : undefined;
 
   return (
-    <div aria-live="polite">
+    <>
+      <p aria-live="polite" className="sr-only">
+        {message}
+      </p>
       {offer && user.timezone !== null && (
         <section
           aria-label={t("timezoneBanner.label")}
           className="mb-6 flex flex-col gap-2 rounded-xl border bg-muted px-4 py-2 text-sm"
         >
-          <p>
-            {t("timezoneBanner.message", {
-              zone: offer.zone,
-              timezone: user.timezone,
-            })}
-          </p>
+          <p>{message}</p>
           {save.isError && (
             <p role="alert" className="text-destructive">
               {errorMessage(save.error, i18n)}
@@ -80,7 +86,7 @@ export function TimezoneBanner({ user }: TimezoneBannerProps) {
           </div>
         </section>
       )}
-    </div>
+    </>
   );
 }
 
